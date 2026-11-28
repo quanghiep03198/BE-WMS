@@ -2,11 +2,11 @@ import mongoose from 'mongoose'
 import mssql from 'mssql'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parseEpcSyncArgs, type EpcSyncOptions } from './commands/epc-sync-args'
-import { runFinishedGoodsEpcStep } from './commands/finished-goods-epcs'
-import { runEpcMatchStep } from './commands/run-epc-match-step'
-import { loadMigrationEnv, type MigrationEnv } from './helpers/migration-env'
-import { migrationMssqlConfig } from './helpers/migration-mssql-config'
+import { parseEpcSyncArgs, type EpcSyncOptions } from './commands/epc-sync-args.ts'
+import { runFinishedGoodsEpcStep } from './commands/finished-goods-epcs.ts'
+import { runEpcMatchStep } from './commands/run-epc-match-step.ts'
+import { loadMigrationEnv, type MigrationEnv } from './helpers/migration-env.ts'
+import { migrationMssqlConfig } from './helpers/migration-mssql-config.ts'
 
 const usage = `Usage: bun --no-env-file run migrations/epc-sync.ts [options]
 

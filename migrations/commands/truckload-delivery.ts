@@ -2,9 +2,9 @@ import { Types, mongo } from 'mongoose'
 import {
 	DISPATCH_ORDER_SIGNATURE_FIELDS,
 	SIGNATURE_BUCKET_NAME
-} from '../../src/modules/truckload-delivery/domain/constants'
-import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream'
-import { decodeTruckloadSignature, uploadTruckloadSignature } from '../libs/truckload-signatures'
+} from '../../src/modules/truckload-delivery/domain/constants/index.ts'
+import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream.ts'
+import { decodeTruckloadSignature, uploadTruckloadSignature } from '../libs/truckload-signatures.ts'
 
 const TRUCKLOAD_DELIVERIES_SQL = /* SQL */ `
 	SELECT   a.dispatch_order,

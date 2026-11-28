@@ -1,7 +1,7 @@
-import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream'
-import { getVietnamCutoffSqlDate } from './cutoff'
-import type { OutboundScan } from './daily-po-progress'
-import { mapOutboundScan } from './outbound-scan'
+import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream.ts'
+import { getVietnamCutoffSqlDate } from './cutoff.ts'
+import type { OutboundScan } from './daily-po-progress.ts'
+import { mapOutboundScan } from './outbound-scan.ts'
 
 function outboundScansSql(useCutoff: boolean): string {
 	return /* SQL */ `

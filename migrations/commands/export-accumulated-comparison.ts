@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs'
 import { randomUUID } from 'node:crypto'
 import { link, open, unlink } from 'node:fs/promises'
-import { compareAccumulated, type AccumulatedComparison, type AccumulatedOrder } from './compare-accumulated'
+import { compareAccumulated, type AccumulatedComparison, type AccumulatedOrder } from './compare-accumulated.ts'
 
 export async function exportAccumulatedComparison(
 	referenceFile: string,

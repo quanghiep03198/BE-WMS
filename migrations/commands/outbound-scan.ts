@@ -1,4 +1,4 @@
-import type { OutboundScan } from './daily-po-progress'
+import type { OutboundScan } from './daily-po-progress.ts'
 
 export function mapOutboundScan(row: {
 	po: unknown

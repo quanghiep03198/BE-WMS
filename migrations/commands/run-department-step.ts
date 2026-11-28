@@ -3,7 +3,7 @@ import en from '@i18n/en/factory.json'
 import km from '@i18n/km/factory.json'
 import vi from '@i18n/vi/factory.json'
 import { type mongo } from 'mongoose'
-import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream'
+import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream.ts'
 
 const DEPARTMENTS_SQL = /* SQL */ `
 	WITH assembly_cte AS (

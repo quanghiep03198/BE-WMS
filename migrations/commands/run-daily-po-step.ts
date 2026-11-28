@@ -1,7 +1,7 @@
 import { type mongo } from 'mongoose'
-import type { MssqlStreamRequest } from '../helpers/mssql-stream'
-import { syncMongoDailyPoProgress } from './mongo-daily-po-progress'
-import { readMssqlOutboundScans } from './mssql-outbound-scans'
+import type { MssqlStreamRequest } from '../helpers/mssql-stream.ts'
+import { syncMongoDailyPoProgress } from './mongo-daily-po-progress.ts'
+import { readMssqlOutboundScans } from './mssql-outbound-scans.ts'
 
 export async function runDailyPoStep(
 	pool: { request(): MssqlStreamRequest },

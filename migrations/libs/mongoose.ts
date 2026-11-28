@@ -1,6 +1,6 @@
 import mongoose, { Document } from 'mongoose'
-import type { MigrationEnv } from '../helpers/migration-env'
-import { Logger } from '../utils/logger'
+import type { MigrationEnv } from '../helpers/migration-env.ts'
+import { Logger } from '../utils/logger.ts'
 
 export class MongoManager {
 	private client: mongoose.Mongoose = new mongoose.Mongoose({ createInitialConnection: false })

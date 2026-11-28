@@ -4,7 +4,7 @@ import {
 	buildMissingQuantityWorkbook,
 	type ManufacturingOrderReportSource,
 	type PurchaseOrderReportSource
-} from './missing-quantity-report'
+} from './missing-quantity-report.ts'
 
 type Source<T> = Iterable<T> | AsyncIterable<T>
 

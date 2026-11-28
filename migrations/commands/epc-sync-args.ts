@@ -1,5 +1,5 @@
-import type { MigrationEnv } from '../helpers/migration-env'
-import { parseEpcSyncSettings, type EpcSyncSettings } from './epc-sync-settings'
+import type { MigrationEnv } from '../helpers/migration-env.ts'
+import { parseEpcSyncSettings, type EpcSyncSettings } from './epc-sync-settings.ts'
 
 export interface EpcSyncOptions extends EpcSyncSettings {
 	dbHost: string

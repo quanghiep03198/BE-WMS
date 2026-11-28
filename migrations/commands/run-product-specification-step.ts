@@ -1,5 +1,5 @@
 import type { mongo } from 'mongoose'
-import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream'
+import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream.ts'
 import { PRODUCT_SPECIFICATIONS_SQL } from '../sql/product-specifications.sql'
 
 interface ProductSpecification {

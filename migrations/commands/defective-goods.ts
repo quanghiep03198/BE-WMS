@@ -14,9 +14,9 @@ import { StoredFile, StoredFileSchema } from '@modules/files/stored-file.schema'
 import { escapeRegExp } from 'lodash'
 import mongoose, { Types, type ClientSession, type mongo } from 'mongoose'
 import { createHash } from 'node:crypto'
-import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream'
-import { Logger } from '../utils/logger'
-import { rebuildDefectiveGoodsDailyReports } from './defective-goods-daily-report'
+import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream.ts'
+import { Logger } from '../utils/logger.ts'
+import { rebuildDefectiveGoodsDailyReports } from './defective-goods-daily-report.ts'
 
 // LIKE also prioritizes inactive flags surrounded by whitespace accepted by trim(); invalid flags are rejected later.
 const DEFECTIVE_GOODS_SQL = /* SQL */ `

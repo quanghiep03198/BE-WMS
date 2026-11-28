@@ -1,9 +1,9 @@
 import { orderSearchGrams } from '@modules/order/schemas/order-search-grams.plugin'
 import type { mongo } from 'mongoose'
-import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream'
+import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream.ts'
 import { manufacturingOrdersSql } from '../sql/manufacturing-orders.sql'
-import { getVietnamCutoffSqlDate } from './cutoff'
-import { isEligibleMoNo } from './mo-no'
+import { getVietnamCutoffSqlDate } from './cutoff.ts'
+import { isEligibleMoNo } from './mo-no.ts'
 
 function requiredText(value: unknown, name: string): string {
 	if (typeof value !== 'string' || !value.trim()) throw new Error(`Invalid manufacturing order ${name}`)

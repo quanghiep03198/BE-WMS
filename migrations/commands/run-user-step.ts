@@ -1,6 +1,6 @@
 import { type mongo } from 'mongoose'
-import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream'
-import { syncMongoUsers, type UserSource } from './mongo-users'
+import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream.ts'
+import { syncMongoUsers, type UserSource } from './mongo-users.ts'
 
 const USERS_SQL = /* SQL */ `
 	SELECT a.user_code AS username, a.user_password AS password,

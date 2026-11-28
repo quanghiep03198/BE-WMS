@@ -1,7 +1,7 @@
-import type { MigrationEnv } from '../helpers/migration-env'
-import { parseEpcSyncSettings } from './epc-sync-settings'
-import type { WarehouseSyncConfig } from './run-warehouse-sync'
-import { selectWarehouseSyncStages, warehouseSyncStages } from './warehouse-sync-stages'
+import type { MigrationEnv } from '../helpers/migration-env.ts'
+import { parseEpcSyncSettings } from './epc-sync-settings.ts'
+import type { WarehouseSyncConfig } from './run-warehouse-sync.ts'
+import { selectWarehouseSyncStages, warehouseSyncStages } from './warehouse-sync-stages.ts'
 
 export interface WarehouseSyncCliOptions extends WarehouseSyncConfig {
 	dbHost: string

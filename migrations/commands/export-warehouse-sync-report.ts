@@ -6,7 +6,7 @@ import {
 	buildMissingQuantityWorkbook,
 	type ManufacturingOrderReportSource,
 	type PurchaseOrderReportSource
-} from './missing-quantity-report'
+} from './missing-quantity-report.ts'
 
 interface Cursor<T> {
 	toArray(): Promise<T[]>

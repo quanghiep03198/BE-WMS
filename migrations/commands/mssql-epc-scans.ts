@@ -1,6 +1,6 @@
 import { formatInTimeZone, fromZonedTime } from 'date-fns-tz'
-import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream'
-import { getVietnamCutoffSqlDate } from './cutoff'
+import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream.ts'
+import { getVietnamCutoffSqlDate } from './cutoff.ts'
 
 export interface EpcScan {
 	epc: string

@@ -1,5 +1,5 @@
 import { type mongo } from 'mongoose'
-import { syncMongoWarehouses } from './mongo-warehouses'
+import { syncMongoWarehouses } from './mongo-warehouses.ts'
 
 interface WarehouseSqlRequest {
 	input(name: string, value: string): unknown

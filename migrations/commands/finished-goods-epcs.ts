@@ -1,10 +1,10 @@
 import type { mongo } from 'mongoose'
 import { randomUUID } from 'node:crypto'
 import { performance } from 'node:perf_hooks'
-import { createEpcBatchQueue } from '../helpers/epc-batch-queue'
-import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream'
-import { referenceLookup } from '../helpers/reference-lookup'
-import { isEligibleMoNo } from './mo-no'
+import { createEpcBatchQueue } from '../helpers/epc-batch-queue.ts'
+import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream.ts'
+import { referenceLookup } from '../helpers/reference-lookup.ts'
+import { isEligibleMoNo } from './mo-no.ts'
 
 const BATCH_SIZE = 1000
 

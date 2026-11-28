@@ -1,11 +1,11 @@
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
-import { parseWarehouseSyncArgs, warehouseSyncUsage, type WarehouseSyncCliOptions } from './commands/run-args'
-import { runWarehouseSync, type WarehouseSyncPool } from './commands/run-warehouse-sync'
-import { loadMigrationEnv, type MigrationEnv } from './helpers/migration-env'
-import { MongoManager } from './libs/mongoose'
-import { MssqlManager } from './libs/mssql'
+import { parseWarehouseSyncArgs, warehouseSyncUsage, type WarehouseSyncCliOptions } from './commands/run-args.ts'
+import { runWarehouseSync, type WarehouseSyncPool } from './commands/run-warehouse-sync.ts'
+import { loadMigrationEnv, type MigrationEnv } from './helpers/migration-env.ts'
+import { MongoManager } from './libs/mongoose.ts'
+import { MssqlManager } from './libs/mssql.ts'
 
 export interface WarehouseSyncManagers {
 	mssql: {
@@ -114,14 +114,12 @@ export async function runWarehouseSyncCli(
 	return result
 }
 
-const isEntrypoint = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
-
-if (isEntrypoint) {
+export function startWarehouseSyncCli(argv: string[] = process.argv.slice(2)): void {
 	const createManagers: WarehouseSyncManagerFactory = (options, config) => ({
 		mssql: new MssqlManager(options.dbHost, config),
 		mongo: new MongoManager(options.mongoDbName, config)
 	})
-	void runWarehouseSyncCli(process.argv.slice(2), createManagers)
+	void runWarehouseSyncCli(argv, createManagers)
 		.then((result) => {
 			process.exitCode = result
 		})
@@ -129,3 +127,7 @@ if (isEntrypoint) {
 			process.exit(process.exitCode)
 		})
 }
+
+const isEntrypoint = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+
+if (isEntrypoint) startWarehouseSyncCli()

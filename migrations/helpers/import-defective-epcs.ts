@@ -8,9 +8,9 @@ import ExcelJS from 'exceljs'
 import omit from 'lodash/omit'
 import { NVarChar } from 'mssql'
 import path from 'path'
-import { MongoManager } from '../libs/mongoose'
-import { MssqlManager } from '../libs/mssql'
-import { Logger } from '../utils/logger'
+import { MongoManager } from '../libs/mongoose.ts'
+import { MssqlManager } from '../libs/mssql.ts'
+import { Logger } from '../utils/logger.ts'
 
 type BGradeInventory = {
 	po: string

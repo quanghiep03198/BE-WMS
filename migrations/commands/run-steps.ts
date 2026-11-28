@@ -1,5 +1,5 @@
 import { appendFile } from 'node:fs/promises'
-import { Logger } from '../utils/logger'
+import { Logger } from '../utils/logger.ts'
 
 export interface WarehouseSyncStep {
 	name: string

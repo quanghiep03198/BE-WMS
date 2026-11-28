@@ -1,5 +1,5 @@
 import { type mongo } from 'mongoose'
-import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream'
+import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream.ts'
 
 const RFID_SQL = /* SQL */ `
 	SELECT device_sn, device_name AS station_no, user_code_created, Vietnamese AS name_vi, English AS name_en,

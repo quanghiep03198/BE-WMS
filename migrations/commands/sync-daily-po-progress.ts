@@ -1,4 +1,4 @@
-import { groupDailyPoProgress, type DailyPoProgress, type OutboundScan } from './daily-po-progress'
+import { groupDailyPoProgress, type DailyPoProgress, type OutboundScan } from './daily-po-progress.ts'
 
 interface DailyPoProgressStore {
 	find(po: string, date: string): Promise<DailyPoProgress | undefined>

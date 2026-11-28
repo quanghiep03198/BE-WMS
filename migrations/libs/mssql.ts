@@ -1,8 +1,8 @@
 import { SuperJson } from '@common/utils/json.util'
 import mssql from 'mssql'
-import type { MigrationEnv } from '../helpers/migration-env'
-import { migrationMssqlConfig } from '../helpers/migration-mssql-config'
-import { Logger } from '../utils/logger'
+import type { MigrationEnv } from '../helpers/migration-env.ts'
+import { migrationMssqlConfig } from '../helpers/migration-mssql-config.ts'
+import { Logger } from '../utils/logger.ts'
 
 export class MssqlManager {
 	public pool: mssql.ConnectionPool | undefined

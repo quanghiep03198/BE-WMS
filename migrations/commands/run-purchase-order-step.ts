@@ -2,9 +2,9 @@ import { orderSearchGrams } from '@modules/order/schemas/order-search-grams.plug
 import { format, isValid, parse } from 'date-fns'
 import { vi } from 'date-fns/locale'
 import type { mongo } from 'mongoose'
-import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream'
+import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream.ts'
 import { purchaseOrdersSql } from '../sql/purchase-orders.sql'
-import { getVietnamCutoffSqlDate } from './cutoff'
+import { getVietnamCutoffSqlDate } from './cutoff.ts'
 
 const OUTSTANDING_PURCHASE_ORDERS_SQL = /* SQL */ `
 	SELECT DISTINCT po, po_qty, outbound_qty, outbound_date, inv_sizes

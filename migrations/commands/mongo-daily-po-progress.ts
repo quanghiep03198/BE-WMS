@@ -1,7 +1,7 @@
 import { type mongo } from 'mongoose'
-import { Logger } from '../utils/logger'
-import type { DailyPoProgress, OutboundScan } from './daily-po-progress'
-import { syncDailyPoProgress } from './sync-daily-po-progress'
+import { Logger } from '../utils/logger.ts'
+import type { DailyPoProgress, OutboundScan } from './daily-po-progress.ts'
+import { syncDailyPoProgress } from './sync-daily-po-progress.ts'
 
 const MIGRATION_SOURCE = 'mssql-outbound-scans-by-minute'
 

@@ -1,6 +1,6 @@
 import { type mongo } from 'mongoose'
-import { exportMissingReport } from './export-missing-report'
-import type { ManufacturingOrderReportSource, PurchaseOrderReportSource } from './missing-quantity-report'
+import { exportMissingReport } from './export-missing-report.ts'
+import type { ManufacturingOrderReportSource, PurchaseOrderReportSource } from './missing-quantity-report.ts'
 
 export async function exportMongoMissingReport(database: mongo.Db, filename: string) {
 	const manufacturingOrders = database

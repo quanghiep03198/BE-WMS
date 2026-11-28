@@ -45,6 +45,20 @@ kết nối cơ sở dữ liệu:
 bun --no-env-file run migrations/run.ts --help
 ```
 
+### Chạy bằng Node (không có Bun)
+
+Node không chạy trực tiếp được `migrations/run.ts` (alias `@modules/*`, decorator,
+parameter property... không được hỗ trợ ở chế độ strip-types), nên cần build bundle
+bằng rspack trước. Bundle được ghi vào `migrations/dist`, tách biệt với `dist/` của
+ứng dụng Nest. Chạy từ thư mục gốc của repository (script đọc `migrations/.env`
+theo đường dẫn tương đối) và build lại sau mỗi lần cập nhật code:
+
+```sh
+pnpm build:migrations
+node migrations/dist/warehouse-sync.cjs --help
+node migrations/dist/warehouse-sync.cjs --concurrency 4 --batch-size 5000 --include-backups --no-cutoff --from-step finished_goods_epcs_match
+```
+
 ## Tùy chọn và giá trị mặc định
 
 | Tùy chọn                        | Giá trị mặc định / hành vi                                                                |

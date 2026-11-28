@@ -1,5 +1,5 @@
 import type mssql from 'mssql'
-import type { MigrationEnv } from './migration-env'
+import type { MigrationEnv } from './migration-env.ts'
 
 export function migrationMssqlConfig(host: string | undefined, config: MigrationEnv): mssql.config {
 	const user = config.DB_USERNAME

@@ -1,5 +1,5 @@
 import type { mongo } from 'mongoose'
-import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream'
+import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream.ts'
 
 const MO_INVENTORY_AUDIT_SQL = /* SQL */ `
 	WITH storage_list_cte AS (
