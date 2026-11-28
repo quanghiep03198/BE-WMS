@@ -12,7 +12,14 @@ import { TransactionalAdapterMongoose } from '@nestjs-cls/transactional-adapter-
 import { Cache, CACHE_MANAGER } from '@nestjs/cache-manager'
 import { Inject, Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
-import { type FilterQuery, mongo, type MongooseBulkWriteOptions, type PipelineStage } from 'mongoose'
+import {
+	type FilterQuery,
+	mongo,
+	type MongooseBulkWriteOptions,
+	type PipelineStage,
+	UpdateQuery,
+	UpdateWithAggregationPipeline
+} from 'mongoose'
 import { FinishedGoodsEpcMatch, FinishedGoodsEpcMatchModel } from '../schemas/epc-match.schema'
 import { FinishedGoodsEpc, FinishedGoodsEpcDocument, FinishedGoodsEpcModel } from '../schemas/finished-goods-epc.schema'
 
@@ -282,32 +289,62 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 			deviceSerialNumber: string
 		}
 	}): Promise<void> {
-		const isDeduplicationEnabled = await this.cacheManager.get<boolean>('cached:rfid:enable_deduplicate_inbound_epc')
+		const isScannable: UpdateQuery<FinishedGoodsEpcDocument> | UpdateWithAggregationPipeline = {
+			$ne: [{ $ifNull: ['$scannable', true] }, false]
+		}
+
+		const isScanning: UpdateQuery<FinishedGoodsEpcDocument> | UpdateWithAggregationPipeline = {
+			$eq: ['$status', FinishedGoodsEpcStatus.SCANNING]
+		}
 
 		const bulkWriteOptions = payload.epcs.map((item) => ({
 			updateOne: {
-				filter: { scannable: true, epc: item.epc },
-				update: {
-					epc: item.epc,
-					mo_no: item.mo_no,
-					factory_shoes_style: item.factory_shoes_style,
-					color_sn: item.color_sn,
-					size_numcode: item.size_numcode,
-					last_scanned_at: new Date(),
-					factory_code_produce: item.factory_code_produce,
-					status: FinishedGoodsEpcStatus.SCANNING,
-					...(action === 'inbound' && {
-						inbound_device_sn: payload.deviceSerialNumber,
-						storage_location: null,
-						...(!isDeduplicationEnabled && { deleted: false })
-					}),
-					...(action === 'outbound' && {
-						outbound_device_sn: payload.deviceSerialNumber
-					})
-				},
-				setDefaultsOnInsert: false,
-				upsert: true,
-				...(action === 'inbound' && isDeduplicationEnabled && { overwriteImmutable: true })
+				filter: { epc: item.epc },
+				update: [
+					{
+						$set: {
+							epc: item.epc,
+							deleted: { $cond: [isScannable, false, '$deleted'] }, // Restore if scannable
+							mo_no: item.mo_no,
+							factory_shoes_style: item.factory_shoes_style,
+							color_sn: item.color_sn,
+							size_numcode: item.size_numcode,
+							last_scanned_at: new Date(),
+							factory_code_produce: item.factory_code_produce,
+							previous_status: {
+								$cond: [
+									isScannable,
+									{ $cond: [isScanning, '$previous_status', { $ifNull: ['$status', null] }] },
+									'$previous_status'
+								]
+							},
+							status: {
+								$cond: [isScannable, FinishedGoodsEpcStatus.SCANNING, { $ifNull: ['$status', null] }]
+							},
+							inbound_device_sn: action === 'inbound' ? payload.deviceSerialNumber : '$inbound_device_sn',
+							previous_storage_location:
+								action === 'inbound'
+									? {
+											$cond: [
+												isScannable,
+												{
+													$cond: [
+														isScanning,
+														'$previous_storage_location', // if scanning → keep previous storage location
+														{ $ifNull: ['$storage_location', null] } // if first scan → use current storage location
+													]
+												},
+												'$previous_storage_location'
+											]
+										}
+									: '$previous_storage_location',
+							storage_location: action === 'inbound' ? null : '$storage_location',
+							outbound_device_sn: action === 'outbound' ? payload.deviceSerialNumber : '$outbound_device_sn'
+						}
+					}
+				],
+				setDefaultsOnInsert: true,
+				upsert: true
 			}
 		}))
 

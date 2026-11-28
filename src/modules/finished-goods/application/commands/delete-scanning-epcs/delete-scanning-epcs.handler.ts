@@ -16,7 +16,10 @@ export class DeleteScanningEpcsHandler implements ICommandHandler<DeleteScanning
 
 	public async execute({ pendingDeleteEpcs, rescannable }: DeleteScanningEpcsCommand) {
 		await this.finishedGoodsEpcModel
-			.updateMany({ epc: { $in: pendingDeleteEpcs } }, { deleted: true, scannable: rescannable })
+			.updateMany({ epc: { $in: pendingDeleteEpcs } }, [
+				{ $set: { deleted: true, scannable: rescannable, status: '$previous_status' } },
+				{ $unset: { previous_status: undefined } }
+			])
 			.exec()
 	}
 }

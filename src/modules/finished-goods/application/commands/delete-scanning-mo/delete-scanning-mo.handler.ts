@@ -33,7 +33,16 @@ export class DeleteScanningMoHandler implements ICommandHandler<DeleteScanningMo
 		}
 
 		await this.finishedGoodsEpcModel
-			.updateMany(filterQuery, { deleted: true, scannable: rescannable }, { overwriteImmutable: true })
+			.updateMany(
+				filterQuery,
+				[
+					{ $set: { deleted: true, scannable: rescannable, status: '$previous_status' } },
+					{ $unset: { previous_status: undefined } }
+				],
+				{
+					overwriteImmutable: true
+				}
+			)
 			.exec()
 	}
 }
