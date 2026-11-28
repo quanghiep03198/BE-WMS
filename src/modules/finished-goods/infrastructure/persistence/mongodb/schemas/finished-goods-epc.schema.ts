@@ -61,16 +61,19 @@ export class FinishedGoodsEpc {
 	inbound_device_sn: string
 
 	@Prop({ type: Types.ObjectId, ref: 'Department', autopopulate: true })
-	assembly_line: Types.ObjectId
+	assembly_line: Nullish<Types.ObjectId>
 
 	@Prop({ type: Types.ObjectId, ref: 'StorageLocation', autopopulate: true })
-	storage_location: Types.ObjectId
+	previous_storage_location: Nullish<Types.ObjectId>
+
+	@Prop({ type: Types.ObjectId, ref: 'StorageLocation', autopopulate: true })
+	storage_location: Nullish<Types.ObjectId>
 
 	@Prop({ type: Date, default: null })
-	inbound_at: Nullish<Date>
+	inbound_at: Date
 
 	@Prop({ type: String, default: null })
-	outbound_device_sn: string | null
+	outbound_device_sn: Nullish<string>
 
 	@Prop({ type: Date, default: null })
 	outbound_at: Nullish<Date>

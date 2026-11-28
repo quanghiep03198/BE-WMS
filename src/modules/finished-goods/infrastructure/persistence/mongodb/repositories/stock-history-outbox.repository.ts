@@ -6,7 +6,7 @@ import { InjectModel } from '@nestjs/mongoose'
 import { Cron, CronExpression } from '@nestjs/schedule'
 import { InjectRedisClient } from '@redis/decorators'
 import Redis from 'ioredis'
-import { ClientSession, Model } from 'mongoose'
+import { ClientSession, Model, trusted } from 'mongoose'
 import { randomUUID } from 'node:crypto'
 import { StockHistoryDirection, StockHistoryOutbox } from '../schemas/stock-history-outbox.schema'
 
@@ -98,7 +98,8 @@ export class StockHistoryOutboxWorker {
 	async flush(): Promise<void> {
 		const now = new Date()
 		const batch = await this.model
-			.find({ nextAttemptAt: { $lte: now }, expiresAt: { $gt: now } })
+			// Keep server-owned date operators intact under the global sanitizeFilter setting.
+			.find({ nextAttemptAt: trusted({ $lte: now }), expiresAt: trusted({ $gt: now }) })
 			.read('primary')
 			.sort({ nextAttemptAt: 1, _id: 1 })
 			.limit(50)
