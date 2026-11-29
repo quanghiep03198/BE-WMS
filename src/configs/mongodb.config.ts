@@ -11,7 +11,7 @@ export default registerAs(MONGODB_CONFIG_TOKEN, (): MongooseModuleOptions => ({
 	replicaSet: env('MONGO_REPLICA_SET', { fallbackValue: 'rs0' }),
 	maxPoolSize: 24,
 	readPreference: 'secondaryPreferred', // * Prefer reading from secondary nodes in a replica set.
-	sanitizeFilter: true,
+	// sanitizeFilter: true,
 	writeConcern: {
 		/**
 		 * * Yêu cầu dữ liệu phải được ghi thành công trên đa số các node có quyền bỏ phiếu trong cụm.
