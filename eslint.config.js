@@ -15,7 +15,7 @@ export default defineConfig(
 			'src/**/deprecated/*',
 			'.deprecated',
 			'scripts/*',
-			'migrations',
+			'migrations/*',
 			'ecosystem.config.cjs',
 			'src/generated/i18n.generated.ts',
 			'*.mongodb.js',
