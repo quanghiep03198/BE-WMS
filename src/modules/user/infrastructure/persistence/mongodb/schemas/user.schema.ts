@@ -1,10 +1,9 @@
-import { env } from '@common/utils'
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
-import { compareSync, hashSync } from 'bcrypt'
+import { compareSync } from 'bcrypt'
 import { PaginateModel, Types, type HydratedDocument, type ObjectId } from 'mongoose'
-import MongooseDeletePlugin, { SoftDeleteModel } from 'mongoose-delete'
+import MongooseDelete, { SoftDeleteModel } from 'mongoose-delete'
 import MongooseLeanVirtuals from 'mongoose-lean-virtuals'
-import MongoosePaginatePlugin from 'mongoose-paginate-v2'
+import MongoosePaginate from 'mongoose-paginate-v2'
 import { UserRole } from '../../../../domain/constants'
 
 export const USER_COLLECTION = 'users'
@@ -23,7 +22,7 @@ export const USER_COLLECTION = 'users'
 	writeConcern: { w: 'majority' }
 })
 export class User {
-	@Prop({ type: String, unique: true })
+	@Prop({ type: String })
 	username: string
 
 	@Prop({ type: String })
@@ -47,8 +46,6 @@ export class User {
 	@Prop({ type: Array })
 	roles: Array<UserRole>
 
-	deleted: boolean
-
 	authenticate(password: string) {
 		return compareSync(password, this.password)
 	}
@@ -57,11 +54,6 @@ export class User {
 export const UserSchema = SchemaFactory.createForClass(User)
 
 UserSchema.loadClass(User) // * To load the class methods into the schema
-
-UserSchema.pre('save', function (next) {
-	this.password = hashSync(this.password, env<number>('SALT_ROUND', { serialize: (value) => Number.parseInt(value) }))
-	next()
-})
 
 UserSchema.virtual('avatar').get(function () {
 	const BASE_AVATAR_URL = 'https://api.dicebear.com'
@@ -76,17 +68,13 @@ UserSchema.virtual('avatar').get(function () {
 	return avatarURL.toString()
 })
 
-UserSchema.virtual('status').get(function () {
-	return this.deleted ? 'inactive' : 'active'
-})
-
 UserSchema.set('toJSON', { virtuals: true })
 UserSchema.set('toObject', { virtuals: true })
 
 UserSchema.index({ username: 1 }, { unique: true, name: 'idx_username' })
 // * Addon plugins
-UserSchema.plugin(MongoosePaginatePlugin)
-UserSchema.plugin(MongooseDeletePlugin, { overrideMethods: true })
+UserSchema.plugin(MongooseDelete, { overrideMethods: true })
+UserSchema.plugin(MongoosePaginate)
 UserSchema.plugin(MongooseLeanVirtuals)
 
 export type UserDocument = HydratedDocument<User>

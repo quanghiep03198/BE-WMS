@@ -1,8 +1,10 @@
+import { env } from '@common/utils'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { BaseMongoRepository } from '@modules/_base/repositories/base-mongo.abstract.repository'
 import { IUserRepository } from '@modules/user/application/ports/user.repository.port'
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
+import { hashSync } from 'bcrypt'
 import type { Types } from 'mongoose'
 import { User, UserDocument, UserModel } from '../schemas/user.schema'
 
@@ -28,13 +30,21 @@ export class UserRepository extends BaseMongoRepository<UserDocument> implements
 	public async findOrCreate(payload: { username: string; password: string }) {
 		const user = await super.findOne({ username: payload.username })
 		if (user) return user
-		return await super.createOne({ ...payload, display_name: payload.username, roles: [] })
+		return await super.createOne({
+			...payload,
+			password: hashSync(
+				payload.password,
+				env<number>('SALT_ROUND', { serialize: (value) => Number.parseInt(value) })
+			),
+			display_name: payload.username,
+			roles: []
+		})
 	}
 
 	public async updatePassword(id: Types.ObjectId, newPassword: string) {
 		const user = await this.userModel.findById(id)
 		if (!user) throw new NotFoundException('User not found')
-		user.password = newPassword
+		user.password = hashSync(newPassword, env<number>('SALT_ROUND', { serialize: (value) => Number.parseInt(value) }))
 		return await user.save()
 	}
 }
