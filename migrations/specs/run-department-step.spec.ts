@@ -28,8 +28,8 @@ describe('runDepartmentStep', () => {
 		} as unknown as mongo.Db
 		expect(await runDepartmentStep(pool, database, 'VB2')).toEqual({ departments: 2 })
 		expect(writes).toEqual([
-			{ code: 'A', name: { cn: '成型A', en: 'Assembly A', vi: 'Thành hình A' } },
-			{ code: 'B', name: { cn: '針車01', en: 'Sewing 01', vi: 'May 01' } }
+			{ code: 'A', name: { cn: '成型A', en: 'Assembly A', vi: 'Thành hình A', km: 'ផ្នែកដំឡើង A' } },
+			{ code: 'B', name: { cn: '針車01', en: 'Sewing 01', vi: 'May 01', km: 'ផ្នែកដេរ 01' } }
 		])
 	})
 

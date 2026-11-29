@@ -18,10 +18,11 @@ function text(value: unknown, name: string): string {
 	return value.trim()
 }
 
-function date(value: unknown, name: string): Date {
-	if (!isValid(parse(String(value), 'yyyy-MM-dd', new Date(), { locale: vi })))
-		throw new Error(`Invalid purchase order ${name}`)
-	return value as Date
+function date(value: unknown, name: string): string | null {
+	if (value === null || value === undefined) return null
+	const parsed = parse(String(value), 'yyyy-MM-dd', new Date(), { locale: vi })
+	if (!isValid(parsed)) throw new Error(`Invalid purchase order ${name}`)
+	return format(parsed, 'yyyy-MM-dd')
 }
 
 function parseMap(value: unknown, name: string): Record<string, unknown> {
@@ -136,7 +137,7 @@ export async function runPurchaseOrderStep(
 						brand_name: brandName,
 						factory_shoes_style: text(row.factory_shoes_style, 'factory_shoes_style'),
 						cust_shoes_style: text(row.cust_shoes_style, 'cust_shoes_style'),
-						xf_date: date(row.xf_date, 'xf_date') ? format(new Date(String(row.xf_date)), 'yyyy-MM-dd') : null,
+						xf_date: date(row.xf_date, 'xf_date'),
 						color_sn: text(row.color_sn, 'color_sn'),
 						packing: validatePacking(row.packing, po),
 						shipping_progress: progress,

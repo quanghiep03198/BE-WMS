@@ -109,8 +109,8 @@ tiếp, mốc thời gian lọc được tính lại theo ngày hiện tại.
 Phải đặt `DB_HOST`, `MONGO_DB_NAME` và `APP_TENANCY`, trừ khi đã cung cấp
 các tùy chọn CLI tương ứng. Giá trị trên dòng lệnh ghi đè các biến môi trường
 đó. Dấu thời gian mặc định trong tên file đầu ra được tạo từ thời gian UTC
-hiện tại. Đảm bảo thư mục `.tmp` tồn tại khi dùng đường dẫn workbook và log
-mặc định.
+hiện tại. Thư mục chứa file báo cáo Excel được tạo tự động nếu chưa tồn tại;
+chỉ cần đảm bảo thư mục chứa file log (mặc định `logs/`) tồn tại.
 
 Đơn hàng, lệnh sản xuất và tiến độ PO hằng ngày dùng cùng một mốc lọc loại
 trừ: 0 giờ theo giờ Việt Nam vào ngày bắt đầu đồng bộ. Dữ liệu quét từ thời

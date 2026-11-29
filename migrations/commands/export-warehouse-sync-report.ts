@@ -1,7 +1,8 @@
 import ExcelJS from 'exceljs'
 import { type mongo } from 'mongoose'
 import { randomUUID } from 'node:crypto'
-import { link, open, unlink } from 'node:fs/promises'
+import { link, mkdir, open, unlink } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import {
 	buildMissingQuantityWorkbook,
 	type ManufacturingOrderReportSource,
@@ -92,6 +93,7 @@ export async function exportWarehouseSyncReport(
 		mergeConsecutiveEqualCells(purchaseSheet, purchaseSheet.columnCount)
 
 		const temporary = `${outputFile}.${randomUUID()}.tmp`
+		await mkdir(dirname(temporary), { recursive: true })
 		const handle = await open(temporary, 'wx')
 		try {
 			await handle.close()

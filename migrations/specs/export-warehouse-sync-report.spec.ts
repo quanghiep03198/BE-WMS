@@ -116,6 +116,16 @@ describe('exportWarehouseSyncReport', () => {
 		).toEqual([])
 	})
 
+	it('creates the output directory when it does not exist', async () => {
+		const output = path.join(root, 'missing-dir', 'nested', 'report.xlsx')
+		await exportWarehouseSyncReport(databaseWith(manufacturingOrders, purchaseOrders), output)
+		const workbook = new ExcelJS.Workbook()
+		const buffer = await readFile(output)
+		await workbook.xlsx.load(buffer as unknown as ExcelJS.Buffer)
+		expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual(['manufacturing_orders', 'purchase_orders'])
+		expect(await readdir(path.join(root, 'missing-dir', 'nested'))).toEqual(['report.xlsx'])
+	})
+
 	it('rejects empty manufacturing-order or purchase-order collections', async () => {
 		const closed: string[] = []
 		await expect(

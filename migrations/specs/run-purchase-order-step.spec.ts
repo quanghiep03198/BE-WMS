@@ -16,7 +16,8 @@ function sourceRow(shippingMethod: unknown, shippingDestination: unknown = 'US')
 		cust_shoes_style: 'C1',
 		color_sn: 'BLACK',
 		packing: '{"14ABC":{"7":5}}',
-		shipping_progress: '{"7":{"order_qty":5,"shipped_out_qty":2}}'
+		shipping_progress: '{"7":{"order_qty":5,"shipped_out_qty":2}}',
+		xf_date: '2026-11-20' as string | null
 	}
 }
 
@@ -191,6 +192,21 @@ describe('runPurchaseOrderStep', () => {
 		const update = writes[0].updateOne!.update
 		expect(source === null ? update.$setOnInsert : update.$set).toMatchObject({ shipping_destination: expected })
 		if (source === null) expect(update.$set).not.toHaveProperty('shipping_destination')
+	})
+
+	it.each([
+		['2026-11-20', '2026-11-20'],
+		[null, null]
+	])('stores xf_date %s', async (source, expected) => {
+		const { pool, database, writes } = setup('AIR', 'US', [{ ...sourceRow('AIR'), xf_date: source }])
+		expect(await runPurchaseOrderStep(pool, database, cutoff)).toEqual({ purchaseOrders: 1 })
+		expect(writes[0].updateOne!.update.$set).toMatchObject({ xf_date: expected })
+	})
+
+	it('rejects malformed xf_date values', async () => {
+		const { pool, database, writes } = setup('AIR', 'US', [{ ...sourceRow('AIR'), xf_date: 'not-a-date' }])
+		await expect(runPurchaseOrderStep(pool, database, cutoff)).rejects.toThrow('Invalid purchase order xf_date')
+		expect(writes).toHaveLength(0)
 	})
 
 	it.each([42, '', '  '])('rejects invalid shipping destination %s', async (destination) => {
