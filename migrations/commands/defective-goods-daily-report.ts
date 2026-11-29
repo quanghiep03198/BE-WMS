@@ -1,5 +1,5 @@
-import { defectiveGoodsDailyReportPipeline } from '@modules/defective-goods/infrastructure/persistence/mongodb/repositories/defective-goods-report.pipeline'
 import type { ClientSession, mongo } from 'mongoose'
+import { defectiveGoodsDailyReportPipeline } from '../../src/modules/defective-goods/infrastructure/persistence/mongodb/repositories/defective-goods-report.pipeline'
 
 export async function rebuildDefectiveGoodsDailyReports(
 	database: mongo.Db,

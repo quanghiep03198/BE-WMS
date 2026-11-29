@@ -1,7 +1,7 @@
-import { orderSearchGrams } from '@modules/order/schemas/order-search-grams.plugin'
 import { format, isValid, parse } from 'date-fns'
 import { vi } from 'date-fns/locale'
 import type { mongo } from 'mongoose'
+import { orderSearchGrams } from '../../src/modules/order/schemas/order-search-grams.plugin'
 import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream.ts'
 import { purchaseOrdersSql } from '../sql/purchase-orders.sql'
 import { getVietnamCutoffSqlDate } from './cutoff.ts'

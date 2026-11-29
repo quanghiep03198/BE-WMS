@@ -1,4 +1,7 @@
-import { EPCGenerator } from '@modules/defective-goods/application/helpers/epc-generator'
+import { escapeRegExp } from 'lodash'
+import mongoose, { Types, type ClientSession, type mongo } from 'mongoose'
+import { createHash } from 'node:crypto'
+import { EPCGenerator } from '../../src/modules/defective-goods/application/helpers/epc-generator'
 import {
 	CombinationStrategy,
 	DefectiveCategory,
@@ -6,14 +9,11 @@ import {
 	DefectiveGoodsSource,
 	DefectiveGoodsUnit,
 	DefectiveLocation
-} from '@modules/defective-goods/domain/constants'
-import { FilesService } from '@modules/files/files.service'
-import { HtmlSanitizerService } from '@modules/files/html-sanitizer.service'
-import { migrateLegacyDescription } from '@modules/files/legacy-description'
-import { StoredFile, StoredFileSchema } from '@modules/files/stored-file.schema'
-import { escapeRegExp } from 'lodash'
-import mongoose, { Types, type ClientSession, type mongo } from 'mongoose'
-import { createHash } from 'node:crypto'
+} from '../../src/modules/defective-goods/domain/constants'
+import { FilesService } from '../../src/modules/files/files.service'
+import { HtmlSanitizerService } from '../../src/modules/files/html-sanitizer.service'
+import { migrateLegacyDescription } from '../../src/modules/files/legacy-description'
+import { StoredFile, StoredFileSchema } from '../../src/modules/files/stored-file.schema'
 import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream.ts'
 import { Logger } from '../utils/logger.ts'
 import { rebuildDefectiveGoodsDailyReports } from './defective-goods-daily-report.ts'
@@ -219,7 +219,10 @@ export type DefectiveDescriptionDependencies = {
 }
 
 function descriptionDependencies(database: mongo.Db): DefectiveDescriptionDependencies {
-	const connection = new mongoose.Mongoose().createConnection().setClient(database.client).useDb(database.databaseName)
+	const connection = new mongoose.Mongoose()
+		.createConnection()
+		.setClient(database.client as any)
+		.useDb(database.databaseName)
 	const files = new FilesService(connection, connection.model(StoredFile.name, StoredFileSchema))
 	return {
 		files,
@@ -365,11 +368,11 @@ export async function runDefectiveGoodsStep(
 				}
 			}
 			await dependencies.withTransaction(async (session) => {
-				const current = await collection.findOne({ _id }, { session })
+				const current = await collection.findOne({ _id }, { session: session as any })
 				const set: Record<string, unknown> = { ...update.$set }
 				if (!alreadyMigrated(current)) {
 					if (!description) throw new Error(`Description changed during sync for ${_id}`)
-					await dependencies.files.syncImageRefs(
+					await dependencies!.files.syncImageRefs(
 						`defective-goods:${_id}`,
 						current?.description_image_ids ?? [],
 						description.imageIds,
@@ -381,9 +384,16 @@ export async function runDefectiveGoodsStep(
 						description_legacy_hash: sourceHash
 					})
 				}
-				const result = await collection.updateOne({ _id }, { ...update, $set: set }, { upsert: true, session })
+				const result = await collection.updateOne(
+					{ _id },
+					{ ...update, $set: set },
+					{ upsert: true, session: session as any }
+				)
 				if (!result.acknowledged) throw new Error(`Unacknowledged defective goods write for ${_id}`)
-				const staged = await staging.updateOne({ source_keyid: row.keyid }, update, { upsert: true, session })
+				const staged = await staging.updateOne({ source_keyid: row.keyid }, update, {
+					upsert: true,
+					session: session as any
+				})
 				if (!staged.acknowledged) throw new Error(`Unacknowledged defective goods staging write for ${_id}`)
 			})
 			defectiveGoods++

@@ -1,6 +1,6 @@
-import { StockTransactionIdMongoGenerator } from '@modules/finished-goods/infrastructure/persistence/mongodb/repositories/stock-transaction-id-mongo.generator'
 import { format } from 'date-fns'
 import type { mongo } from 'mongoose'
+import { StockTransactionIdMongoGenerator } from '../../src/modules/finished-goods/infrastructure/persistence/mongodb/repositories/stock-transaction-id-mongo.generator'
 import type { MssqlStreamRequest } from '../helpers/mssql-stream.ts'
 import { getVietnamDayCutoff } from './cutoff.ts'
 import { runDailyMoInventoryLedgerStep } from './daily-mo-inventory-ledger.ts'

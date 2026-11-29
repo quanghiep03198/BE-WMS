@@ -1,6 +1,6 @@
-import { UserRole } from '@modules/user/domain/constants'
 import { compare, hash } from 'bcrypt'
 import { type mongo } from 'mongoose'
+import { UserRole } from '../../src/modules/user/domain/constants'
 
 export interface UserSource {
 	username: string

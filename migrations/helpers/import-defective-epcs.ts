@@ -1,13 +1,17 @@
 import 'dotenv/config'
-import { DefectiveCategory, DefectiveGoodsUnit, DefectiveLocation } from '@modules/defective-goods/domain/constants'
-import { EPCGenerator } from '@modules/defective-goods/application/helpers/epc-generator'
-import { DefectiveGoodsDocument } from '@modules/defective-goods/infrastructure/persistence/mongodb/schemas/defective-goods.schema'
-import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
-import { UserDocument } from '@modules/user/infrastructure/persistence/mongodb/schemas/user.schema'
 import ExcelJS from 'exceljs'
 import omit from 'lodash/omit'
 import { NVarChar } from 'mssql'
 import path from 'path'
+import { EPCGenerator } from '../../src/modules/defective-goods/application/helpers/epc-generator'
+import {
+	DefectiveCategory,
+	DefectiveGoodsUnit,
+	DefectiveLocation
+} from '../../src/modules/defective-goods/domain/constants'
+import { DefectiveGoodsDocument } from '../../src/modules/defective-goods/infrastructure/persistence/mongodb/schemas/defective-goods.schema'
+import { SizeNumber } from '../../src/modules/finished-goods/domain/value-objects/size-number.vo'
+import { UserDocument } from '../../src/modules/user/infrastructure/persistence/mongodb/schemas/user.schema'
 import { MongoManager } from '../libs/mongoose.ts'
 import { MssqlManager } from '../libs/mssql.ts'
 import { Logger } from '../utils/logger.ts'
@@ -129,8 +133,8 @@ async function execute() {
 				storage_location: match.storage_location,
 				unit: match.unit,
 				deleted: match.isactive === 'N',
-				created_by: user._id,
-				updated_by: user._id,
+				created_by: user?._id,
+				updated_by: user?._id,
 				updated_at: new Date()
 			}))
 

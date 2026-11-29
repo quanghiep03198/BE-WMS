@@ -1,5 +1,5 @@
-import { SuperJson } from '@common/utils/json.util'
 import mssql from 'mssql'
+import { SuperJson } from '../../src/common/utils/json.util'
 import type { MigrationEnv } from '../helpers/migration-env.ts'
 import { migrationMssqlConfig } from '../helpers/migration-mssql-config.ts'
 import { Logger } from '../utils/logger.ts'
@@ -90,5 +90,5 @@ export class MssqlManager {
 		}
 	}
 
-	public async stream<T>(query) {}
+	public async stream<T>(query: string) {}
 }
