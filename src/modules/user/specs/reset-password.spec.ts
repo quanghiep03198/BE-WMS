@@ -146,7 +146,7 @@ describe('Admin password reset', () => {
 			url: '/user/reset-password/not-an-object-id',
 			headers: { cookie: adminCookie() }
 		})
-		expect(response.statusCode).toBe(422)
+		expect(response.statusCode).toBe(400)
 		expect(mongoRead).not.toHaveBeenCalled()
 		expect(events).toEqual([])
 	})
