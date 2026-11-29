@@ -272,6 +272,13 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 			.hint(queryHint[query.stockFlow])
 	}
 
+	/**
+	 * **Chỉ cập nhật là đang quét (SCANNING) nếu thỏa điều kiện sau:**
+	 * - Nếu inbound: `scannable = true` và `status <> "instock"`
+	 * - Nếu outbound: `scannable = true` và `status = "instock"`
+	 *
+	 * **Chỉ persist `previous_status` & `previous_storage_location` nếu đang quét nhập kho (để restore nếu người dùng không lưu lại)**
+	 */
 	public async bulkWriteInventoryEpcs({
 		action,
 		payload
@@ -297,6 +304,19 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 			$eq: ['$status', FinishedGoodsEpcStatus.SCANNING]
 		}
 
+		const isInbound: boolean = action === 'inbound'
+		const isOutbound: boolean = action === 'outbound'
+		const shouldUpdate: UpdateQuery<FinishedGoodsEpcDocument> | UpdateWithAggregationPipeline = {
+			$or: [
+				{
+					$and: [action === 'inbound', isScannable, { $ne: ['$status', FinishedGoodsEpcStatus.IN_STOCK] }]
+				},
+				{
+					$and: [action === 'outbound', isScannable, { $eq: ['$status', FinishedGoodsEpcStatus.IN_STOCK] }]
+				}
+			]
+		}
+
 		const bulkWriteOptions = payload.epcs.map((item) => ({
 			updateOne: {
 				filter: { epc: item.epc },
@@ -319,27 +339,28 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 								]
 							},
 							status: {
-								$cond: [isScannable, FinishedGoodsEpcStatus.SCANNING, { $ifNull: ['$status', null] }]
+								$cond: [shouldUpdate, FinishedGoodsEpcStatus.SCANNING, { $ifNull: ['$status', null] }]
 							},
-							inbound_device_sn: action === 'inbound' ? payload.deviceSerialNumber : '$inbound_device_sn',
-							previous_storage_location:
-								action === 'inbound'
-									? {
-											$cond: [
-												isScannable,
-												{
-													$cond: [
-														isScanning,
-														'$previous_storage_location', // if scanning → keep previous storage location
-														{ $ifNull: ['$storage_location', null] } // if first scan → use current storage location
-													]
-												},
-												'$previous_storage_location'
-											]
-										}
-									: '$previous_storage_location',
-							storage_location: action === 'inbound' ? null : '$storage_location',
-							outbound_device_sn: action === 'outbound' ? payload.deviceSerialNumber : '$outbound_device_sn'
+							inbound_device_sn: isInbound ? payload.deviceSerialNumber : '$inbound_device_sn',
+							previous_storage_location: isInbound
+								? {
+										$cond: [
+											isScannable,
+											{
+												$cond: [
+													isScanning,
+													'$previous_storage_location', // if scanning → keep previous storage location
+													{ $ifNull: ['$storage_location', null] } // if first scan → use current storage location
+												]
+											},
+											'$previous_storage_location'
+										]
+									}
+								: '$previous_storage_location',
+							storage_location: isInbound
+								? { $cond: [shouldUpdate, null, '$storage_location'] }
+								: '$storage_location',
+							outbound_device_sn: isOutbound ? payload.deviceSerialNumber : '$outbound_device_sn'
 						}
 					}
 				],
