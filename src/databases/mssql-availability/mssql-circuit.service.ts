@@ -21,7 +21,7 @@ import {
 	REQUIRED_HEALTHY_PROBES
 } from './constants'
 
-const OPEN_SCRIPT = `
+const OPEN_SCRIPT = /* lua */ `
 local created = redis.call('EXISTS', KEYS[2]) == 0
 if created then
   local last = tonumber(redis.call('GET', KEYS[4]) or '0')
@@ -42,7 +42,7 @@ end
 return created and 1 or 0
 `
 
-const RESUME_SCRIPT = `
+const RESUME_SCRIPT = /* lua */ `
 if redis.call('HGET', KEYS[1], 'generation') ~= ARGV[1] then return 0 end
 if redis.call('SISMEMBER', KEYS[2], ARGV[2]) == 0 then return 1 end
 local hasJobs = redis.call('EXISTS', KEYS[3]) == 1
@@ -59,7 +59,7 @@ redis.call('SREM', KEYS[2], ARGV[2])
 return 1
 `
 
-const CLOSE_SCRIPT = `
+const CLOSE_SCRIPT = /* lua */ `
 if redis.call('HGET', KEYS[2], 'generation') ~= ARGV[1] or redis.call('SCARD', KEYS[3]) ~= 0 then return 0 end
 local min = redis.call('HGET', KEYS[2], 'minOpenMs')
 redis.call('SET', KEYS[4], min, 'PX', ARGV[3])
