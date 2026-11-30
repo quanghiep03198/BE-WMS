@@ -296,6 +296,8 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 			deviceSerialNumber: string
 		}
 	}): Promise<void> {
+		// const isDeduplicationEnabled = await this.cacheManager.get<boolean>('cached:rfid:enable_deduplicate_inbound_epc')
+
 		const isScannable: UpdateQuery<FinishedGoodsEpcDocument> | UpdateWithAggregationPipeline = {
 			$ne: [{ $ifNull: ['$scannable', true] }, false]
 		}
@@ -306,16 +308,6 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 
 		const isInbound: boolean = action === 'inbound'
 		const isOutbound: boolean = action === 'outbound'
-		const shouldUpdate: UpdateQuery<FinishedGoodsEpcDocument> | UpdateWithAggregationPipeline = {
-			$or: [
-				{
-					$and: [action === 'inbound', isScannable, { $ne: ['$status', FinishedGoodsEpcStatus.IN_STOCK] }]
-				},
-				{
-					$and: [action === 'outbound', isScannable, { $eq: ['$status', FinishedGoodsEpcStatus.IN_STOCK] }]
-				}
-			]
-		}
 
 		const bulkWriteOptions = payload.epcs.map((item) => ({
 			updateOne: {
@@ -324,6 +316,7 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 					{
 						$set: {
 							epc: item.epc,
+							scannable: { $ifNull: ['$scannable', true] },
 							deleted: { $cond: [isScannable, false, '$deleted'] }, // Restore if scannable
 							mo_no: item.mo_no,
 							factory_shoes_style: item.factory_shoes_style,
@@ -339,7 +332,7 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 								]
 							},
 							status: {
-								$cond: [shouldUpdate, FinishedGoodsEpcStatus.SCANNING, { $ifNull: ['$status', null] }]
+								$cond: [isScannable, FinishedGoodsEpcStatus.SCANNING, { $ifNull: ['$status', null] }]
 							},
 							inbound_device_sn: isInbound ? payload.deviceSerialNumber : '$inbound_device_sn',
 							previous_storage_location: isInbound
@@ -358,7 +351,7 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 									}
 								: '$previous_storage_location',
 							storage_location: isInbound
-								? { $cond: [shouldUpdate, null, '$storage_location'] }
+								? { $cond: [isScannable, null, '$storage_location'] }
 								: '$storage_location',
 							outbound_device_sn: isOutbound ? payload.deviceSerialNumber : '$outbound_device_sn'
 						}
