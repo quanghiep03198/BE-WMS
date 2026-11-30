@@ -32,7 +32,7 @@ export class RecallFromStockHandler implements ICommandHandler<RecallFromStockCo
 	) {}
 
 	public async execute({ command }: RecallFromStockCommand): Promise<void> {
-		const pendingRecallEpcs = await this.epcMongoRepository.getPendingStockMoveEpcs(
+		const pendingRecallEpcs = await this.epcMongoRepository.getEligibleRecallEpcs(
 			command.inbound_device_sn,
 			command.mo_no
 		)

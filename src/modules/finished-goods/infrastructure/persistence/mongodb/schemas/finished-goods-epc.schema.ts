@@ -97,7 +97,7 @@ export class FinishedGoodsEpc {
 	previous_status: Nullish<FinishedGoodsEpcStatus>
 
 	@Prop({ type: String, enum: [FinishedGoodsEpcStatus.SCANNING, FinishedGoodsEpcStatus.IN_STOCK] })
-	status_before_recall?: FinishedGoodsEpcStatus.SCANNING | FinishedGoodsEpcStatus.IN_STOCK
+	previous_status?: FinishedGoodsEpcStatus.SCANNING | FinishedGoodsEpcStatus.IN_STOCK
 
 	@Prop({ type: String })
 	last_tx: string

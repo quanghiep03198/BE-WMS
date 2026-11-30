@@ -39,18 +39,25 @@ export class ElectronicProductCode {
 				color_sn: string
 				size_numcode: string
 				factory_code_produce: string
-				implementor?: string
+				assembly_line?: IDepartment
+				storage_location?: IStorageLocation
 				po: string | undefined
 			} | null
 		}>
 	): ElectronicProductCode[] {
 		return data
 			.map((item) => {
-				const attributes = item.attributes ?? null
-				return new ElectronicProductCode(item.sku.trim(), {
-					...attributes,
-					...(attributes?.size_numcode && { size_numcode: new SizeNumber(attributes.size_numcode) })
-				})
+				return new ElectronicProductCode(
+					item.sku.trim(),
+					!item.attributes
+						? null
+						: {
+								...item.attributes,
+								...(item.attributes?.size_numcode && {
+									size_numcode: new SizeNumber(item.attributes.size_numcode)
+								})
+							}
+				)
 			})
 			.filter((item) => item.getIsWritable())
 	}

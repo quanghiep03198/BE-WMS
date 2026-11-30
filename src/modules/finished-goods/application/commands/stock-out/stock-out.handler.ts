@@ -38,7 +38,7 @@ export class StockOutHandler implements ICommandHandler<StockOutCommand> {
 	) {}
 
 	public async execute({ manufacturingOrders, purchaseOrder, sizes }: StockOutCommand): Promise<void> {
-		const pendingOutboundEpcs = await this.epcMongoRepository.getPendingShipOutEpcs(
+		const pendingOutboundEpcs = await this.epcMongoRepository.getEligibleStockOutEpcs(
 			purchaseOrder,
 			manufacturingOrders,
 			sizes

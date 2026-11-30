@@ -183,6 +183,9 @@ export type I18nTranslations = {
             "insufficient_inventory": string;
             "mismatching_mo_specs": string;
             "mismatching_size_number": string;
+            "no_eligible_stockin_epc": string;
+            "no_eligible_recall_epc": string;
+            "no_eligible_stockout_epc": string;
             "no_exchangable_sku": string;
             "not_inbound_yet": string;
             "over_inbound_limit": string;

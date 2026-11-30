@@ -70,46 +70,79 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 		})
 	}
 
-	public async getPendingStockMoveEpcs(
-		deviceSerialNumber: string,
+	public async getEligibleStockInEpcs(
 		manufacturingOrder: string,
-		assemblyLine?: IDepartment,
-		storageLocation?: IStorageLocation
-	): Promise<ElectronicProductCode[]> {
-		const rawData = await this.finishedGoodsEpcModel
+		deviceSerialNumber: string,
+		assemblyLine: IDepartment,
+		storageLocation: IStorageLocation
+	): Promise<Array<ElectronicProductCode>> {
+		const eligibleStockInEpcs = await this.finishedGoodsEpcModel
 			.find({
 				scannable: true,
-				inbound_device_sn: deviceSerialNumber,
 				mo_no: manufacturingOrder,
-				storage_location: null
+				inbound_device_sn: deviceSerialNumber,
+				previous_status: { $nin: [FinishedGoodsEpcStatus.IN_STOCK, FinishedGoodsEpcStatus.SHIPPED] },
+				status: FinishedGoodsEpcStatus.SCANNING
 			})
-			.lean()
+			.read('primary' satisfies mongo.ReadPreferenceMode)
 
 		return ElectronicProductCode.createFactory(
-			rawData.map((item) => ({
+			eligibleStockInEpcs.map((item) => ({
 				sku: item.epc,
 				attributes: {
 					scannable: item.scannable,
-					mo_no: item.mo_no,
+					mo_no: manufacturingOrder,
 					factory_shoes_style: item.factory_shoes_style,
 					color_sn: item.color_sn,
 					size_numcode: item.size_numcode,
 					factory_code_produce: item.factory_code_produce,
 					assembly_line: assemblyLine,
 					storage_location: storageLocation,
-					po: item.po
+					po: undefined
 				}
 			}))
-		).filter((item) => item.getIsWritable())
+		)
 	}
 
-	public async getPendingShipOutEpcs(
+	public async getEligibleRecallEpcs(
+		manufacturingOrder: string,
+		deviceSerialNumber: string
+	): Promise<Array<ElectronicProductCode>> {
+		const eligibleRecallEpcs = await this.finishedGoodsEpcModel
+			.find({
+				scannable: true,
+				mo_no: manufacturingOrder,
+				inbound_device_sn: deviceSerialNumber,
+				previous_status: FinishedGoodsEpcStatus.IN_STOCK,
+				status: FinishedGoodsEpcStatus.SCANNING
+			})
+			.read('primary' satisfies mongo.ReadPreferenceMode)
+
+		return ElectronicProductCode.createFactory(
+			eligibleRecallEpcs.map((item) => ({
+				sku: item.epc,
+				attributes: {
+					scannable: item.scannable,
+					mo_no: manufacturingOrder,
+					factory_shoes_style: item.factory_shoes_style,
+					color_sn: item.color_sn,
+					size_numcode: item.size_numcode,
+					factory_code_produce: item.factory_code_produce,
+					storage_location: undefined,
+					po: undefined
+				}
+			}))
+		)
+	}
+
+	public async getEligibleStockOutEpcs(
 		purchaseOrder: string,
 		manufacturingOrders: string | Array<string>,
 		outboundSizeQuantities?: Array<{ size_numcode: string; qty: number }>
 	): Promise<ElectronicProductCode[]> {
 		const baseFilterQuery: FilterQuery<FinishedGoodsEpcDocument> = {
 			scannable: true,
+			previous_status: FinishedGoodsEpcStatus.IN_STOCK,
 			status: FinishedGoodsEpcStatus.SCANNING,
 			inbound_times: { $gte: 1 }
 		}

@@ -23,11 +23,19 @@ export interface IFinishedGoodsEpcRepository {
 		}
 	}): Promise<void>
 
-	getPendingStockMoveEpcs(
-		deviceSerialNumber: string,
+	getEligibleStockInEpcs(
 		manufacturingOrder: string,
-		assemblyLine?: IDepartment,
-		storageLocation?: IStorageLocation
+		deviceSerialNumber: string,
+		assemblyLine: IDepartment,
+		storageLocation: IStorageLocation
+	): Promise<Array<ElectronicProductCode>>
+
+	getEligibleRecallEpcs(manufacturingOrder: string, deviceSerialNumber: string): Promise<Array<ElectronicProductCode>>
+
+	getEligibleStockOutEpcs(
+		purchaseOrder: string,
+		manufacturingOrder: string | Array<string>,
+		pendingOutboundSizeQuantities?: Array<{ size_numcode: string; qty: number }>
 	): Promise<ElectronicProductCode[]>
 
 	getEpcsInformation(epcs: Array<string>): Promise<
@@ -40,12 +48,6 @@ export interface IFinishedGoodsEpcRepository {
 			factory_code_produce: string
 		}>
 	>
-
-	getPendingShipOutEpcs(
-		purchaseOrder: string,
-		manufacturingOrder: string | Array<string>,
-		pendingOutboundSizeQuantities?: Array<{ size_numcode: string; qty: number }>
-	): Promise<ElectronicProductCode[]>
 
 	getPendingExchangeMos(
 		deviceSerialNumber: string,

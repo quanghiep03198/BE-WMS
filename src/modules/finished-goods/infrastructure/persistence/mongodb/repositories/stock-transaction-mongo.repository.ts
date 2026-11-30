@@ -14,6 +14,7 @@ import { Inject, Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { format } from 'date-fns'
 import { AnyBulkWriteOperation, mongo, type MongooseBulkWriteOptions } from 'mongoose'
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { FinishedGoodsEpc, FinishedGoodsEpcDocument, FinishedGoodsEpcModel } from '../schemas/finished-goods-epc.schema'
 import { InventoryLedgerRepository } from './inventory-ledger.repository'
 import { ShippingProgressMongoRepository } from './shipping-progress-mongo.repository'
@@ -28,7 +29,7 @@ type RollbackEpc = {
 	scannable: boolean
 	deleted: boolean
 	inbound_times?: number
-	status_before_recall?: FinishedGoodsEpcStatus.SCANNING | FinishedGoodsEpcStatus.IN_STOCK
+	previous_status?: FinishedGoodsEpcStatus.SCANNING | FinishedGoodsEpcStatus.IN_STOCK
 }
 
 type RollbackResult = Array<{ epc: string; status: FinishedGoodsEpcStatus; last_tx: string }>
@@ -44,7 +45,10 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 		private readonly shippingProgressMongoRepository: ShippingProgressMongoRepository,
 		@InjectTransactionHost(DATA_WAREHOUSE_CONNECTION)
 		private readonly txHost: TransactionHost<TransactionalAdapterMongoose>,
-		private readonly stockHistoryOutboxRepository: StockHistoryOutboxRepository
+		private readonly stockHistoryOutboxRepository: StockHistoryOutboxRepository,
+
+		@InjectPinoLogger(StockTransactionMongoRepository.name)
+		private readonly logger: PinoLogger
 	) {}
 
 	@Transactional<TransactionalAdapterMongoose>(DATA_WAREHOUSE_CONNECTION)
@@ -56,8 +60,16 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 						epc: epc.getStockKeepingUnit(),
 						scannable: true,
 						deleted: false,
-						status: { $in: [FinishedGoodsEpcStatus.SCANNING, FinishedGoodsEpcStatus.RECALLED] },
-						storage_location: null
+						storage_location: null,
+						$or: [
+							// * Nhập lần đầu / quét mới: chặn EPC đã từng `instock` (tránh nhập trùng)
+							{
+								status: FinishedGoodsEpcStatus.SCANNING,
+								previous_status: { $ne: FinishedGoodsEpcStatus.IN_STOCK }
+							},
+							// * Nhập lại sau recall: previous_status = `instock`
+							{ status: FinishedGoodsEpcStatus.RECALLED }
+						]
 					},
 					update: [
 						{
@@ -75,6 +87,7 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 						},
 						{
 							$set: {
+								previous_status: '$status', // Preserve the current status as the previous status before updating it
 								inbound_at: {
 									$cond: [{ $eq: ['$status', FinishedGoodsEpcStatus.SCANNING] }, '$inbound_at', '$$NOW']
 								},
@@ -165,6 +178,7 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 					epc: epc.getStockKeepingUnit(),
 					scannable: true,
 					deleted: false,
+					previous_status: FinishedGoodsEpcStatus.IN_STOCK,
 					status: FinishedGoodsEpcStatus.SCANNING,
 					inbound_times: { $gte: 1 },
 					outbound_at: null
@@ -229,7 +243,7 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 			[
 				{
 					$set: {
-						status_before_recall: '$status',
+						previous_status: '$status',
 						recalled_at: '$$NOW',
 						status: FinishedGoodsEpcStatus.RECALLED,
 						storage_location: null,
@@ -292,7 +306,7 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 					scannable: 1,
 					deleted: 1,
 					inbound_times: 1,
-					status_before_recall: 1
+					previous_status: 1
 				},
 				{ lean: true, session: this.txHost.tx, readPreference: 'primary' }
 			)
@@ -321,7 +335,7 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 						status: {
 							$cond: [
 								{ $eq: ['$status', FinishedGoodsEpcStatus.RECALLED] },
-								'$status_before_recall',
+								'$previous_status',
 								FinishedGoodsEpcStatus.SCANNING
 							]
 						},
@@ -333,7 +347,7 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 						}
 					}
 				},
-				{ $unset: 'status_before_recall' }
+				{ $unset: 'previous_status' }
 			],
 			{ session: this.txHost.tx }
 		)
@@ -414,8 +428,8 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 				throw new StockTransactionNotRollbackableException('Inbound EPC state no longer matches its transaction')
 			if (
 				transaction.tx_type === 'recall' &&
-				epc.status_before_recall !== FinishedGoodsEpcStatus.SCANNING &&
-				epc.status_before_recall !== FinishedGoodsEpcStatus.IN_STOCK
+				epc.previous_status !== FinishedGoodsEpcStatus.SCANNING &&
+				epc.previous_status !== FinishedGoodsEpcStatus.IN_STOCK
 			)
 				throw new StockTransactionNotRollbackableException('EPC status before recall is unknown')
 		}

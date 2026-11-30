@@ -233,6 +233,22 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 		return aggregated.length === 1 ? aggregated[0] : aggregated
 	}
 
+	/**
+	 * Ghi nhận biến động tồn kho cho một lần nhập kho (stock-in).
+	 *
+	 * Cập nhật tuần tự: số lượng trên `ManufacturingOrder` (có guard giới hạn),
+	 * sổ cái ngày `DailyMoInventoryLedger` (upsert) và audit tồn kho.
+	 *
+	 * @remarks
+	 * Method này **không** tự mở hay commit transaction. Phải được gọi trong ngữ cảnh
+	 * `@Transactional(DATA_WAREHOUSE_CONNECTION)`; mọi thao tác dùng chung session
+	 * `this.txHost.tx`, nên rollback sẽ hoàn tác tất cả.
+	 *
+	 * @param transactionId - ID giao dịch stock-in, dùng làm key trong `transaction_history`.
+	 * @param pendingStockInEpcs - Danh sách EPC chờ nhập kho (cùng một MO, assembly line, storage location).
+	 * @returns Biến động tồn kho (`mo_no`, `size_ledger`, ...) đã được áp dụng.
+	 * @throws {ExcessInboundOrderException} Khi số lượng nhập vượt giới hạn của manufacturing order.
+	 */
 	public async commitInventoryLedgerOnStockIn(
 		transactionId: string,
 		pendingStockInEpcs: Array<ElectronicProductCode>
@@ -245,6 +261,7 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 		for (const size in txSizeLedger) {
 			delete txSizeLedger[size].shipped_out_qty
 		}
+
 		const inventoryUpdate = await this.manufacturingOrderModel.updateOne(
 			this.createManufacturingOrderGuardFilter(pendingInventoryFluctuation, incrementExpression),
 			{ $inc: incrementExpression },

@@ -5,6 +5,11 @@ import {
 	ExcessOutboundOrderException
 } from '@modules/finished-goods/domain/exceptions/excess-order.exception'
 import { InsufficientInventoryException } from '@modules/finished-goods/domain/exceptions/insufficient-inventory.exception'
+import {
+	NoEligibleInStockEpcException,
+	NoEligibleRecallEpcException,
+	NoEligibleStockOutEpcException
+} from '@modules/finished-goods/domain/exceptions/no-eligible-stock-move-epc.exception'
 import { StockTransactionNotRollbackableException } from '@modules/finished-goods/domain/exceptions/stock-transaction-not-rollbackable.exception'
 import { ArgumentsHost, Catch, ExceptionFilter, HttpStatus, UnauthorizedException } from '@nestjs/common'
 import { HttpAdapterHost } from '@nestjs/core'
@@ -46,6 +51,24 @@ export class StockExceptionFilter implements ExceptionFilter {
 			}
 			case exception instanceof InsufficientInventoryException: {
 				message = i18n.t('inoutbound.notification.insufficient_inventory', { lang: i18n.lang })
+				statusCode = HttpStatus.BAD_REQUEST
+				cause = exception.cause
+				break
+			}
+			case exception instanceof NoEligibleInStockEpcException: {
+				message = i18n.t('inoutbound.notification.no_eligible_stockin_epc', { lang: i18n.lang })
+				statusCode = HttpStatus.BAD_REQUEST
+				cause = exception.cause
+				break
+			}
+			case exception instanceof NoEligibleRecallEpcException: {
+				message = i18n.t('inoutbound.notification.no_eligible_recall_epc', { lang: i18n.lang })
+				statusCode = HttpStatus.BAD_REQUEST
+				cause = exception.cause
+				break
+			}
+			case exception instanceof NoEligibleStockOutEpcException: {
+				message = i18n.t('inoutbound.notification.no_eligible_stockout_epc', { lang: i18n.lang })
 				statusCode = HttpStatus.BAD_REQUEST
 				cause = exception.cause
 				break

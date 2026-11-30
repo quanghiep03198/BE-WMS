@@ -364,7 +364,7 @@ integration('StockTransactionMongoRepository rollback with MongoDB', () => {
 		await createMo(mo_no, { orderQty: 1, stockedInQty: 1 })
 		await createEpc(epc, mo_no, FinishedGoodsEpcStatus.SCANNING, 1)
 		await stockTransactionRepository.recallFromStock(transactionId, [recallEpc(epc, mo_no)])
-		await finishedGoodsEpcModel.updateOne({ epc }, { $unset: { status_before_recall: 1 } })
+		await finishedGoodsEpcModel.updateOne({ epc }, { $unset: { previous_status: 1 } })
 		const ledgerBefore = await dailyMoInventoryLedgerModel.findOne({ mo_no }).lean()
 		const orderBefore = await manufacturingOrderModel.findOne({ mo_no }).lean()
 		const epcBefore = await finishedGoodsEpcModel.findOne({ epc }).lean()

@@ -2,6 +2,7 @@ import { AggregateRoot } from '@nestjs/cqrs'
 import { entries, groupBy } from 'lodash'
 import { StockedInEvent } from '../events/stocked-in/stocked-in.event'
 import { ExcessInboundOrderException } from '../exceptions/excess-order.exception'
+import { NoEligibleInStockEpcException } from '../exceptions/no-eligible-stock-move-epc.exception'
 import { ElectronicProductCode } from '../value-objects/epc.vo'
 import { SizeNumber } from '../value-objects/size-number.vo'
 import { isValidMoSizeProgress, type MoSizeProgress } from './mo-size-progress'
@@ -20,6 +21,8 @@ export class StockInTransaction extends AggregateRoot {
 	 * @returns {string} `transactionId` - A unique identifier for the stock-in transaction.
 	 */
 	public startTransaction() {
+		if (!this.pendingInStockEpcs.length) throw new NoEligibleInStockEpcException()
+
 		const transactionalSizeQty = entries(groupBy(this.pendingInStockEpcs, (epc) => epc.getSize())).map(
 			([size, epcs]) => ({
 				size_numcode: new SizeNumber(size),

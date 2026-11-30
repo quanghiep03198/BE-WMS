@@ -5,8 +5,9 @@ import { StockOutHandler } from './stock-out/stock-out.handler'
 describe('stock transaction handlers', () => {
 	const ids = { nextId: jest.fn() }
 	const epcs = {
-		getPendingStockMoveEpcs: jest.fn().mockResolvedValue([]),
-		getPendingShipOutEpcs: jest.fn().mockResolvedValue([])
+		getEligibleStockInEpcs: jest.fn().mockResolvedValue([]),
+		getEligibleRecallEpcs: jest.fn().mockResolvedValue([]),
+		getEligibleStockOutEpcs: jest.fn().mockResolvedValue([])
 	}
 	const orders = { getManufacturingOrderInventory: jest.fn().mockResolvedValue([]) }
 	const transactions = {

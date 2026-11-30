@@ -49,7 +49,7 @@ export class StockInHandler implements ICommandHandler<StockInCommand> {
 			this.departmentRepository.findOneById(command.assembly_line)
 		])
 
-		const pendingInboundEpcs = await this.finishedGoodsEpcRepository.getPendingStockMoveEpcs(
+		const pendingInboundEpcs = await this.finishedGoodsEpcRepository.getEligibleStockInEpcs(
 			command.inbound_device_sn,
 			command.mo_no,
 			assemblyLine,
