@@ -15,17 +15,17 @@ export default defineConfig((): Configuration => {
 					to: path.resolve(import.meta.dirname, 'dist/i18n')
 				}
 			]
-		}),
-		...(isDev
-			? [
-					new RunScriptWebpackPlugin({
-						name: 'main.cjs',
-						autoRestart: false
-					}),
-					new rspack.HotModuleReplacementPlugin()
-				]
-			: [])
+		})
 	]
+
+	if (isDev)
+		plugins.push(
+			new RunScriptWebpackPlugin({
+				name: 'main.cjs',
+				autoRestart: false
+			}),
+			new rspack.HotModuleReplacementPlugin()
+		)
 
 	return {
 		context: import.meta.dirname,
@@ -94,8 +94,14 @@ export default defineConfig((): Configuration => {
 				})
 			]
 		},
-		externalsType: 'commonjs',
 		plugins,
+		devServer: {
+			devMiddleware: {
+				writeToDisk: true
+			}
+		},
+		externalsType: 'commonjs',
+
 		externals: [
 			// @ts-ignore
 			nodeExternals({
