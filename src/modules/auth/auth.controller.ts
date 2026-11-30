@@ -3,7 +3,6 @@ import { Cookies, HttpMethod, RequestUser, RequireAuthenticated, RouteHandler, T
 import { CookieSerializeOptions } from '@fastify/cookie'
 import { Controller, Headers, Res, UseGuards } from '@nestjs/common'
 import { FastifyReply } from 'fastify'
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { AuthService } from './auth.service'
 import {
 	ACCESS_TOKEN_COOKIE_EXPIRATION,
@@ -22,11 +21,7 @@ export class AuthController {
 		secure: 'auto'
 	}
 
-	constructor(
-		@InjectPinoLogger(AuthController.name)
-		private readonly logger: PinoLogger,
-		private readonly authService: AuthService
-	) {}
+	constructor(private readonly authService: AuthService) {}
 
 	@RouteHandler({
 		endpoint: 'login',
