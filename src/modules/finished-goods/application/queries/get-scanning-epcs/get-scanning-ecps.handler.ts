@@ -46,7 +46,7 @@ export class GetScanningEpcsHandler implements IQueryHandler<GetScanningEpcsQuer
 			page: pagination.page,
 			limit: pagination.limit,
 			customLabels: { docs: 'data' },
-			select: 'epc mo_no',
+			select: 'epc mo_no previous_status',
 			options: {
 				readPreference: 'primary' satisfies mongo.ReadPreferenceMode,
 				hint: respectQueryHint[stockFlow]

@@ -23,6 +23,8 @@ export interface IFinishedGoodsEpcRepository {
 		}
 	}): Promise<void>
 
+	resolveIneligibleRestockEpcs(deviceSerialNumber: string, manufacturingOrder: string): Promise<void>
+
 	getEligibleStockInEpcs(
 		manufacturingOrder: string,
 		deviceSerialNumber: string,

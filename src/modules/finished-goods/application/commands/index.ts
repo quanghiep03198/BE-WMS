@@ -9,6 +9,7 @@ import { DeleteScanningMoHandler } from './delete-scanning-mo/delete-scanning-mo
 import { ExchangeMoRmHandler } from './exchange-mo/handlers/exchange-mo-rm.handler'
 import { ExchangeMoWmHandler } from './exchange-mo/handlers/exchange-mo-wm.handler'
 import { RecallFromStockHandler } from './recall-from-stock/recall-from-stock.handler'
+import { ResolveIneligibleRestockEpcsHandler } from './resolve-ineligible-restock-epcs/resolve-ineligible-restock-epcs.handler'
 import { RestoreDeletedEpcsHandler } from './restore-deleted-epcs/restore-deleted-epcs.handler'
 import { RollbackInboundTxHandler } from './rollback-stock-tx/handlers/rollback-inbound-tx.handler'
 import { RollbackOutboundTxHandler } from './rollback-stock-tx/handlers/rollback-outbound-tx.handler'
@@ -30,6 +31,7 @@ export const FinishedGoodsCommandHandlers = [
 	ExchangeMoRmHandler,
 	RecallFromStockHandler,
 	RestoreDeletedEpcsHandler,
+	ResolveIneligibleRestockEpcsHandler,
 	RollbackInboundTxHandler,
 	RollbackOutboundTxHandler,
 	StockInHandler,

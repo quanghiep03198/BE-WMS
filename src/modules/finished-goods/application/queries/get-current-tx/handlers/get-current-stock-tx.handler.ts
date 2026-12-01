@@ -29,8 +29,6 @@ export class GetCurrentStockTxHandler implements IQueryHandler<GetCurrentStockTx
 		const to = new Date()
 		to.setHours(23, 59, 59, 999)
 
-		const start = performance.now()
-
 		const persistedCurrentTx = await this.finishedGoodsEpcModel.aggregate<{
 			id: string
 			tx_type: StockTxType
@@ -134,9 +132,6 @@ export class GetCurrentStockTxHandler implements IQueryHandler<GetCurrentStockTx
 				}
 			}
 		])
-
-		const end = performance.now()
-		console.log(`Query execution time: ${end - start} ms`)
 
 		const persistedCurrentTxMap = new Map(persistedCurrentTx.map((item) => [item.id, item]))
 

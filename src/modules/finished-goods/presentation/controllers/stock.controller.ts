@@ -3,11 +3,17 @@ import { HttpMethod, RequestUser, RequireAuthorized, RouteHandler, TRequestUser 
 import { ZodValidationPipe } from '@common/pipes'
 import { I18nTranslations } from '@generated/i18n.generated'
 import { RecallFromStockCommand } from '@modules/finished-goods/application/commands/recall-from-stock/recall-from-stock.command'
+import { ResolveIneligibleRestockEpcsCommand } from '@modules/finished-goods/application/commands/resolve-ineligible-restock-epcs/resolve-ineligible-restock-epcs.command'
 import { RollbackStockCommandFactory } from '@modules/finished-goods/application/commands/rollback-stock-tx/impl/rollback-stock-tx.command.factory'
 import { StockOutCommand } from '@modules/finished-goods/application/commands/stock-out/stock-out.command'
 import { GetCurrentTxQueryFactory } from '@modules/finished-goods/application/queries/get-current-tx/get-current-tx.factory'
 import { StockFlow } from '@modules/finished-goods/domain/types'
-import { StockBalancesDTO, stockBalancesValidator } from '@modules/finished-goods/presentation/dto/inbound.dto'
+import {
+	ResolveIneligibleRestockEpcsDTO,
+	resolveIneligibleRestockEpcsValidator,
+	StockBalancesDTO,
+	stockBalancesValidator
+} from '@modules/finished-goods/presentation/dto/inbound.dto'
 import { UserRole } from '@modules/user/domain/constants'
 import {
 	BadRequestException,
@@ -88,6 +94,20 @@ export class StockController {
 				display_name: user.display_name
 			})
 		)
+	}
+
+	@RouteHandler({
+		endpoint: 'resolve-ineligible-restock-epcs',
+		method: HttpMethod.PATCH,
+		statusCode: HttpStatus.CREATED,
+		message: 'inoutbound.notification.recalled_from_stock',
+		exceptionFilter: StockExceptionFilter
+	})
+	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF)
+	public async resolveIneligibleRestockEpcs(
+		@Body(new ZodValidationPipe(resolveIneligibleRestockEpcsValidator)) payload: ResolveIneligibleRestockEpcsDTO
+	) {
+		await this.commandBus.execute(new ResolveIneligibleRestockEpcsCommand(payload.inbound_device_sn, payload.mo_no))
 	}
 
 	@RouteHandler({

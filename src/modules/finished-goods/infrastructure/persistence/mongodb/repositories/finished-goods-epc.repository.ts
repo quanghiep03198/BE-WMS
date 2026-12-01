@@ -305,6 +305,18 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 			.hint(queryHint[query.stockFlow])
 	}
 
+	public async resolveIneligibleRestockEpcs(deviceSerialNumber: string, manufacturingOrder: string) {
+		await this.finishedGoodsEpcModel.updateMany(
+			{
+				scannable: true,
+				inbound_device_sn: deviceSerialNumber,
+				previous_status: FinishedGoodsEpcStatus.IN_STOCK,
+				mo_no: manufacturingOrder
+			},
+			[{ $set: { status: { $ifNull: ['$previous_status', null] } } }]
+		)
+	}
+
 	/**
 	 * **Chỉ cập nhật là đang quét (SCANNING) nếu thỏa điều kiện sau:**
 	 * - Nếu inbound: `scannable = true` và `status <> "instock"`

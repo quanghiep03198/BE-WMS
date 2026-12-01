@@ -64,6 +64,12 @@ export const upsertEpcInformationSchema = z.object({
 	size_qty: z.number({ error: 'ns_validation:required' }).default(0)
 })
 
+export const resolveIneligibleRestockEpcsValidator = z.object({
+	inbound_device_sn: z.string({ error: 'ns_validation:required' }).nonempty({ error: 'ns_validation:required' }),
+	mo_no: z.string({ error: 'ns_validation:required' }).nonempty({ error: 'ns_validation:required' })
+})
+
 export type StockBalancesDTO = Required<z.infer<typeof stockBalancesValidator>>
 export type ExchangeOrderDTO = z.infer<typeof exchangeOrderValidator>
 export type UpsertEpcInformationDTO = z.infer<typeof upsertEpcInformationSchema>
+export type ResolveIneligibleRestockEpcsDTO = z.infer<typeof resolveIneligibleRestockEpcsValidator>

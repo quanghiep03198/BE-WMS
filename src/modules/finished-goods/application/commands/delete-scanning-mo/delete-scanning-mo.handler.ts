@@ -43,8 +43,7 @@ export class DeleteScanningMoHandler implements ICommandHandler<DeleteScanningMo
 							status: '$previous_status',
 							storage_location: '$previous_storage_location'
 						}
-					},
-					{ $unset: ['previous_status', 'previous_storage_location'] }
+					}
 				],
 				{
 					overwriteImmutable: true

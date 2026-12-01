@@ -58,7 +58,8 @@ export class GetScanningMosHandler implements IQueryHandler<GetScanningMosQuery>
 								mo_no: '$mo_no',
 								color_sn: '$color_sn',
 								factory_shoes_style: '$factory_shoes_style',
-								size_numcode: '$size_numcode'
+								size_numcode: '$size_numcode',
+								previous_status: '$previous_status'
 							},
 							count: { $sum: 1 }
 						}
@@ -69,7 +70,8 @@ export class GetScanningMosHandler implements IQueryHandler<GetScanningMosQuery>
 							_id: {
 								mo_no: '$_id.mo_no',
 								color_sn: '$_id.color_sn',
-								factory_shoes_style: '$_id.factory_shoes_style'
+								factory_shoes_style: '$_id.factory_shoes_style',
+								previous_status: '$_id.previous_status'
 							},
 							sizes: {
 								$push: {
@@ -84,6 +86,7 @@ export class GetScanningMosHandler implements IQueryHandler<GetScanningMosQuery>
 						$project: {
 							_id: 0,
 							mo_no: '$_id.mo_no',
+							previous_status: '$_id.previous_status',
 							color_sn: '$_id.color_sn',
 							factory_shoes_style: '$_id.factory_shoes_style',
 							sizes: 1
