@@ -13,6 +13,7 @@ export default defineConfig(
 			'.mock',
 			'src/**/.tmp/*',
 			'src/**/deprecated/*',
+			'.devtools',
 			'.deprecated',
 			'scripts/*',
 			'migrations/*',

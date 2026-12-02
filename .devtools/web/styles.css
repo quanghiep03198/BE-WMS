@@ -226,13 +226,16 @@ main {
 	display: grid;
 	grid-template-columns: 305px minmax(0, 1fr);
 	gap: 20px;
-	align-items: start;
+	align-items: stretch;
 }
 .card {
+	display: flex;
+	flex-direction: column;
+	flex-grow: 1;
 	background: white;
 	border: 1px solid #e5e5e5;
 	border-radius: 10px;
-	overflow: hidden;
+	overflow: hidden !important;
 	min-width: 0;
 }
 .card-head {
@@ -278,10 +281,13 @@ main {
 	font-size: 25px;
 	letter-spacing: -1px;
 	font-weight: 600;
+	margin-right: 4px;
 }
 .empty {
 	min-height: 295px;
 	display: flex;
+	flex-basis: 1;
+	flex: 1;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
@@ -334,7 +340,9 @@ main {
 	background: #f0fdf4;
 }
 .table-wrap {
-	overflow-x: auto;
+	overflow: scroll;
+	max-height: 50cqh;
+	flex: 1;
 }
 table {
 	width: 100%;

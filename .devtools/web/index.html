@@ -145,7 +145,7 @@
 									<p class="mono source" id="epc-source">finished_goods_epcs_match</p>
 								</form>
 							</section>
-							<section class="card">
+							<section class="card" style="display: flex; flex-direction: column; flex-grow: 1">
 								<div class="card-head">
 									<div>
 										<h2>Danh sách EPC</h2>
@@ -155,14 +155,18 @@
 										<span id="epc-count" class="count">0</span><span class="muted small"> EPC</span>
 									</div>
 								</div>
-								<div id="epc-empty" class="empty">
+								<div id="epc-empty" class="empty" style="flex: 1; flex-basis: 100%">
 									<svg viewBox="0 0 24 24" aria-hidden="true">
 										<path
 											d="M4 9V5a1 1 0 0 1 1-1h4m6 0h4a1 1 0 0 1 1 1v4M4 15v4a1 1 0 0 0 1 1h4m6 0h4a1 1 0 0 0 1-1v-4M7 12h10"
 										/></svg
 									><strong>Chưa có EPC</strong><span class="small">Chọn MO và bấm “Lấy EPC” để bắt đầu.</span>
 								</div>
-								<div id="epc-results" class="hidden">
+								<div
+									id="epc-results"
+									class="hidden"
+									style="flex: 1; flex-basis: 100%; container-type: size; max-height: 100%; overflow: hidden"
+								>
 									<div class="table-wrap">
 										<table>
 											<thead>
