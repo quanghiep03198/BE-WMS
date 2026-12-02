@@ -15,12 +15,12 @@
 	"ok": "Ok",
 	"truckload_delivery": {
 		"exceptions": {
-			"conflict": "配送单已存在或刚刚被并发修改，请重试。",
-			"dispatch_order_not_found": "未找到整车配送单。",
-			"duplicate_purchase_order": "同一采购订单在配送单中只能出现一次。",
-			"empty_dispatch_order": "配送单必须至少包含一个采购订单。",
-			"purchase_order_not_found": "未在此配送单中找到采购订单。",
-			"sequence_exhausted": "当天的配送单序号已用尽。"
+			"conflict": "配送单已存在或刚刚被并发修改,请重试.",
+			"dispatch_order_not_found": "未找到整车配送单.",
+			"duplicate_purchase_order": "同一采购订单在配送单中只能出现一次.",
+			"empty_dispatch_order": "配送单必须至少包含一个采购订单.",
+			"purchase_order_not_found": "未在此配送单中找到采购订单.",
+			"sequence_exhausted": "当天的配送单序号已用尽."
 		}
 	},
 	"unauthorized": "未授权",
