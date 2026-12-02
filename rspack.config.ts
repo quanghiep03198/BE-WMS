@@ -23,8 +23,7 @@ export default defineConfig((): Configuration => {
 			new RunScriptWebpackPlugin({
 				name: 'main.cjs',
 				autoRestart: false
-			}),
-			new rspack.HotModuleReplacementPlugin()
+			})
 		)
 
 	return {
