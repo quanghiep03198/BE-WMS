@@ -1,0 +1,46 @@
+{
+	"compilerOptions": {
+		"types": ["@rspack/core/module", "node", "jest"],
+		"module": "esnext",
+		"moduleResolution": "bundler",
+		"declaration": true,
+		"removeComments": true,
+
+		"emitDecoratorMetadata": true,
+		"experimentalDecorators": true,
+		"allowSyntheticDefaultImports": true,
+		"allowImportingTsExtensions": true,
+		"noEmit": true,
+		"lib": ["ESNext"],
+		"target": "es2021",
+		"sourceMap": true,
+
+		"incremental": true,
+		/* Strict mode */
+		/* Most of strict mode options are disabled because of slow startup */
+		"strict": true,
+		"skipLibCheck": true,
+		"strictNullChecks": false,
+		"strictBindCallApply": true,
+		"noUnusedParameters": false,
+		"noUnusedLocals": false,
+		"noImplicitAny": false,
+		"forceConsistentCasingInFileNames": true,
+		"noFallthroughCasesInSwitch": true,
+		/* Path alias */
+
+		"ignoreDeprecations": "6.0",
+		"paths": {
+			// "@/*": ["./src/*"],
+			"@common/*": ["../src/common/*"],
+			"@configs/*": ["../src/configs/*"],
+			"@databases/*": ["../src/databases/*"],
+			"@generated/*": ["../src/generated/*"],
+			"@i18n/*": ["../src/i18n/*"],
+			"@modules/*": ["../src/modules/*"],
+			"@redis/*": ["../src/redis/*"],
+			"@tasks/*": ["../src/tasks/*"]
+		},
+		"inlineSources": true
+	}
+}

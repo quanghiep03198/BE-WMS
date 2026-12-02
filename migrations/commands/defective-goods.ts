@@ -1,4 +1,4 @@
-import { escapeRegExp } from 'lodash'
+import lodash from 'lodash'
 import mongoose, { Types, type ClientSession, type mongo } from 'mongoose'
 import { createHash } from 'node:crypto'
 import { EPCGenerator } from '../../src/modules/defective-goods/application/helpers/epc-generator'
@@ -14,9 +14,9 @@ import { FilesService } from '../../src/modules/files/files.service'
 import { HtmlSanitizerService } from '../../src/modules/files/html-sanitizer.service'
 import { migrateLegacyDescription } from '../../src/modules/files/legacy-description'
 import { StoredFile, StoredFileSchema } from '../../src/modules/files/stored-file.schema'
-import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream.ts'
-import { Logger } from '../utils/logger.ts'
-import { rebuildDefectiveGoodsDailyReports } from './defective-goods-daily-report.ts'
+import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream'
+import { Logger } from '../utils/logger'
+import { rebuildDefectiveGoodsDailyReports } from './defective-goods-daily-report'
 
 // LIKE also prioritizes inactive flags surrounded by whitespace accepted by trim(); invalid flags are rejected later.
 const DEFECTIVE_GOODS_SQL = /* SQL */ `
@@ -188,7 +188,9 @@ function createDepartmentResolver(ids: Map<string, Types.ObjectId>) {
 	const patterns = [...ids].map(([name, id]) => ({
 		name,
 		id,
-		pattern: new RegExp(`${escapeRegExp(name).replace(/(\d)(?=_)/g, '$1組?')}${/\d$/.test(name) ? '(?![0-9])' : ''}`)
+		pattern: new RegExp(
+			`${lodash.escapeRegExp(name).replace(/(\d)(?=_)/g, '$1組?')}${/\d$/.test(name) ? '(?![0-9])' : ''}`
+		)
 	}))
 	const cache = new Map<string, Types.ObjectId | null>()
 	return (value: unknown, field: string): Types.ObjectId | null | undefined => {

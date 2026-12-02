@@ -27,6 +27,7 @@ const valueOptions = new Set([
 ])
 
 export const warehouseSyncUsage = `Usage: bun --no-env-file run migrations/run.ts [options]
+       pnpm data:migrations [options]
 
 Options:
   --db-host <host>                  MSSQL host (default: DB_HOST)
