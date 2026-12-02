@@ -1,6 +1,7 @@
 # compiled output
 /dist
 /migrations/dist
+/.devtools/dist
 /node_modules
 /build
 /data
