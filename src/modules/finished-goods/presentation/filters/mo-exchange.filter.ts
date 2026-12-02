@@ -1,5 +1,6 @@
 import { IResponseBody } from '@common/helpers'
 import { I18nTranslations } from '@generated/i18n.generated'
+import { ExcessInboundOrderException } from '@modules/finished-goods/domain/exceptions/excess-order.exception'
 import {
 	MismatchingMoSpecsException,
 	MismatchingSizeNumberException,
@@ -30,6 +31,12 @@ export class MoExchageExceptionFilter implements ExceptionFilter {
 			cause: unknown
 
 		switch (true) {
+			case exception instanceof ExcessInboundOrderException: {
+				message = i18n.t('inoutbound.notification.over_inbound_limit', { lang: i18n.lang })
+				statusCode = HttpStatus.BAD_REQUEST
+				cause = exception.cause
+				break
+			}
 			case exception instanceof NoExchangableEpcException: {
 				message = i18n.t('inoutbound.notification.no_exchangable_sku', { lang: i18n.lang })
 				statusCode = HttpStatus.NOT_FOUND

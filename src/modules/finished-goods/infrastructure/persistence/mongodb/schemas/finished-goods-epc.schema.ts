@@ -96,9 +96,6 @@ export class FinishedGoodsEpc {
 	@Prop({ type: String, enum: Object.values(FinishedGoodsEpcStatus), default: undefined })
 	previous_status: Nullish<FinishedGoodsEpcStatus>
 
-	@Prop({ type: String, enum: [FinishedGoodsEpcStatus.SCANNING, FinishedGoodsEpcStatus.IN_STOCK] })
-	previous_status?: FinishedGoodsEpcStatus.SCANNING | FinishedGoodsEpcStatus.IN_STOCK
-
 	@Prop({ type: String })
 	last_tx: string
 }

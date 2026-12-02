@@ -26,8 +26,8 @@ export interface IFinishedGoodsEpcRepository {
 	resolveIneligibleRestockEpcs(deviceSerialNumber: string, manufacturingOrder: string): Promise<void>
 
 	getEligibleStockInEpcs(
-		manufacturingOrder: string,
 		deviceSerialNumber: string,
+		manufacturingOrder: string,
 		assemblyLine: IDepartment,
 		storageLocation: IStorageLocation
 	): Promise<Array<ElectronicProductCode>>
@@ -61,6 +61,7 @@ export interface IFinishedGoodsEpcRepository {
 			factory_shoes_style: string
 			color_sn: string
 			sizes: Array<string>
+			stocked_in_sizes: Array<{ size_numcode: string; qty: number }>
 		}>
 	>
 
