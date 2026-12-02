@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="vi">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>RFID Lab · WMS</title>
+		<link rel="icon" href="/favicon.ico" type="image/x-icon" />
+		<link rel="stylesheet" href="/styles.css" />
+		<script src="/app.js" defer></script>
+	</head>
+	<body>
+		<div class="app">
+			<aside class="sidebar">
+				<div class="brand"><img src="/logo.png" width="34" height="34" alt="WMS" /><span>RFID Lab</span></div>
+				<nav aria-label="Điều hướng">
+					<button class="nav-button active" data-page="scan" data-lock aria-current="page">
+						<svg viewBox="0 0 24 24" aria-hidden="true">
+							<path
+								d="M4 9V5a1 1 0 0 1 1-1h4m6 0h4a1 1 0 0 1 1 1v4M4 15v4a1 1 0 0 0 1 1h4m6 0h4a1 1 0 0 0 1-1v-4M7 12h10"
+							/></svg
+						>Quét EPC
+					</button>
+					<button class="nav-button" data-page="reset" data-lock>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 2 8M3 4v6h6M12 7v5l3 2" /></svg
+						>Reset dữ liệu
+					</button>
+				</nav>
+				<div class="sidebar-bottom">
+					<h5>Chỉ dùng phát triển</h5>
+					<div style="display: flex; align-items: center; gap: 4px">
+						<svg
+							xmlns="http://www.w3.org/2000/svg"
+							width="14"
+							height="14"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							class="lucide lucide-server preview-icon"
+						>
+							<rect width="20" height="8" x="2" y="2" rx="2" ry="2" />
+							<rect width="20" height="8" x="2" y="14" rx="2" ry="2" />
+							<line x1="6" x2="6.01" y1="6" y2="6" />
+							<line x1="6" x2="6.01" y1="18" y2="18" />
+						</svg>
+						<small class="muted small">MongoDB · localhost</small>
+					</div>
+					<div style="display: flex; align-items: center; gap: 4px">
+						<svg
+							xmlns="http://www.w3.org/2000/svg"
+							width="14"
+							height="14"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							class="lucide lucide-database preview-icon"
+						>
+							<ellipse cx="12" cy="5" rx="9" ry="3" />
+							<path d="M3 5v14a9 3 0 0 0 18 0V5" />
+							<path d="M3 12a9 3 0 0 0 18 0" />
+						</svg>
+						<small class="mono muted" id="source-name">Đang khởi tạo...</small>
+					</div>
+				</div>
+			</aside>
+			<main>
+				<header class="topbar">
+					<p class="muted small">
+						Developer tools <span class="slash">/</span><span id="breadcrumb">Quét EPC</span>
+					</p>
+					<button id="open-settings" data-lock>
+						<svg
+							xmlns="http://www.w3.org/2000/svg"
+							width="24"
+							height="24"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							class="lucide lucide-settings preview-icon"
+						>
+							<path
+								d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"
+							/>
+							<circle cx="12" cy="12" r="3" />
+						</svg>
+						Settings
+					</button>
+				</header>
+				<div class="workspace">
+					<div id="global-message" class="message error hidden" role="alert"></div>
+					<section id="page-scan">
+						<div class="heading">
+							<div>
+								<h1>Quét EPC</h1>
+								<p class="muted">Giả lập dữ liệu từ máy đọc RFID để kiểm tra luồng nhập, xuất kho.</p>
+							</div>
+							<span class="badge">Local tool</span>
+						</div>
+						<div class="tabs" role="tablist" aria-label="Luồng quét">
+							<button role="tab" aria-selected="true" class="selected" data-flow="inbound" data-lock>
+								Quét nhập
+							</button>
+							<button role="tab" aria-selected="false" data-flow="outbound" data-lock>Quét xuất</button>
+						</div>
+						<div id="scan-message" class="message hidden" role="status"></div>
+						<div class="scan-grid">
+							<section class="card">
+								<div class="card-head"><h2>Điều kiện lấy EPC</h2></div>
+								<form id="scan-form" class="card-body">
+									<div class="field">
+										<label for="device">Thiết bị</label
+										><select id="device" data-lock></select
+										><span id="device-sn" class="hint mono"></span>
+									</div>
+									<div class="field">
+										<label for="mo">Lệnh sản xuất</label
+										><input
+											id="mo"
+											list="mo-options"
+											placeholder="Tìm hoặc chọn MO..."
+											autocomplete="off"
+											required
+											data-lock
+										/><datalist id="mo-options"></datalist
+										><span class="hint" id="mo-hint">Đang tải MO tháng hiện tại...</span>
+									</div>
+									<div class="field">
+										<label for="limit">Số EPC muốn lấy</label
+										><input id="limit" type="number" value="100" min="1" step="1" required data-lock /><span
+											class="hint"
+											>Lấy ngẫu nhiên; số thực tế có thể ít hơn.</span
+										>
+									</div>
+									<button class="primary full" id="fetch-epcs" type="submit" disabled>Lấy EPC</button>
+									<hr />
+									<p class="hint">Nguồn EPC</p>
+									<p class="mono source" id="epc-source">finished_goods_epcs_match</p>
+								</form>
+							</section>
+							<section class="card">
+								<div class="card-head">
+									<div>
+										<h2>Danh sách EPC</h2>
+										<p class="hint" id="sample-context">Xem dữ liệu đã lấy trước khi gửi.</p>
+									</div>
+									<div class="count-wrap" aria-live="polite">
+										<span id="epc-count" class="count">0</span><span class="muted small"> EPC</span>
+									</div>
+								</div>
+								<div id="epc-empty" class="empty">
+									<svg viewBox="0 0 24 24" aria-hidden="true">
+										<path
+											d="M4 9V5a1 1 0 0 1 1-1h4m6 0h4a1 1 0 0 1 1 1v4M4 15v4a1 1 0 0 0 1 1h4m6 0h4a1 1 0 0 0 1-1v-4M7 12h10"
+										/></svg
+									><strong>Chưa có EPC</strong><span class="small">Chọn MO và bấm “Lấy EPC” để bắt đầu.</span>
+								</div>
+								<div id="epc-results" class="hidden">
+									<div class="table-wrap">
+										<table>
+											<thead>
+												<tr>
+													<th>#</th>
+													<th>EPC</th>
+													<th>MO</th>
+												</tr>
+											</thead>
+											<tbody id="epc-rows"></tbody>
+										</table>
+									</div>
+									<div class="pagination">
+										<span id="epc-range" class="hint"></span>
+										<div>
+											<button id="epc-prev" aria-label="Trang EPC trước">Trước</button
+											><button id="epc-next" aria-label="Trang EPC sau">Sau</button>
+										</div>
+									</div>
+								</div>
+								<div class="card-footer">
+									<div class="target">
+										<p class="small">API</p>
+										<p class="mono muted" id="endpoint"></p>
+									</div>
+									<button class="primary" id="send" disabled>Gửi 0 EPC</button>
+								</div>
+							</section>
+						</div>
+						<details id="send-details" class="response hidden">
+							<summary>Phản hồi API</summary>
+							<pre id="send-response"></pre>
+						</details>
+						<p class="footnote">
+							API tiếp nhận request qua queue; phản hồi thành công không đồng nghĩa đã hoàn tất nhập/xuất kho.
+						</p>
+					</section>
+					<section id="page-reset" class="hidden">
+						<div class="heading">
+							<div>
+								<h1>Reset dữ liệu</h1>
+								<p class="muted">Hoàn tác từng transaction để đưa dữ liệu về trước lần nhập hoặc xuất.</p>
+							</div>
+							<button id="refresh-tx" data-lock>Tải lại</button>
+						</div>
+						<div class="notice">
+							<strong>Phạm vi hoàn tác:</strong> Mongo local + Redis theo env + MSSQL test
+							<span class="mono">10.30.0.18</span>. Chỉ reset khi dữ liệu khớp snapshot. Không có chế độ ép
+							reset.
+						</div>
+						<div class="tabs" role="tablist" aria-label="Transaction">
+							<button role="tab" aria-selected="true" class="selected" data-reset-flow="inbound" data-lock>
+								Nhập kho
+							</button>
+							<button role="tab" aria-selected="false" data-reset-flow="outbound" data-lock>Xuất kho</button>
+						</div>
+						<div id="reset-message" class="message hidden" role="status"></div>
+						<section class="card">
+							<div class="card-head">
+								<div>
+									<h2 id="redis-key" class="mono">transactions:inbound</h2>
+									<p class="hint">Trạng thái dữ liệu chỉ được xác minh khi kiểm tra từng transaction.</p>
+								</div>
+								<span id="tx-count" class="badge">0 transaction</span>
+							</div>
+							<div class="filter-row">
+								<label for="tx-search" class="small">Tìm transaction</label
+								><input id="tx-search" placeholder="ID, MO hoặc PO..." data-lock />
+							</div>
+							<div class="table-wrap">
+								<table>
+									<thead>
+										<tr>
+											<th>Transaction / thời gian</th>
+											<th>MO / PO</th>
+											<th>Loại</th>
+											<th>EPC snapshot</th>
+											<th>Trạng thái</th>
+											<th></th>
+										</tr>
+									</thead>
+									<tbody id="tx-rows"></tbody>
+								</table>
+							</div>
+							<div id="tx-empty" class="empty compact">
+								<strong>Chưa có transaction</strong
+								><span class="small">Danh sách được đọc từ Redis theo cấu hình env.</span>
+							</div>
+							<div class="pagination">
+								<span id="tx-range" class="hint"></span>
+								<div><button id="tx-prev">Trước</button><button id="tx-next">Sau</button></div>
+							</div>
+						</section>
+						<p class="footnote">
+							Mongo, MSSQL và Redis không có transaction chung. Lỗi giữa các bước cần đối soát thủ công; công cụ
+							không tự thử lại.
+						</p>
+					</section>
+				</div>
+			</main>
+		</div>
+		<dialog id="settings-dialog" class="sheet" aria-labelledby="settings-title">
+			<form id="settings-form">
+				<div class="heading">
+					<div>
+						<h2 id="settings-title">Settings</h2>
+						<p class="muted small">Áp dụng cho cả hai trang.</p>
+					</div>
+					<button type="button" class="close" data-close="settings-dialog" aria-label="Đóng settings">×</button>
+				</div>
+				<div id="settings-error" class="message error hidden" role="alert"></div>
+				<div class="field">
+					<label for="api-url">API base URL</label><input id="api-url" type="url" required /><span class="hint"
+						>HTTP(S), không kèm tài khoản, query hoặc fragment.</span
+					>
+				</div>
+				<hr />
+				<h3>Data source</h3>
+				<div class="field">
+					<label>Mongo host</label>
+					<p class="read-only mono">127.0.0.1:27017, :27018, :27019</p>
+					<span class="hint">Chỉ dùng Mongo local · replica set rs0.</span>
+				</div>
+				<div class="field">
+					<label for="database">Tên database</label><input id="database" required maxlength="63" />
+				</div>
+				<div class="notice">
+					API test, database Mongo và Redis env phải cùng bộ dữ liệu. Công cụ không tự xác minh môi trường; không
+					dùng API production.
+				</div>
+				<p class="hint">
+					MSSQL test cố định: <span class="mono">10.30.0.18</span>. Thông tin đăng nhập chỉ nằm ở server.
+				</p>
+				<hr />
+				<button type="submit" class="primary full">Lưu settings</button>
+				<p class="hint spaced">Đổi settings sẽ xóa danh sách EPC đã lấy để tránh gửi nhầm nguồn.</p>
+			</form>
+		</dialog>
+		<dialog id="restore-dialog" class="sheet" aria-labelledby="restore-title">
+			<div class="heading">
+				<h2 id="restore-title">Kiểm tra &amp; reset</h2>
+				<button class="close" data-close="restore-dialog" data-lock aria-label="Đóng kiểm tra">×</button>
+			</div>
+			<div class="read-only">
+				<p id="restore-id" class="mono"></p>
+				<p id="restore-context" class="small spaced"></p>
+			</div>
+			<div id="restore-message" class="message spaced" role="status"></div>
+			<details class="response">
+				<summary>Đối chiếu snapshot và dữ liệu hiện tại</summary>
+				<h3>Snapshot Redis</h3>
+				<pre id="snapshot-summary"></pre>
+				<h3>EPC đã lưu</h3>
+				<pre id="persisted-summary"></pre>
+			</details>
+			<hr />
+			<p class="small">
+				Thao tác sẽ sửa Mongo, xóa bản ghi RFID phù hợp trên MSSQL test và đánh dấu transaction đã reset trong
+				Redis.
+			</p>
+			<p class="hint spaced">Không tự thử lại nếu gặp lỗi. Những bước đã hoàn tất cần được đối soát thủ công.</p>
+			<hr />
+			<button id="confirm-restore" class="primary full" disabled>Xác nhận hoàn tác</button>
+		</dialog>
+	</body>
+</html>
