@@ -1,11 +1,11 @@
 import { resolve } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
-import { parseWarehouseSyncArgs, warehouseSyncUsage, type WarehouseSyncCliOptions } from './commands/run-args.ts'
-import { runWarehouseSync, type WarehouseSyncPool } from './commands/run-warehouse-sync.ts'
-import { loadMigrationEnv, type MigrationEnv } from './helpers/migration-env.ts'
-import { MongoManager } from './libs/mongoose.ts'
-import { MssqlManager } from './libs/mssql.ts'
+import { parseWarehouseSyncArgs, warehouseSyncUsage, type WarehouseSyncCliOptions } from './commands/run-args'
+import { runWarehouseSync, type WarehouseSyncPool } from './commands/run-warehouse-sync'
+import { loadMigrationEnv, type MigrationEnv } from './helpers/migration-env'
+import { MongoManager } from './libs/mongoose'
+import { MssqlManager } from './libs/mssql'
 
 export interface WarehouseSyncManagers {
 	mssql: {

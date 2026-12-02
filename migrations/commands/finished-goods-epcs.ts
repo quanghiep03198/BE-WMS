@@ -441,6 +441,8 @@ async function runFinishedGoodsEpcStepWithLock(
 									factory_shoes_style: requiredText(document.factory_shoes_style, 'factory_shoes_style'),
 									color_sn: requiredText(document.color_sn, 'color_sn'),
 									size_numcode: requiredText(document.size_numcode, 'size_numcode'),
+									previous_status: document.status,
+									previous_storage_location: document.storage_location,
 									created_at: document.updated_at,
 									scannable: true,
 									deleted: false
@@ -480,13 +482,46 @@ async function runFinishedGoodsEpcStepWithLock(
 								size_numcode: { $trim: { input: '$size_numcode' } }
 							}
 						},
-						{ $set: { created_at: '$updated_at', scannable: true, deleted: false } },
+						{
+							$set: {
+								created_at: '$updated_at',
+								scannable: true,
+								deleted: false,
+								previous_status: '$status',
+								previous_storage_location: '$storage_location'
+							}
+						},
 						{ $unset: ['_id', '_match', '_department', '_location', '__epc_sync_run'] },
 						{
 							$merge: {
 								into: 'finished_goods_epcs',
 								on: 'epc',
-								whenMatched: [{ $set: Object.fromEntries(fields.map((field) => [field, `$$new.${field}`])) }],
+								whenMatched: [
+									{
+										$set: {
+											...Object.fromEntries(fields.map((field) => [field, `$$new.${field}`])),
+											previous_status: {
+												$cond: [
+													{ $ne: [{ $ifNull: ['$status', null] }, { $ifNull: ['$$new.status', null] }] },
+													{ $ifNull: ['$status', null] },
+													'$previous_status'
+												]
+											},
+											previous_storage_location: {
+												$cond: [
+													{
+														$ne: [
+															{ $ifNull: ['$storage_location', null] },
+															{ $ifNull: ['$$new.storage_location', null] }
+														]
+													},
+													{ $ifNull: ['$storage_location', null] },
+													'$previous_storage_location'
+												]
+											}
+										}
+									}
+								],
 								whenNotMatched: 'insert'
 							}
 						}

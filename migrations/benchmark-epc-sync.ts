@@ -1,11 +1,11 @@
 import type { mongo } from 'mongoose'
 import { createHash, randomUUID } from 'node:crypto'
 import { performance } from 'node:perf_hooks'
-import { assertLocalMongoUri, runEpcBenchmark } from './commands/benchmark-epc-sync.ts'
-import { parseEpcSyncArgs } from './commands/epc-sync-args.ts'
-import { isEligibleMoNo } from './commands/mo-no.ts'
-import { localEpcMongoUri, openEpcSyncConnections } from './epc-sync.ts'
-import { loadMigrationEnv } from './helpers/migration-env.ts'
+import { assertLocalMongoUri, runEpcBenchmark } from './commands/benchmark-epc-sync'
+import { parseEpcSyncArgs } from './commands/epc-sync-args'
+import { isEligibleMoNo } from './commands/mo-no'
+import { localEpcMongoUri, openEpcSyncConnections } from './epc-sync'
+import { loadMigrationEnv } from './helpers/migration-env'
 
 async function copyDocuments(
 	source: mongo.Db,

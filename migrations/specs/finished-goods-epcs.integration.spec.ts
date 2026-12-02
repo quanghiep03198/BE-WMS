@@ -42,7 +42,9 @@ integration('finished goods EPC staging and merge', () => {
 			connected = true
 			const database = client.db(databaseName)
 			await database.collection('manufacturing_orders').insertOne({ mo_no: '14MO' })
-			await database.collection('storage_locations').insertOne({ storage_num: 'S01' })
+			const locations = await database
+				.collection('storage_locations')
+				.insertMany([{ storage_num: 'S01' }, { storage_num: 'S02' }])
 			await database.collection('departments').insertOne({ code: 'D01' })
 			await database.collection('finished_goods_epcs_match').insertOne({
 				epc: 'EPC1',
@@ -79,13 +81,38 @@ integration('finished goods EPC staging and merge', () => {
 				factory_shoes_style: 'STYLE',
 				color_sn: 'BLACK',
 				size_numcode: '08',
+				status: 'instock',
+				previous_status: 'instock',
+				storage_location: locations.insertedIds[0],
+				previous_storage_location: locations.insertedIds[0],
 				scannable: true,
 				deleted: false
 			})
 			expect(first?.created_at).toBeInstanceOf(Date)
 			await expect(runFinishedGoodsEpcStep(pool, database, options)).rejects.toThrow(/empty/i)
+			scan.status = 'shipped'
 			await runFinishedGoodsEpcStep(pool, database, { inboundDeviceSn: 'IN', outboundDeviceSn: 'OUT' })
-			expect((await target.findOne({ epc: 'EPC1' }))?._id).toEqual(first?._id)
+			expect(await target.findOne({ epc: 'EPC1' })).toMatchObject({
+				status: 'shipped',
+				previous_status: 'instock',
+				storage_location: locations.insertedIds[0],
+				previous_storage_location: locations.insertedIds[0]
+			})
+			scan.storage_location = 'S02'
+			await runFinishedGoodsEpcStep(pool, database, { inboundDeviceSn: 'IN', outboundDeviceSn: 'OUT' })
+			const updated = await target.findOne({ epc: 'EPC1' })
+			expect(updated).toMatchObject({
+				_id: first?._id,
+				status: 'shipped',
+				previous_status: 'instock',
+				storage_location: locations.insertedIds[1],
+				previous_storage_location: locations.insertedIds[0]
+			})
+			await runFinishedGoodsEpcStep(pool, database, { inboundDeviceSn: 'IN', outboundDeviceSn: 'OUT' })
+			expect(await target.findOne({ epc: 'EPC1' })).toMatchObject({
+				previous_status: 'instock',
+				previous_storage_location: locations.insertedIds[0]
+			})
 		} finally {
 			info.mockRestore()
 			if (connected) await client.db(databaseName).dropDatabase()
@@ -206,7 +233,10 @@ integration('finished goods EPC staging and merge', () => {
 			})
 			expect(await target.findOne({ epc: 'EPC2' })).toMatchObject({
 				assembly_line: department,
-				storage_location: location
+				storage_location: location,
+				previous_storage_location: location,
+				status: 'instock',
+				previous_status: 'instock'
 			})
 			expect(await target.findOne({ epc: 'EPC3' })).toBeNull()
 			expect(await database.listCollections({ name: 'finished_goods_epcs_staging' }).hasNext()).toBe(false)

@@ -182,6 +182,11 @@ không có EPC match sẽ không được merge và được tính trong cảnh 
 ghi staging tương ứng vẫn bị xóa khi đồng bộ thành công. Chạy lại bước sau khi
 đồng bộ EPC match để merge các bản ghi đó.
 
+Với EPC mới, `previous_status` và `previous_storage_location` được khởi tạo
+bằng trạng thái và vị trí đã đồng bộ. Khi trạng thái hoặc vị trí thay đổi,
+trường `previous_*` tương ứng lưu giá trị trước đó; chạy lại với cùng giá trị
+không ghi đè lịch sử này.
+
 Aggregation yêu cầu MongoDB 4.2 trở lên để dùng `$merge` và index duy nhất
 trên `finished_goods_epcs.epc`. Bước này tạo index nếu cần; phải xử lý EPC
 trùng ở đích trước. Bước này lấy khóa theo từng database vì các phiên dùng
