@@ -21,15 +21,17 @@ input,
 select {
 	font: inherit;
 	color: inherit;
+	height: 32px;
 }
 button,
 input,
 select,
 .read-only {
 	border: 1px solid #e5e5e5;
-	border-radius: 7px;
+	border-radius: 6px;
 	background: white;
-	padding: 8px 12px;
+	padding: 2px 12px;
+	font-size: 14px;
 }
 button {
 	cursor: pointer;
@@ -51,6 +53,7 @@ button.primary {
 	background: #171717;
 	color: white;
 	border-color: #171717;
+	height: 32px;
 }
 button.primary:hover:not(:disabled) {
 	background: #353535;
@@ -60,7 +63,7 @@ button.danger {
 }
 :focus-visible {
 	outline: 2px solid #737373;
-	outline-offset: 3px;
+	outline-offset: 1px;
 }
 button svg {
 	width: 16px;
@@ -153,6 +156,11 @@ nav {
 .sidebar-bottom p + p {
 	margin-top: 6px;
 	overflow-wrap: anywhere;
+}
+.sidebar-bottom div[role='listitem'] {
+	display: flex;
+	align-items: center;
+	column-gap: 8px;
 }
 .dot {
 	display: inline-block;
