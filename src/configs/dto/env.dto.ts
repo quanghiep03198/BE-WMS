@@ -107,11 +107,11 @@ export const envConfigDTO = z.object({
 	DECKERS_GL4_CLIENT_SECRET: z.string().trim().nonempty(),
 
 	// * Tenancy IPs
-	TENANT_CENTRAL: z.ipv4()
-	// TENANT_DEV: z.ipv4(),
-	// TENANT_GL1: z.ipv4(),
-	// TENANT_GL3: z.ipv4(),
-	// TENANT_GL4: z.ipv4()
+	TENANT_CENTRAL: z.ipv4(),
+	TENANT_DEV: z.ipv4(),
+	TENANT_GL1: z.ipv4(),
+	TENANT_GL3: z.ipv4(),
+	TENANT_GL4: z.ipv4()
 
 	// * Sentry
 	// SENTRY_DSN: z.string().trim().nonempty().url(),

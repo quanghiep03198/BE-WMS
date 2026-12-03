@@ -95,10 +95,10 @@ export declare global {
 
 			// * Tenancy - No longer used
 			TENANT_CENTRAL: string
-			// TENANT_DEV: string
-			// TENANT_GL1: string
-			// TENANT_GL3: string
-			// TENANT_GL4: string
+			TENANT_DEV: string
+			TENANT_GL1: string
+			TENANT_GL3: string
+			TENANT_GL4: string
 
 			// * Redis
 			REDIS_HOST: string
