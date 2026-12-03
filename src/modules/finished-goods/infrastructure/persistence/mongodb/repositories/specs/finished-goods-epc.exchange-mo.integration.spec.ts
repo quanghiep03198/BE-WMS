@@ -1,6 +1,7 @@
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import { ExcessInboundOrderException } from '@modules/finished-goods/domain/exceptions/excess-order.exception'
+import { UpsertEpcsMatchData } from '@modules/finished-goods/domain/types'
 import {
 	FinishedGoodsEpcMatch,
 	FinishedGoodsEpcMatchSchema
@@ -22,7 +23,7 @@ import { randomUUID } from 'node:crypto'
 import { FinishedGoodsEpcRepository } from '../finished-goods-epc.repository'
 
 const uri = process.env.EXCHANGE_MO_TEST_MONGO_URI
-const dbName = 'GL_data_warehouse'
+const dbName = process.env.EXCHANGE_MO_TEST_MONGO_DB ?? 'GL_data_warehouse'
 const currentMonth = format(new Date(), 'yyyy-MM')
 const integration = uri ? describe : describe.skip
 
@@ -340,6 +341,212 @@ integration('FinishedGoodsEpcRepository exchange MO ledger integration', () => {
 		expect(await epcModel.countDocuments({ epc: { $in: epcs }, mo_no: target })).toBe(1)
 		expect(await epcMatchModel.countDocuments({ epc: { $in: epcs }, mo_no: target })).toBe(1)
 	}, 30000)
+
+	it('reconciles an upserted EPC and its monthly audits exactly once', async () => {
+		const source = moId()
+		const target = moId()
+		const epc = epcId()
+		fixtureMos.push(source, target)
+		fixtureEpcs.push(epc)
+		await Promise.all([
+			createMo(source, { '07': 1 }),
+			createMo(target, { '07': 0 }),
+			createEpc(epc, source, '07', FinishedGoodsEpcStatus.SCANNING, FinishedGoodsEpcStatus.IN_STOCK)
+		])
+		await createAudit(source, { '07': 1 })
+		const data = upsertData(epc, target, '07')
+		await upsert(data)
+		expect((await readStockedIn(source, '07')).qty).toBe(0)
+		expect((await readStockedIn(target, '07')).qty).toBe(1)
+		expect((await readAuditStockedIn(source, '07')).qty).toBe(0)
+		expect((await readAuditStockedIn(target, '07')).qty).toBe(1)
+		expect((await epcModel.findOne({ epc }).lean()).mo_no).toBe(target)
+		expect((await epcMatchModel.findOne({ epc }).lean()).mo_no).toBe(target)
+		await upsert(data)
+		expect((await readStockedIn(target, '07')).qty).toBe(1)
+		expect((await readAuditStockedIn(target, '07')).qty).toBe(1)
+	}, 30000)
+
+	it.each(['exchange', 'upsert'] as const)(
+		'uses primary transaction reads for %s when the connection prefers secondaries',
+		async (operation) => {
+			const source = moId()
+			const target = moId()
+			const epc = epcId()
+			fixtureMos.push(source, target)
+			fixtureEpcs.push(epc)
+			await Promise.all([
+				createMo(source, { '07': 1 }),
+				createMo(target, { '07': 0 }),
+				createEpc(epc, source, '07', FinishedGoodsEpcStatus.SCANNING, FinishedGoodsEpcStatus.IN_STOCK)
+			])
+			const secondaryConnection = await mongoose
+				.createConnection(uri, {
+					dbName,
+					readPreference: 'secondaryPreferred',
+					autoIndex: false,
+					serverSelectionTimeoutMS: 5000
+				})
+				.asPromise()
+			try {
+				secondaryConnection.model('Department', new mongoose.Schema({ code: String }))
+				secondaryConnection.model('StorageLocation', new mongoose.Schema({ name: String }))
+				const adapter = new TransactionalAdapterMongoose({ mongooseConnectionToken: DATA_WAREHOUSE_CONNECTION })
+				const secondaryTxHost = new TransactionHost({
+					connectionName: DATA_WAREHOUSE_CONNECTION,
+					...adapter.optionsFactory(secondaryConnection)
+				} as never)
+				const secondaryRepository = new FinishedGoodsEpcRepository(
+					secondaryTxHost,
+					secondaryConnection.model(FinishedGoodsEpc.name, FinishedGoodsEpcSchema),
+					secondaryConnection.model(FinishedGoodsEpcMatch.name, FinishedGoodsEpcMatchSchema),
+					{} as never,
+					secondaryConnection.model(ManufacturingOrder.name, ManufacturingOrderSchema),
+					secondaryConnection.model(MoInventoryAudit.name, MoInventoryAuditSchema)
+				)
+				await secondaryTxHost.withTransaction({ writeConcern: { w: 'majority' } }, () =>
+					operation === 'exchange'
+						? secondaryRepository.exchangeManufacturingOrder([epc], target)
+						: secondaryRepository.upsertEpcsMatch(upsertData(epc, target, '07'), false)
+				)
+				expect((await readStockedIn(source, '07')).qty).toBe(0)
+				expect((await readStockedIn(target, '07')).qty).toBe(1)
+				expect((await readAuditStockedIn(source, '07')).qty).toBe(-1)
+				expect((await readAuditStockedIn(target, '07')).qty).toBe(1)
+				expect((await epcModel.findOne({ epc }).lean()).mo_no).toBe(target)
+				expect((await epcMatchModel.findOne({ epc }).lean()).mo_no).toBe(target)
+			} finally {
+				await secondaryConnection.close()
+			}
+		},
+		30000
+	)
+
+	it('reconciles an upsert that changes size within the same order', async () => {
+		const mo = moId()
+		const epc = epcId()
+		fixtureMos.push(mo)
+		fixtureEpcs.push(epc)
+		await Promise.all([
+			createMo(mo, { '07': 2, '08': 3 }),
+			createEpc(epc, mo, '07', FinishedGoodsEpcStatus.SCANNING, FinishedGoodsEpcStatus.IN_STOCK)
+		])
+		await upsert(upsertData(epc, mo, '08'))
+		expect((await readStockedIn(mo, '07')).qty).toBe(1)
+		expect((await readStockedIn(mo, '08')).qty).toBe(4)
+		expect((await readAuditStockedIn(mo, '07')).qty).toBe(-1)
+		expect((await readAuditStockedIn(mo, '08')).qty).toBe(1)
+	}, 30000)
+
+	it('rolls back upsert EPC and ledger changes when the target limit is exceeded', async () => {
+		const source = moId()
+		const target = moId()
+		const epc = epcId()
+		fixtureMos.push(source, target)
+		fixtureEpcs.push(epc)
+		await Promise.all([
+			createMo(source, { '07': 1 }),
+			createMo(target, { '07': 2 }),
+			createEpc(epc, source, '07', FinishedGoodsEpcStatus.SCANNING, FinishedGoodsEpcStatus.IN_STOCK)
+		])
+		await manufacturingOrderModel.updateOne({ mo_no: target }, { $set: { 'size_ledger.07.order_qty': 2 } })
+		await expect(upsert(upsertData(epc, target, '07'))).rejects.toBeInstanceOf(ExcessInboundOrderException)
+		expect((await readStockedIn(source, '07')).qty).toBe(1)
+		expect((await readStockedIn(target, '07')).qty).toBe(2)
+		expect((await epcModel.findOne({ epc }).lean()).mo_no).toBe(source)
+		expect((await epcMatchModel.findOne({ epc }).lean()).mo_no).toBe(source)
+		expect(await inventoryAuditModel.countDocuments({ mo_no: { $in: [source, target] } })).toBe(0)
+	}, 30000)
+
+	it('does not reconcile upserted EPCs unless both status conditions hold', async () => {
+		const source = moId()
+		const target = moId()
+		const epcs = [epcId(), epcId()]
+		fixtureMos.push(source, target)
+		fixtureEpcs.push(...epcs)
+		await Promise.all([
+			createMo(source, { '07': 1 }),
+			createMo(target, { '07': 0 }),
+			createEpc(epcs[0], source, '07', FinishedGoodsEpcStatus.IN_STOCK, FinishedGoodsEpcStatus.IN_STOCK),
+			createEpc(epcs[1], source, '07', FinishedGoodsEpcStatus.SCANNING, FinishedGoodsEpcStatus.SCANNING)
+		])
+		await upsert(epcs.flatMap((epc) => upsertData(epc, target, '07')))
+		expect((await readStockedIn(source, '07')).qty).toBe(1)
+		expect((await readStockedIn(target, '07')).qty).toBe(0)
+		expect(await epcModel.countDocuments({ epc: { $in: epcs }, mo_no: target })).toBe(2)
+		expect(await inventoryAuditModel.countDocuments({ mo_no: { $in: [source, target] } })).toBe(0)
+	}, 30000)
+
+	it('rolls back upsert if the destination size ledger is missing', async () => {
+		const source = moId()
+		const target = moId()
+		const epc = epcId()
+		fixtureMos.push(source, target)
+		fixtureEpcs.push(epc)
+		await Promise.all([
+			createMo(source, { '07': 1 }),
+			createMo(target, { '08': 0 }),
+			createEpc(epc, source, '07', FinishedGoodsEpcStatus.SCANNING, FinishedGoodsEpcStatus.IN_STOCK)
+		])
+		await expect(upsert(upsertData(epc, target, '07'))).rejects.toThrow('Missing or invalid size')
+		expect((await readStockedIn(source, '07')).qty).toBe(1)
+		expect((await epcModel.findOne({ epc }).lean()).mo_no).toBe(source)
+		expect((await epcMatchModel.findOne({ epc }).lean()).mo_no).toBe(source)
+		expect(await inventoryAuditModel.countDocuments({ mo_no: { $in: [source, target] } })).toBe(0)
+	}, 30000)
+
+	it('allows only one concurrent upsert for the last available target unit', async () => {
+		const sources = [moId(), moId()]
+		const target = moId()
+		const epcs = [epcId(), epcId()]
+		fixtureMos.push(...sources, target)
+		fixtureEpcs.push(...epcs)
+		await Promise.all([
+			createMo(sources[0], { '07': 1 }),
+			createMo(sources[1], { '07': 1 }),
+			createMo(target, { '07': 2 }),
+			createEpc(epcs[0], sources[0], '07', FinishedGoodsEpcStatus.SCANNING, FinishedGoodsEpcStatus.IN_STOCK),
+			createEpc(epcs[1], sources[1], '07', FinishedGoodsEpcStatus.SCANNING, FinishedGoodsEpcStatus.IN_STOCK)
+		])
+		await manufacturingOrderModel.updateOne({ mo_no: target }, { $set: { 'size_ledger.07.order_qty': 3 } })
+		const results = await Promise.allSettled(epcs.map((epc) => upsert(upsertData(epc, target, '07'))))
+		expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
+		expect(results.find((result) => result.status === 'rejected')).toMatchObject({
+			status: 'rejected',
+			reason: expect.any(ExcessInboundOrderException)
+		})
+		expect((await readStockedIn(target, '07')).qty).toBe(3)
+		expect((await readAuditStockedIn(target, '07')).qty).toBe(1)
+		expect(await epcModel.countDocuments({ epc: { $in: epcs }, mo_no: target })).toBe(1)
+	}, 30000)
+
+	function upsertData(epc: string, moNo: string, size: string): UpsertEpcsMatchData {
+		return [
+			{
+				epc,
+				mo_no: moNo,
+				size_numcode: size,
+				brand_name: 'exchange-test',
+				mat_code: 'exchange-test',
+				mo_noseq: '001',
+				or_no: '',
+				or_cust_po: '',
+				factory_shoes_style: 'exchange-test',
+				cust_shoes_style: 'exchange-test',
+				color_sn: 'exchange-test',
+				size_code: '',
+				size_sumqty: 1,
+				factory_code_produce: 'exchange-test',
+				size_qty: 1,
+				sync_id: 'exchange-test',
+				remark: ''
+			}
+		]
+	}
+
+	async function upsert(data: UpsertEpcsMatchData): Promise<void> {
+		await txHost.withTransaction({ writeConcern: { w: 'majority' } }, () => repository.upsertEpcsMatch(data, false))
+	}
 
 	async function createMo(moNo: string, sizes: Record<string, number>): Promise<void> {
 		await manufacturingOrderModel.create({

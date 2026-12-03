@@ -29,3 +29,12 @@ Khi EPC thành phẩm được chuyển từ lệnh sản xuất (MO) này sang 
 ## Kiểm chứng
 
 Chạy các test repository liên quan và integration test trên MongoDB local với database `GL_data_warehouse`. Integration test phải xác nhận số lượng MO nguồn giảm, MO đích tăng, audit được điều chỉnh tương ứng và bản ghi audit tháng hiện tại còn thiếu được tạo mới.
+
+## Bổ sung: luồng cập nhật EPC match
+
+- Áp dụng cùng quy tắc bù trừ cho cả `exchange-manufacturing-order` và `upsert-epcs-match`, dùng logic chung trong Mongo repository và transaction của từng thao tác.
+- Các truy vấn đọc EPC, ledger MO và audit trong transaction phải chỉ định `primary`, không kế thừa cấu hình kết nối `secondaryPreferred`.
+- Chỉ tính EPC đồng thời có `status = scanning` và `previous_status = instock`. Với upsert, trừ theo MO và size đang lưu, cộng theo MO và size đích; thay đổi size trong cùng MO cũng được bù trừ. Không bù trừ nếu cả MO và size đều không đổi.
+- Kiểm tra nguyên tử số lượng nhập hiệu dụng của từng MO/size đích sau khi bù trừ không vượt `order_qty`; nếu vượt, ném `ExcessInboundOrderException` và rollback toàn bộ thay đổi. Tạo hoặc cập nhật audit tháng hiện tại tương ứng.
+- Giữ nguyên xử lý các EPC không đủ điều kiện bù trừ, chế độ `insertOnly`, các sự kiện hiện có và dữ liệu audit tháng trước. Không tự sửa dữ liệu nghiệp vụ đã lệch trước đây.
+- Xác minh các luồng bằng fixture có định danh riêng trong MongoDB local `GL4_data_warehouse`; chỉ xóa fixture do test tạo ra, không xóa database.

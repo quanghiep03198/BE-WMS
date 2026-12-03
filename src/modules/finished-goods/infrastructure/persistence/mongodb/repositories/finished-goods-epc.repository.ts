@@ -456,23 +456,46 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 				},
 				{ mo_no: 1, size_numcode: 1 }
 			)
+			.read('primary')
 			.session(this.txHost.tx)
 			.lean()
 
 		const changes = new Map<string, Map<string, number>>()
-		const addChange = (mo: string, size: string, amount: number) => {
-			const sizes = changes.get(mo) ?? new Map<string, number>()
-			sizes.set(size, (sizes.get(size) ?? 0) + amount)
-			changes.set(mo, sizes)
-		}
 		for (const epc of epcs) {
-			addChange(epc.mo_no, epc.size_numcode, -1)
-			addChange(targetMo, epc.size_numcode, 1)
+			this.addLedgerChange(changes, epc.mo_no, epc.size_numcode, -1)
+			this.addLedgerChange(changes, targetMo, epc.size_numcode, 1)
 		}
 
+		await this.reconcileExchangeLedgers(changes)
+
+		await this.finishedGoodsEpcMatchModel.updateMany(
+			{ epc: { $in: pendingExchangeEpcs } },
+			[{ $set: { old_mo_no: '$mo_no' } }, { $set: { mo_no: targetMo } }],
+			{ session: this.txHost.tx }
+		)
+
+		await this.finishedGoodsEpcModel.updateMany(
+			{ epc: { $in: pendingExchangeEpcs } },
+			{ mo_no: targetMo },
+			{ session: this.txHost.tx }
+		)
+	}
+
+	private addLedgerChange(changes: Map<string, Map<string, number>>, mo: string, size: string, amount: number): void {
+		const sizes = changes.get(mo) ?? new Map<string, number>()
+		sizes.set(size, (sizes.get(size) ?? 0) + amount)
+		changes.set(mo, sizes)
+	}
+
+	private async reconcileExchangeLedgers(changes: Map<string, Map<string, number>>): Promise<void> {
+		for (const [mo, sizes] of changes) {
+			for (const [size, amount] of sizes) if (amount === 0) sizes.delete(size)
+			if (sizes.size === 0) changes.delete(mo)
+		}
 		if (changes.size > 0) {
 			const orders = await this.manufacturingOrderModel
 				.find({ mo_no: { $in: [...changes.keys()] } })
+				.read('primary')
 				.session(this.txHost.tx)
 				.lean()
 			const ordersByMo = new Map(orders.map((order) => [order.mo_no, order]))
@@ -489,33 +512,35 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 				const increments = Object.fromEntries(
 					[...sizes].map(([size, amount]) => [`size_ledger.${size}.stocked_in_qty`, amount])
 				)
-				const targetConditions = [...sizes].map(([size, amount]) => {
-					const path = `$size_ledger.${size}`
-					return {
-						$and: [
-							{ $isNumber: `${path}.order_qty` },
-							{
-								$lte: [
-									{
-										$subtract: [
-											{
-												$add: [
-													{ $ifNull: [`${path}.stocked_in_qty`, 0] },
-													{ $ifNull: [`${path}.total_return_tx`, 0] },
-													amount
-												]
-											},
-											{ $ifNull: [`${path}.total_recall_tx`, 0] }
-										]
-									},
-									`${path}.order_qty`
-								]
-							}
-						]
-					}
-				})
+				const targetConditions = [...sizes]
+					.filter(([, amount]) => amount > 0)
+					.map(([size, amount]) => {
+						const path = `$size_ledger.${size}`
+						return {
+							$and: [
+								{ $isNumber: `${path}.order_qty` },
+								{
+									$lte: [
+										{
+											$subtract: [
+												{
+													$add: [
+														{ $ifNull: [`${path}.stocked_in_qty`, 0] },
+														{ $ifNull: [`${path}.total_return_tx`, 0] },
+														amount
+													]
+												},
+												{ $ifNull: [`${path}.total_recall_tx`, 0] }
+											]
+										},
+										`${path}.order_qty`
+									]
+								}
+							]
+						}
+					})
 				const update = await this.manufacturingOrderModel.updateOne(
-					{ mo_no: mo, ...(mo === targetMo && { $expr: { $and: targetConditions } }) },
+					{ mo_no: mo, ...(targetConditions.length > 0 && { $expr: { $and: targetConditions } }) },
 					{ $inc: increments },
 					{ session: this.txHost.tx }
 				)
@@ -524,6 +549,7 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 
 				const audit = await this.moInventoryAuditModel
 					.findOne({ mo_no: mo, year_month: yearMonth })
+					.read('primary')
 					.session(this.txHost.tx)
 					.lean()
 				const defaults: Record<string, number> = {}
@@ -547,22 +573,34 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 				)
 			}
 		}
-
-		await this.finishedGoodsEpcMatchModel.updateMany(
-			{ epc: { $in: pendingExchangeEpcs } },
-			[{ $set: { old_mo_no: '$mo_no' } }, { $set: { mo_no: targetMo } }],
-			{ session: this.txHost.tx }
-		)
-
-		await this.finishedGoodsEpcModel.updateMany(
-			{ epc: { $in: pendingExchangeEpcs } },
-			{ mo_no: targetMo },
-			{ session: this.txHost.tx }
-		)
 	}
 
 	@Transactional<TransactionalAdapterMongoose>(DATA_WAREHOUSE_CONNECTION)
 	public async upsertEpcsMatch(data: UpsertEpcsMatchData, insertOnly: boolean = false): Promise<void> {
+		if (!insertOnly) {
+			const targets = new Map(data.map((item) => [item.epc, item]))
+			const epcs = await this.finishedGoodsEpcModel
+				.find(
+					{
+						epc: { $in: [...targets.keys()] },
+						status: FinishedGoodsEpcStatus.SCANNING,
+						previous_status: FinishedGoodsEpcStatus.IN_STOCK
+					},
+					{ epc: 1, mo_no: 1, size_numcode: 1 }
+				)
+				.read('primary')
+				.session(this.txHost.tx)
+				.lean()
+			const changes = new Map<string, Map<string, number>>()
+			for (const epc of epcs) {
+				const target = targets.get(epc.epc)
+				if (!target || (target.mo_no === epc.mo_no && target.size_numcode === epc.size_numcode)) continue
+				this.addLedgerChange(changes, epc.mo_no, epc.size_numcode, -1)
+				this.addLedgerChange(changes, target.mo_no, target.size_numcode, 1)
+			}
+			await this.reconcileExchangeLedgers(changes)
+		}
+
 		const bulkWriteOptions: mongo.BulkWriteOptions & MongooseBulkWriteOptions = {
 			session: this.txHost.tx,
 			ordered: false,

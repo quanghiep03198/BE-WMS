@@ -10,6 +10,31 @@
 
 **Tài liệu thiết kế:** `docs/superpowers/specs/2026-12-02-exchange-mo-stocked-qty-design.md`
 
+## Bổ sung: bù trừ khi cập nhật EPC match
+
+Lượt đổi size 08 được ghi trong một transaction chỉ cập nhật hai collection EPC, bao gồm cả `cust_shoes_style`; thao tác này phù hợp với luồng upsert, không phải cập nhật chỉ `mo_no` của exchange. Thiết kế bổ sung đã được phê duyệt cho cả hai luồng.
+
+### Công việc bổ sung: Dùng chung bù trừ cho exchange và upsert
+
+**Files:**
+- Sửa: `src/modules/finished-goods/infrastructure/persistence/mongodb/repositories/finished-goods-epc.repository.ts`
+- Sửa: `src/modules/finished-goods/infrastructure/persistence/mongodb/repositories/specs/finished-goods-epc.exchange-mo.integration.spec.ts`
+- Tham chiếu: `docs/superpowers/specs/2026-12-02-exchange-mo-stocked-qty-design.md`
+
+**Giao diện:** Giữ nguyên chữ ký `exchangeManufacturingOrder` và `upsertEpcsMatch`. Logic riêng tư dùng chung nhận các thay đổi gộp theo MO/size và áp dụng ledger, audit và guard trong session hiện tại.
+
+**Kiểm thử rủi ro:**
+- EPC đủ điều kiện chuyển MO khác: giảm nguồn, tăng đích, tạo audit thiếu và cập nhật cả hai collection EPC.
+- Đổi size trong cùng MO: trừ size cũ, cộng size mới; MO/size không đổi và chạy lại không làm thay đổi ledger.
+- Hai điều kiện trạng thái phải đồng thời đúng; chế độ `insertOnly` giữ nguyên hành vi.
+- Vượt giới hạn đích hoặc thiếu ledger/size: lỗi và rollback mọi collection; trường hợp đúng giới hạn được chấp nhận.
+- Nhiều EPC/MO/size được gộp đúng, audit tháng trước không đổi và các test exchange hiện có vẫn thành công.
+
+- [ ] Cho phép integration test chọn database qua `EXCHANGE_MO_TEST_MONGO_DB`, mặc định giữ `GL_data_warehouse`; chỉ cho phép kết nối local và chỉ dọn fixture riêng.
+- [ ] Thêm test integration cho các tình huống trên với database `GL4_data_warehouse`, chạy test upsert và xác nhận thất bại trước khi sửa.
+- [ ] Trích logic ledger/audit/guard chung; trong upsert thông thường đọc EPC đủ điều kiện trong transaction trước khi ghi và gộp thay đổi theo MO/size cũ và mới. Bảo toàn event, các cập nhật EPC và `insertOnly`.
+- [ ] Chạy lại integration test cùng các test domain và typecheck liên quan; xác nhận không còn fixture test và không thay đổi dữ liệu nghiệp vụ có sẵn.
+
 ## Ràng buộc chung
 
 - Dùng MongoDB transaction/session hiện có.
