@@ -31,12 +31,24 @@ export class GetScanningEpcsHandler implements IQueryHandler<GetScanningEpcsQuer
 			status: FinishedGoodsEpcStatus.SCANNING,
 			...filterQuery
 		})
-			.whereFieldsAreEqual('scannable', 'deleted', 'mo_no', 'status')
+			.whereFieldsAreEqual('scannable', 'deleted', 'status')
 			.when(stockFlow === 'inbound', (builder) =>
-				builder.whereFieldsAreEqual('inbound_device_sn').whereFieldsAreNull('storage_location', 'outbound_at')
+				builder
+					.whereFieldsAreEqual('inbound_device_sn')
+					.whereFieldsAreNull('storage_location', 'outbound_at')
+					.when(typeof filterQuery.previous_status === 'undefined', (builder) =>
+						builder.whereFieldIsNull('previous_status')
+					)
+					.when(typeof filterQuery?.previous_status === 'string', (builder) =>
+						builder.whereEqual('previous_status')
+					)
+					.omitIf('previous_status', typeof filterQuery.mo_no === 'undefined')
 			)
 			.when(stockFlow === 'outbound', (builder) =>
-				builder.whereFieldsAreNull('outbound_at').whereFieldsAreNotNull('outbound_device_sn', 'inbound_at')
+				builder
+					.whereFieldsAreNull('outbound_at')
+					.whereFieldsAreNotNull('outbound_device_sn', 'inbound_at')
+					.whereEqual('previous_status', FinishedGoodsEpcStatus.IN_STOCK)
 			)
 			.build()
 

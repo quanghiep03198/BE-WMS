@@ -23,6 +23,7 @@ import { CommonRequestHeader } from '@common/constants'
 import { HttpExceptionFilter } from '@common/filters'
 import { CreateEpcChangeStreamCommand } from '@modules/finished-goods/application/commands/create-epc-change-stream/create-epc-change-stream.command'
 import { GetInternalEpcsExistsQuery } from '@modules/finished-goods/application/queries/get-internal-epcs-exists/get-internal-epcs-exists.query'
+import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import { IEpcChangeStream } from '@modules/finished-goods/domain/interfaces/epc-change-stream.interface'
 import {
 	UPDATE_LAST_USE_TIME_EVENT,
@@ -335,7 +336,8 @@ export class RFIDController {
 		@Headers(CommonRequestHeader.RFID_READER_ID) deviceSerialNumber: string | undefined,
 		@Param('stockFlow') stockFlow: StockFlow,
 		@Query('_page', new DefaultValuePipe(1), ParseIntPipe) page: number,
-		@Query('mo_no:eq') manufacturingOrder: string | undefined
+		@Query('mo_no:eq') manufacturingOrder: Nullish<string>,
+		@Query('previous_status:eq') previousStatus: Nullish<FinishedGoodsEpcStatus>
 	) {
 		return await this.queryBus.execute(
 			new GetScanningEpcsQuery(
@@ -346,7 +348,8 @@ export class RFIDController {
 				},
 				{
 					inbound_device_sn: deviceSerialNumber,
-					mo_no: manufacturingOrder
+					mo_no: manufacturingOrder,
+					previous_status: previousStatus
 				}
 			)
 		)
