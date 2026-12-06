@@ -45,7 +45,7 @@ describe('MSSQL queue consumers', () => {
 
 	it('waits for the CDC marker and fails without writing MSSQL when marker registration fails', async () => {
 		const failure = new Error('Redis unavailable')
-		const echo = { registerOrigin: jest.fn().mockRejectedValue(failure) }
+		const echo = { registerOrigins: jest.fn().mockRejectedValue(failure) }
 		const repository = { upsertEpcsMatch: jest.fn() }
 		guard.run.mockImplementationOnce((_ds: string, _job: unknown, _token: string, work: () => Promise<void>) =>
 			work()
