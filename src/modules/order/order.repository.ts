@@ -46,10 +46,35 @@ export class OrderRepository implements IOrderRepository {
 	}
 
 	public async searchManufacturingOrder(searchTerm: string): Promise<Array<Record<'mo_no', string>>> {
-		const indexed = process.env.ORDER_NGRAM_SEARCH_ENABLED === 'true'
-		const query = this.manufacturingOrderModel.find(orderSearchFilter('mo_no', searchTerm, indexed))
-		if (indexed) query.hint(searchTerm ? 'mo_search_ngrams_idx' : 'idx_mo')
-		return await query.select('mo_no').sort({ mo_no: -1 }).lean<Array<{ mo_no: string }>>(true).limit(5)
+		return await this.manufacturingOrderModel
+			.find(orderSearchFilter('mo_no', searchTerm))
+			.hint('mo_search_ngrams_idx')
+			.select('mo_no')
+			.sort({ mo_no: -1 })
+			.lean<Array<{ mo_no: string }>>(true)
+			.limit(5)
+	}
+
+	public async searchSimilarSpecsManufacturingOrder(
+		targetMo: string,
+		sizeNumber: string | undefined,
+		searchTerm: string
+	): Promise<Array<Record<'mo_no', string>>> {
+		const targetManufacturingOrder = await this.getOneManufacturingOrder(targetMo)
+
+		return await this.manufacturingOrderModel
+			.find({
+				...orderSearchFilter('mo_no', searchTerm),
+				...(sizeNumber && { size_numcode: sizeNumber }),
+				brand_name: targetManufacturingOrder.brand_name,
+				factory_shoes_style: targetManufacturingOrder.factory_shoes_style,
+				color_sn: targetManufacturingOrder.color_sn
+			})
+			.hint('mo_search_ngrams_idx')
+			.select('mo_no')
+			.sort({ mo_no: -1 })
+			.lean<Array<{ mo_no: string }>>(true)
+			.limit(5)
 	}
 
 	public async searchPurchaseOrder(
@@ -66,13 +91,13 @@ export class OrderRepository implements IOrderRepository {
 		}>
 	> {
 		{
-			const indexed = process.env.ORDER_NGRAM_SEARCH_ENABLED === 'true'
-			const query = this.purchaseOrderModel.find({
-				...orderSearchFilter('po', searchTerm, indexed),
-				brand_name: typeof shouldFilterAllBrands === 'boolean' && shouldFilterAllBrands ? 'UGG' : { $exists: true }
-			})
-			if (indexed) query.hint(searchTerm ? 'po_search_ngrams_idx' : 'po_idx')
-			const docs = await query
+			const docs = await this.purchaseOrderModel
+				.find({
+					...orderSearchFilter('po', searchTerm),
+					brand_name:
+						typeof shouldFilterAllBrands === 'boolean' && shouldFilterAllBrands ? 'UGG' : { $exists: true }
+				})
+				.hint('po_search_ngrams_idx')
 				.lean(true)
 				.select('-_id po order_qty brand_name factory_shoes_style color_sn shipping_progress')
 				.limit(5)

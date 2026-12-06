@@ -18,7 +18,14 @@ export class OrderController {
 		UserRole.DG_WAREHOUSE_STAFF,
 		UserRole.INDUSTRIAL_ENGINEERING_STAFF
 	)
-	async searchManufacturingOrder(@Query('q', new DefaultValuePipe('')) searchTerm: string) {
+	async searchManufacturingOrder(
+		@Query('mo_no:eq') targetMo: Nullish<string>,
+		@Query('size_numcode:eq') sizeNumber: Nullish<string>,
+		@Query('q', new DefaultValuePipe('')) searchTerm: string
+	) {
+		if (typeof targetMo === 'string' && typeof sizeNumber === 'string')
+			return await this.orderRepository.searchSimilarSpecsManufacturingOrder(targetMo, sizeNumber, searchTerm)
+
 		return await this.orderRepository.searchManufacturingOrder(searchTerm)
 	}
 

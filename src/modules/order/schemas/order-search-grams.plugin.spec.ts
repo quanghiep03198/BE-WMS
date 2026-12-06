@@ -15,11 +15,11 @@ describe('order search n-grams', () => {
 	})
 
 	it('escapes search metacharacters and requires contiguous matches', () => {
-		expect(orderSearchFilter('po', 'A.*', true)).toEqual({
+		expect(orderSearchFilter('po', 'A.*')).toEqual({
 			po: { $regex: 'A\\.\\*', $options: 'i' },
 			search_ngrams: { $all: ['a.*'] }
 		})
-		expect(orderSearchFilter('po', '', true)).toEqual({ po: { $regex: '', $options: 'i' } })
+		expect(orderSearchFilter('po', '')).toEqual({ po: { $regex: '', $options: 'i' } })
 	})
 })
 
@@ -84,7 +84,7 @@ describeMongo('order search on local MongoDB', () => {
 			[po, 'po']
 		] as const) {
 			expect(await model.countDocuments({ search_ngrams: { $exists: false } })).toBe(0)
-			for await (const doc of model.find().select(`+search_ngrams ${field}`).lean().cursor()) {
+			for await (const doc of (model as mongoose.Model<any>).find().select(`+search_ngrams ${field}`).lean().cursor()) {
 				expect(doc.search_ngrams).toEqual(orderSearchGrams(doc[field]))
 			}
 		}
@@ -118,7 +118,7 @@ describeMongo('order search on local MongoDB', () => {
 				.select('mo_no')
 				.lean()
 			const indexed = await mo
-				.find(orderSearchFilter('mo_no', value, true))
+				.find(orderSearchFilter('mo_no', value))
 				.hint('mo_search_ngrams_idx')
 				.select('mo_no')
 				.lean()
@@ -141,16 +141,18 @@ describeMongo('order search on local MongoDB', () => {
 		] as const) {
 			for (const term of ['', '0', '01', '001', '001234']) {
 				const filter = {
-					...orderSearchFilter(field, term, true),
+					...orderSearchFilter(field, term),
 					...(field === 'po' ? { brand_name: { $exists: true } } : {})
 				}
-				const query = model
+				const query = (model as mongoose.Model<any>)
 					.find(filter)
 					.hint(term ? hint : emptyHint)
 					.limit(5)
 				if (field === 'mo_no') query.sort({ mo_no: -1 })
 				const start = performance.now()
-				const explain = await query.explain('executionStats')
+				const explain = (await query.explain('executionStats')) as unknown as {
+					queryPlanner: { winningPlan: unknown }
+				}
 				const elapsed = performance.now() - start
 				maxMs = Math.max(maxMs, elapsed)
 				expect(JSON.stringify(explain.queryPlanner.winningPlan)).toContain('IXSCAN')

@@ -19,11 +19,11 @@ export function orderSearchGrams(value: string): string[] {
 	return [...grams]
 }
 
-export function orderSearchFilter(field: 'mo_no' | 'po', term: string, indexed: boolean) {
+export function orderSearchFilter(field: 'mo_no' | 'po', term: string) {
 	if (typeof term !== 'string') throw new BadRequestException('Search term must be a string')
 	const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 	const filter: Record<string, unknown> = { [field]: { $regex: escaped, $options: 'i' } }
-	if (indexed && term.length > 0) {
+	if (term.length > 0) {
 		const characters = foldOrderSearch(term)
 		const size = Math.min(3, characters.length)
 		const grams = new Set<string>()

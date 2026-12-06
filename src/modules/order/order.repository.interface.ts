@@ -10,6 +10,12 @@ export interface IOrderRepository {
 	 */
 	searchManufacturingOrder(searchTerm: string): Promise<Array<Record<'mo_no', string>>>
 
+	searchSimilarSpecsManufacturingOrder(
+		targetMo: string,
+		sizeNumber: string | undefined,
+		searchTerm: string
+	): Promise<Array<Record<'mo_no', string>>>
+
 	searchPurchaseOrder(
 		searchTerm: string,
 		shouldFilterAllBrands?: boolean
