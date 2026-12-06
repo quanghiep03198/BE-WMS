@@ -24,12 +24,11 @@ export class CommitUpsertEpcsMatchConsumer extends WorkerHost {
 
 	public async process(job: Job<UpsertEpcsMatchData>, token?: string): Promise<void> {
 		return this.guard.run(DATA_SOURCE_DATA_LAKE, job, token, async () => {
-			await this.cdcEchoRegisterService.registerOrigin(
+			await this.cdcEchoRegisterService.registerOrigins(
 				DATA_SOURCE_DATA_LAKE,
 				'dbo',
 				'dv_rfidmatchmst_cust',
-				job.id.toString(),
-				60_000
+				job.data.map(({ sync_id }) => sync_id)
 			)
 			await this.repository.upsertEpcsMatch(job.data, false)
 		})

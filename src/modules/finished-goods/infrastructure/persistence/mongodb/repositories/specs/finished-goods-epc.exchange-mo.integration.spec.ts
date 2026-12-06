@@ -1,4 +1,6 @@
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { UpsertEpcsMatchCommand } from '@modules/finished-goods/application/commands/upsert-epcs-match/upsert-epcs-match.command'
+import { UpsertEpcsMatchHandler } from '@modules/finished-goods/application/commands/upsert-epcs-match/upsert-epcs-match.handler'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import { ExcessInboundOrderException } from '@modules/finished-goods/domain/exceptions/excess-order.exception'
 import { UpsertEpcsMatchData } from '@modules/finished-goods/domain/types'
@@ -63,6 +65,7 @@ integration('FinishedGoodsEpcRepository exchange MO ledger integration', () => {
 			...adapter.optionsFactory(connection)
 		} as never)
 		repository = new FinishedGoodsEpcRepository(
+			{} as never,
 			txHost,
 			epcModel,
 			epcMatchModel,
@@ -367,6 +370,97 @@ integration('FinishedGoodsEpcRepository exchange MO ledger integration', () => {
 		expect((await readAuditStockedIn(target, '07')).qty).toBe(1)
 	}, 30000)
 
+	it('creates a missing match when assigning an MO to a scanning EPC', async () => {
+		const source = moId()
+		const target = moId()
+		const epc = epcId()
+		fixtureMos.push(source, target)
+		fixtureEpcs.push(epc)
+		await createEpc(epc, source, '07', FinishedGoodsEpcStatus.SCANNING, FinishedGoodsEpcStatus.SCANNING)
+		await epcMatchModel.deleteOne({ epc })
+
+		await upsert(upsertData(epc, target, '07'))
+
+		expect((await epcModel.findOne({ epc }).lean()).mo_no).toBe(target)
+		expect(await epcMatchModel.findOne({ epc }).lean()).toMatchObject({ epc, mo_no: target })
+	}, 30000)
+
+	it('updates both collections through the upsert command for existing and missing matches', async () => {
+		const source = moId()
+		const target = moId()
+		const epcs = [epcId(), epcId()]
+		fixtureMos.push(source, target)
+		fixtureEpcs.push(...epcs)
+		await Promise.all(
+			epcs.map((epc) =>
+				createEpc(epc, source, '07', FinishedGoodsEpcStatus.SCANNING, FinishedGoodsEpcStatus.SCANNING)
+			)
+		)
+		await epcMatchModel.deleteOne({ epc: epcs[1] })
+		const targetMo = {
+			mo_no: target,
+			factory_shoes_style: 'exchange-test',
+			cust_shoes_style: 'exchange-test',
+			color_sn: 'exchange-test',
+			factory_code_produce: 'exchange-test',
+			brand_name: 'exchange-test',
+			mat_code: 'exchange-test',
+			sizes: [{ size_numcode: '07', size_qty: 2 }]
+		}
+		const handler = new UpsertEpcsMatchHandler(
+			repository,
+			{ mergeObjectContext: () => undefined } as never,
+			{ getOneRawManufacturingOrder: async () => targetMo } as never
+		)
+
+		await txHost.withTransaction({ writeConcern: { w: 'majority' } }, () =>
+			handler.execute(
+				new UpsertEpcsMatchCommand('exchange-test', source, target, FinishedGoodsEpcStatus.SCANNING, '07', 2)
+			)
+		)
+
+		expect(await epcModel.countDocuments({ epc: { $in: epcs }, mo_no: target })).toBe(2)
+		expect(await epcMatchModel.countDocuments({ epc: { $in: epcs }, mo_no: target })).toBe(2)
+	}, 30000)
+
+	it('selects only scanning EPCs for an MO exchange', async () => {
+		const source = moId()
+		const epcs = [epcId(), epcId()]
+		fixtureMos.push(source)
+		fixtureEpcs.push(...epcs)
+		await Promise.all([
+			createEpc(epcs[0], source, '07', FinishedGoodsEpcStatus.SCANNING, FinishedGoodsEpcStatus.IN_STOCK),
+			createEpc(epcs[1], source, '07', FinishedGoodsEpcStatus.IN_STOCK, FinishedGoodsEpcStatus.IN_STOCK)
+		])
+
+		const selected = await repository.getPendingExchangeEpcs({
+			deviceSerialNumber: 'exchange-test',
+			manufacturingOrder: source,
+			previousStatus: FinishedGoodsEpcStatus.IN_STOCK,
+			sizeNumber: '07',
+			quantity: 10
+		})
+		expect(selected.map(({ epc }) => epc)).toEqual([epcs[0]])
+	}, 30000)
+
+	it('does not select every EPC when the requested quantity is zero', async () => {
+		const source = moId()
+		const epc = epcId()
+		fixtureMos.push(source)
+		fixtureEpcs.push(epc)
+		await createEpc(epc, source, '07', FinishedGoodsEpcStatus.SCANNING, FinishedGoodsEpcStatus.IN_STOCK)
+
+		expect(
+			await repository.getPendingExchangeEpcs({
+				deviceSerialNumber: 'exchange-test',
+				manufacturingOrder: source,
+				previousStatus: FinishedGoodsEpcStatus.IN_STOCK,
+				sizeNumber: '07',
+				quantity: 0
+			})
+		).toEqual([])
+	}, 30000)
+
 	it.each(['exchange', 'upsert'] as const)(
 		'uses primary transaction reads for %s when the connection prefers secondaries',
 		async (operation) => {
@@ -397,6 +491,7 @@ integration('FinishedGoodsEpcRepository exchange MO ledger integration', () => {
 					...adapter.optionsFactory(secondaryConnection)
 				} as never)
 				const secondaryRepository = new FinishedGoodsEpcRepository(
+					{} as never,
 					secondaryTxHost,
 					secondaryConnection.model(FinishedGoodsEpc.name, FinishedGoodsEpcSchema),
 					secondaryConnection.model(FinishedGoodsEpcMatch.name, FinishedGoodsEpcMatchSchema),

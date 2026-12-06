@@ -1,3 +1,4 @@
+import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import { Command } from '@nestjs/cqrs'
 
 export class UpsertEpcsMatchCommand extends Command<void> {
@@ -5,7 +6,7 @@ export class UpsertEpcsMatchCommand extends Command<void> {
 		public readonly deviceSerialNumber: string,
 		public readonly sourceMo: string,
 		public readonly targetMo: string,
-		public readonly subMo: string,
+		public readonly previousStatus: Nullish<FinishedGoodsEpcStatus>,
 		public readonly sizeNumber: string,
 		public readonly quantity: number
 	) {

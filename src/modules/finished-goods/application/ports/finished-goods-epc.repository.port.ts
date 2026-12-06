@@ -1,4 +1,5 @@
 import { IDepartment } from '@modules/department/department.repository.interface'
+import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import { StockFlow, UpsertEpcsMatchData } from '@modules/finished-goods/domain/types'
 import { ElectronicProductCode } from '@modules/finished-goods/domain/value-objects/epc.vo'
 import { IStorageLocation } from '@modules/warehouse/domain/interfaces/storage-location.interface'
@@ -68,6 +69,7 @@ export interface IFinishedGoodsEpcRepository {
 	getPendingExchangeEpcs(query: {
 		deviceSerialNumber: string
 		manufacturingOrder: string
+		previousStatus: Nullish<FinishedGoodsEpcStatus>
 		sizeNumber: string
 		quantity: number
 	}): Promise<

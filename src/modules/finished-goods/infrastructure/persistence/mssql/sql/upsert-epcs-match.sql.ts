@@ -36,8 +36,8 @@ WHEN NOT MATCHED THEN
       isactive, created, ri_date, ri_type, ri_foot, ri_cancel
    )
    VALUES (
-      source.EPC_Code, source.mo_no, source.mat_code, source.mo_noseq, source.or_no, source.sync_id,
-      source.or_custpo, source.shoestyle_codefactory, source.cust_shoestyle, source.color_sn, source.size_code, source.size_numcode,
+      source.EPC_Code, source.mo_no, source.mat_code, source.mo_noseq, source.or_no, source.or_custpo,
+      source.sync_id, source.shoestyle_codefactory, source.cust_shoestyle, source.color_sn, source.size_code, source.size_numcode,
       source.factory_code_orders, source.factory_name_orders, source.factory_code_produce, source.factory_name_produce, source.size_qty, source.remark,
       'Y', GETDATE(), CAST(GETDATE() AS DATE), 'A', 'A', 0
    )

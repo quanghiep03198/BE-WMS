@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { StockAction, StockTransactionPurpose } from '../../domain/constants'
+import { FinishedGoodsEpcStatus, StockAction, StockTransactionPurpose } from '../../domain/constants'
 
 export const stockBalancesValidator = z
 	.object({
@@ -14,12 +14,6 @@ export const stockBalancesValidator = z
 	})
 	.check(({ issues, value }) => {
 		if (value.action === StockAction.INBOUND) {
-			// if (!value.dept_code) {
-			// 	issues.push({ code: 'custom', input: value, path: ['dept_code'], error: 'Required' })
-			// }
-			// if (!value.dept_name) {
-			// 	issues.push({ code: 'custom', input: value, path: ['dept_name'], error: 'Required' })
-			// }
 			if (!value.assembly_line) {
 				issues.push({ code: 'custom', input: value, path: ['assembly'], error: 'Required' })
 			}
@@ -44,24 +38,11 @@ export const exchangeOrderValidator = z.object({
 })
 
 export const upsertEpcInformationSchema = z.object({
-	color_sn: z.string({ error: 'ns_validation:required' }).nonempty({ error: 'ns_validation:required' }),
-	color_sn_actual: z.string({ error: 'ns_validation:required' }).nonempty({ error: 'ns_validation:required' }),
-	cust_shoes_style: z.string({ error: 'ns_validation:required' }).nonempty({ error: 'ns_validation:required' }),
-	mat_code: z.string({ error: 'ns_validation:required' }).nonempty({ error: 'ns_validation:required' }),
 	mo_no: z.string({ error: 'ns_validation:required' }).nonempty({ error: 'ns_validation:required' }),
 	mo_no_actual: z.string({ error: 'ns_validation:required' }).nonempty({ error: 'ns_validation:required' }),
-	mo_noseq: z.string({ error: 'ns_validation:required' }).nonempty({ error: 'ns_validation:required' }),
-	or_cust_po: z.string({ error: 'ns_validation:required' }).nonempty({ error: 'ns_validation:required' }),
-	or_no: z.string({ error: 'ns_validation:required' }).nonempty({ error: 'ns_validation:required' }),
-	quantity: z.number({ error: 'ns_validation:required' }).nonnegative({ error: 'ns_validation:nonnegative' }),
-	factory_shoes_style: z.string({ error: 'ns_validation:required' }).nonempty({ error: 'ns_validation:required' }),
-	factory_shoes_style_actual: z
-		.string({ error: 'ns_validation:required' })
-		.nonempty({ error: 'ns_validation:required' }),
-	size_code: z.string({ error: 'ns_validation:required' }).nonempty({ error: 'ns_validation:required' }),
 	size_numcode: z.string({ error: 'ns_validation:required' }).nonempty({ error: 'ns_validation:required' }),
-	size_numcode_actual: z.string({ error: 'ns_validation:required' }).nonempty({ error: 'ns_validation:required' }),
-	size_qty: z.number({ error: 'ns_validation:required' }).default(0)
+	quantity: z.number({ error: 'ns_validation:required' }).nonnegative({ error: 'ns_validation:nonnegative' }),
+	previous_status: z.enum(FinishedGoodsEpcStatus).nullish()
 })
 
 export const resolveIneligibleRestockEpcsValidator = z.object({

@@ -5,7 +5,7 @@ import {
 import { UpsertEpcsMatchTransaction } from '@modules/finished-goods/domain/models/upsert-epcs-match-transaction.model'
 import { ORDER_REPOSITORY } from '@modules/order/order.constant'
 import { IOrderRepository } from '@modules/order/order.repository.interface'
-import { Inject } from '@nestjs/common'
+import { Inject, Logger } from '@nestjs/common'
 import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
 import { UpsertEpcsMatchCommand } from './upsert-epcs-match.command'
 
@@ -14,6 +14,8 @@ import { UpsertEpcsMatchCommand } from './upsert-epcs-match.command'
  */
 @CommandHandler(UpsertEpcsMatchCommand)
 export class UpsertEpcsMatchHandler implements ICommandHandler<UpsertEpcsMatchCommand> {
+	private readonly logger: Logger = new Logger(UpsertEpcsMatchHandler.name)
+
 	constructor(
 		@Inject(FINISHED_GOODS_EPC_REPOSITORY) private readonly epcMongoRepository: IFinishedGoodsEpcRepository,
 		private readonly eventPublisher: EventPublisher,
@@ -22,15 +24,18 @@ export class UpsertEpcsMatchHandler implements ICommandHandler<UpsertEpcsMatchCo
 	) {}
 
 	public async execute(command: UpsertEpcsMatchCommand): Promise<void> {
-		const { deviceSerialNumber, sourceMo, targetMo, subMo, sizeNumber, quantity } = command
+		this.logger.debug(command)
+
+		const { deviceSerialNumber, sourceMo, targetMo, previousStatus, sizeNumber, quantity } = command
 
 		const pendingExchangeEpcs = await this.epcMongoRepository.getPendingExchangeEpcs({
 			deviceSerialNumber,
 			manufacturingOrder: sourceMo,
+			previousStatus,
 			sizeNumber,
 			quantity
 		})
-		const targetExchangeMo = await this.orderRepository.getOneRawManufacturingOrder(targetMo, subMo)
+		const targetExchangeMo = await this.orderRepository.getOneRawManufacturingOrder(targetMo)
 		const upsertEpcInfoTransaction = new UpsertEpcsMatchTransaction(pendingExchangeEpcs, targetExchangeMo, sizeNumber)
 		const tx = upsertEpcInfoTransaction.startTransaction()
 

@@ -38,32 +38,8 @@ export const uploadDataValidator = z.object({
 		.transform((val) => val.toUpperCase())
 })
 
-export const restoreArchivedEpcValidator = z
-	.array(
-		z.string().nonempty()
-		// .object({
-		// 	epc: z.string().nonempty(),
-		// 	factory_shoes_style: z.string().nonempty(),
-		// 	color_sn: z.string().nonempty(),
-		// 	mo_no: z.string().nonempty(),
-		// 	size_numcode: z.string().nonempty(),
-		// 	station_no: z.string().optional(),
-		// 	factory_code_produce: z.string().optional()
-		// })
-		// .required()
-	)
-	.nonempty()
+export const restoreArchivedEpcValidator = z.array(z.string().nonempty()).nonempty()
 
-export const searchCustomerValidator = z.object({
-	'mo_no:eq': z.string(),
-	'factory_shoes_style:eq': z.string(),
-	'color_sn:eq': z.string(),
-	q: z.string()
-})
-
-export type SearchCustOrderParamsDTO = z.infer<typeof searchCustomerValidator> & {
-	['factory_code:eq']: string
-}
 export type PostReaderDataDTO = z.infer<typeof readerPostDataValidator>
 export type DeleteScannedEpcDTO = z.infer<typeof deleteEpcValidator>
 export type FindEpcBySizeDTO = z.infer<typeof getEpcBySizeValidator>

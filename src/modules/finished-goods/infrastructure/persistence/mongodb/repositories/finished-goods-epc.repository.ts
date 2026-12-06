@@ -1,4 +1,5 @@
 import { FALLBACK_VALUE } from '@common/constants'
+import { MongoQueryBuilder } from '@common/helpers/mongo-query-builder'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { IDepartment } from '@modules/department/department.repository.interface'
 import { IFinishedGoodsEpcRepository } from '@modules/finished-goods/application/ports/finished-goods-epc.repository.port'
@@ -231,22 +232,35 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 	public async getPendingExchangeEpcs(query: {
 		deviceSerialNumber: string
 		manufacturingOrder: string
+		previousStatus: Nullish<FinishedGoodsEpcStatus>
 		sizeNumber: string
 		quantity: number
 	}): Promise<
 		Array<{ epc: string; mo_no: string; factory_shoes_style: string; color_sn: string; size_numcode: string }>
 	> {
-		return await this.finishedGoodsEpcModel.find(
-			{
-				mo_no: query.manufacturingOrder,
-				size_numcode: query.sizeNumber,
-				inbound_device_sn: query.deviceSerialNumber,
-				deleted: false,
-				scannable: true
-			},
-			{ _id: 0, epc: 1, mo_no: 1, factory_shoes_style: 1, color_sn: 1, size_numcode: 1 },
-			{ limit: query.quantity, lean: true }
-		)
+		if (query.quantity === 0) return []
+
+		const filterQuery = MongoQueryBuilder.from({
+			scannable: true,
+			deleted: false,
+			mo_no: query.manufacturingOrder,
+			size_numcode: query.sizeNumber,
+			inbound_device_sn: query.deviceSerialNumber,
+			status: FinishedGoodsEpcStatus.SCANNING,
+			previous_status: query.previousStatus
+		})
+			.whereFieldsAreEqual('scannable', 'deleted', 'mo_no', 'size_numcode', 'inbound_device_sn', 'status')
+			.when(!query.previousStatus, (builder) => builder.whereFieldIsNull('previous_status'))
+			.when(Object.values(FinishedGoodsEpcStatus).includes(query.previousStatus), (builder) =>
+				builder.whereEqual('previous_status', query.previousStatus)
+			)
+			.build()
+
+		return await this.finishedGoodsEpcModel
+			.find(filterQuery)
+			.select('epc mo_no factory_shoes_style color_sn size_numcode')
+			.limit(query.quantity)
+			.lean(true)
 	}
 
 	public async getPendingExchangeMos(
@@ -628,7 +642,7 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 									}
 								])
 					],
-					upsert: insertOnly
+					upsert: true
 				}
 			})),
 			bulkWriteOptions
