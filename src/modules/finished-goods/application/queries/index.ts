@@ -6,7 +6,6 @@ import { GetScanningEpcsBySizeHandler } from './get-scanning-epcs-by-size/get-sc
 import { GetScanningEpcsHandler } from './get-scanning-epcs/get-scanning-ecps.handler'
 import { GetScanningMosHandler } from './get-scanning-mo/get-scanning-mo.handler'
 import { RetriveArchivedEpcsHandler } from './retrieve-archived-epcs/retrive-archived-epcs.handler'
-import { SearchExchangableMoHandler } from './search-exchangable-mo/search-exchangable-mo.handler'
 
 export const FinishedGoodsQueryHandlers = [
 	GetArchivedEpcSpecsHandler,
@@ -16,6 +15,5 @@ export const FinishedGoodsQueryHandlers = [
 	GetScanningEpcsHandler,
 	GetScanningEpcsBySizeHandler,
 	GetScanningMosHandler,
-	RetriveArchivedEpcsHandler,
-	SearchExchangableMoHandler
+	RetriveArchivedEpcsHandler
 ]
