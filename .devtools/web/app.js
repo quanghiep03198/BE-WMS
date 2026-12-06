@@ -98,7 +98,7 @@ function renderEpcs() {
 	const count = sample?.actual || 0
 	$('epc-count').textContent = String(count)
 	$('sample-context').textContent = sample
-		? `${sample.moNo} · yêu cầu ${sample.requested} · thực tế ${count}`
+		? `${sample.moNo}${sample.sizeNumcode ? ` · size ${sample.sizeNumcode}` : ''} · yêu cầu ${sample.requested} · thực tế ${count}`
 		: 'Xem dữ liệu đã lấy trước khi gửi.'
 	$('epc-empty').classList.toggle('hidden', count > 0)
 	$('epc-results').classList.toggle('hidden', count === 0)
@@ -106,11 +106,13 @@ function renderEpcs() {
 	emptyTitle.textContent = state.sampling ? 'Đang lấy EPC...' : sample ? 'Không có EPC phù hợp' : 'Chưa có EPC'
 	const rows = document.createDocumentFragment()
 	const start = state.samplePage * EPC_PAGE_SIZE
-	for (const [index, epc] of (sample?.epcs || []).slice(start, start + EPC_PAGE_SIZE).entries()) {
+	for (const item of (sample?.items || []).slice(start, start + EPC_PAGE_SIZE)) {
 		const row = document.createElement('tr')
-		cell(row, start + index + 1, 'muted small')
-		cell(row, epc, 'mono')
+		cell(row, item.epc, 'mono')
 		cell(row, sample.moNo, 'mono')
+		cell(row, item.factory_shoes_style, 'mono')
+		cell(row, item.color_sn, 'mono')
+		cell(row, item.size_numcode, 'mono')
 		rows.append(row)
 	}
 	$('epc-rows').replaceChildren(rows)
@@ -171,6 +173,7 @@ async function fetchEpcs(event) {
 	event.preventDefault()
 	if (state.sampling || state.sending || state.restoring) return
 	const moNo = $('mo').value.trim(),
+		sizeNumcode = $('size-numcode').value.trim(),
 		limit = Number($('limit').value)
 	if (!state.mos.includes(moNo) || !Number.isSafeInteger(limit) || limit < 1) {
 		message('scan-message', 'Chọn MO trong danh sách và nhập limit là số nguyên dương.', 'error')
@@ -183,8 +186,10 @@ async function fetchEpcs(event) {
 	renderEpcs()
 	syncControls()
 	try {
-		const result = await api('sample', { flow: state.flow, moNo, limit })
+		const result = await api('sample', { flow: state.flow, moNo, limit, ...(sizeNumcode ? { sizeNumcode } : {}) })
 		if (version !== state.version) return
+		if (!Array.isArray(result.items))
+			throw new Error('Phiên bản devtool đang chạy đã cũ. Hãy khởi động lại devtool và tải lại trang.')
 		state.sample = result
 		if (!result.actual) message('scan-message', 'Không tìm thấy EPC phù hợp với điều kiện đã chọn.')
 	} catch (error) {
@@ -466,6 +471,10 @@ $('device').addEventListener('change', () => {
 	renderContext()
 })
 $('mo').addEventListener('input', () => {
+	invalidateSample()
+	message('scan-message')
+})
+$('size-numcode').addEventListener('input', () => {
 	invalidateSample()
 	message('scan-message')
 })

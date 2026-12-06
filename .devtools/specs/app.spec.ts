@@ -19,6 +19,34 @@ function fixture() {
 }
 const host = { host: 'localhost:3105' }
 
+it('passes the requested size filter to EPC sampling', async () => {
+	const { app, deps } = fixture()
+	try {
+		const { token } = (await app.inject({ url: '/devtool/bootstrap', headers: host })).json()
+		const result = await app.inject({
+			method: 'POST',
+			url: '/devtool/sample',
+			headers: { ...host, 'x-devtool-token': token },
+			payload: { settings: DEFAULT_SETTINGS, flow: 'inbound', moNo: 'MO1', limit: 10, sizeNumcode: ' 08.5 ' }
+		})
+		expect(result.statusCode).toBe(200)
+		expect(deps.sample).toHaveBeenCalledWith(
+			DEFAULT_SETTINGS,
+			expect.objectContaining({ flow: 'inbound', moNo: 'MO1', limit: 10, sizeNumcode: '08.5' })
+		)
+		const bad = await app.inject({
+			method: 'POST',
+			url: '/devtool/sample',
+			headers: { ...host, 'x-devtool-token': token },
+			payload: { settings: DEFAULT_SETTINGS, flow: 'inbound', moNo: 'MO1', limit: 10, sizeNumcode: 8.5 }
+		})
+		expect(bad.statusCode).toBe(400)
+		expect(deps.sample).toHaveBeenCalledTimes(1)
+	} finally {
+		await app.close()
+	}
+})
+
 it('bootstraps without credentials and validates route requests before database access', async () => {
 	const { app, deps } = fixture()
 	try {

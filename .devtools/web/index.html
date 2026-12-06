@@ -133,6 +133,10 @@
 										><span class="hint" id="mo-hint">Đang tải MO tháng hiện tại...</span>
 									</div>
 									<div class="field">
+										<label for="size-numcode">Size</label
+										><input id="size-numcode" type="text" placeholder="Để trống để lấy mọi size" data-lock />
+									</div>
+									<div class="field">
 										<label for="limit">Số EPC muốn lấy</label
 										><input id="limit" type="number" value="100" min="1" step="1" required data-lock /><span
 											class="hint"
@@ -171,9 +175,11 @@
 										<table>
 											<thead>
 												<tr>
-													<th>#</th>
 													<th>EPC</th>
-													<th>MO</th>
+													<th>Chỉ lệnh</th>
+													<th>Hình thể</th>
+													<th>Màu</th>
+													<th>Size</th>
 												</tr>
 											</thead>
 											<tbody id="epc-rows"></tbody>

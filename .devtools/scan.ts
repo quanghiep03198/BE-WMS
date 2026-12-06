@@ -11,18 +11,28 @@ import {
 	type StockFlow
 } from './rfid'
 
+type EpcSampleItem = {
+	epc: string
+	factory_shoes_style?: string | null
+	color_sn?: string | null
+	size_numcode?: string | null
+}
+
 export type EpcSample = {
 	flow: StockFlow
 	moNo: string
+	sizeNumcode?: string
 	database: string
 	requested: number
 	actual: number
 	source: string
 	epcs: string[]
+	items: EpcSampleItem[]
 }
 export const sampleSchema = z.object({
 	flow: flowSchema,
 	moNo: z.string().trim().min(1),
+	sizeNumcode: z.string().trim().optional(),
 	limit: z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
 })
 export const sendSchema = z.object({
@@ -52,29 +62,46 @@ export async function sampleEpcs(
 	const source = request.flow === 'inbound' ? 'finished_goods_epcs_match' : 'finished_goods_epcs'
 	const rows = await context.db
 		.collection(source)
-		.aggregate<{ epc: string }>([
+		.aggregate<EpcSampleItem>([
 			{
 				$match: {
 					mo_no: request.moNo,
+					...(request.sizeNumcode ? { size_numcode: request.sizeNumcode } : {}),
 					...(request.flow === 'outbound' ? { status: 'instock' } : {}),
 					epc: { $type: 'string', $regex: /\S/ }
 				}
 			},
-			{ $project: { epc: { $trim: { input: '$epc' } } } },
-			{ $group: { _id: '$epc' } },
+			{
+				$project: {
+					epc: { $trim: { input: '$epc' } },
+					factory_shoes_style: 1,
+					color_sn: 1,
+					size_numcode: 1
+				}
+			},
+			{
+				$group: {
+					_id: '$epc',
+					factory_shoes_style: { $first: '$factory_shoes_style' },
+					color_sn: { $first: '$color_sn' },
+					size_numcode: { $first: '$size_numcode' }
+				}
+			},
 			{ $sample: { size: request.limit } },
-			{ $project: { _id: 0, epc: '$_id' } }
+			{ $project: { _id: 0, epc: '$_id', factory_shoes_style: 1, color_sn: 1, size_numcode: 1 } }
 		])
 		.toArray()
 	const epcs = rows.map((row) => row.epc)
 	return {
 		flow: request.flow,
 		moNo: request.moNo,
+		...(request.sizeNumcode ? { sizeNumcode: request.sizeNumcode } : {}),
 		database: context.db.databaseName,
 		requested: request.limit,
 		actual: epcs.length,
 		source,
-		epcs
+		epcs,
+		items: rows
 	}
 }
 

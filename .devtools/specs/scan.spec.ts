@@ -1,6 +1,6 @@
 import { mongo } from 'mongoose'
 import { DEFAULT_SETTINGS } from '../config'
-import { listMos, sampleEpcs, sendEpcs } from '../scan'
+import { listMos, sampleEpcs, sampleSchema, sendEpcs } from '../scan'
 
 const client = new mongo.MongoClient('mongodb://127.0.0.1')
 const context = { client, db: client.db('fixture') }
@@ -20,10 +20,15 @@ it.each(['inbound', 'outbound'] as const)(
 		jest.spyOn(mongo.Collection.prototype, 'distinct').mockResolvedValue(['MO1'])
 		const aggregate = jest.spyOn(mongo.Collection.prototype, 'aggregate')
 		const cursor = context.db.collection('fixture').aggregate()
-		jest.spyOn(cursor, 'toArray').mockResolvedValue([{ epc: 'A' }, { epc: 'B' }, { epc: 'C' }])
+		const items = [
+			{ epc: 'A', factory_shoes_style: 'STYLE1', color_sn: 'RED', size_numcode: '08.5' },
+			{ epc: 'B', factory_shoes_style: 'STYLE2', color_sn: 'BLUE', size_numcode: '09' },
+			{ epc: 'C', factory_shoes_style: 'STYLE2', color_sn: 'BLUE', size_numcode: '10' }
+		]
+		jest.spyOn(cursor, 'toArray').mockResolvedValue(items)
 		aggregate.mockReturnValue(cursor)
 		const sample = await sampleEpcs(context, { flow, moNo: 'MO1', limit: 10 }, date)
-		expect(sample).toMatchObject({ requested: 10, actual: 3, epcs: ['A', 'B', 'C'], database: 'fixture' })
+		expect(sample).toMatchObject({ requested: 10, actual: 3, epcs: ['A', 'B', 'C'], items, database: 'fixture' })
 		const pipeline = aggregate.mock.calls.at(-1)?.[0]
 		expect(pipeline).toEqual([
 			{
@@ -33,13 +38,63 @@ it.each(['inbound', 'outbound'] as const)(
 					epc: { $type: 'string', $regex: /\S/ }
 				}
 			},
-			{ $project: { epc: { $trim: { input: '$epc' } } } },
-			{ $group: { _id: '$epc' } },
+			{
+				$project: {
+					epc: { $trim: { input: '$epc' } },
+					factory_shoes_style: 1,
+					color_sn: 1,
+					size_numcode: 1
+				}
+			},
+			{
+				$group: {
+					_id: '$epc',
+					factory_shoes_style: { $first: '$factory_shoes_style' },
+					color_sn: { $first: '$color_sn' },
+					size_numcode: { $first: '$size_numcode' }
+				}
+			},
 			{ $sample: { size: 10 } },
-			{ $project: { _id: 0, epc: '$_id' } }
+			{ $project: { _id: 0, epc: '$_id', factory_shoes_style: 1, color_sn: 1, size_numcode: 1 } }
 		])
 	}
 )
+
+it.each(['inbound', 'outbound'] as const)('filters %s EPCs by the exact trimmed size', async (flow) => {
+	jest.spyOn(mongo.Collection.prototype, 'distinct').mockResolvedValue(['MO1'])
+	const cursor = context.db.collection('fixture').aggregate()
+	jest.spyOn(cursor, 'toArray').mockResolvedValue([])
+	const aggregate = jest.spyOn(mongo.Collection.prototype, 'aggregate').mockReturnValue(cursor)
+
+	const sample = await sampleEpcs(
+		context,
+		sampleSchema.parse({ flow, moNo: 'MO1', limit: 10, sizeNumcode: '  08.5  ' }),
+		date
+	)
+
+	expect(sample).toMatchObject({ sizeNumcode: '08.5' })
+	expect(aggregate.mock.calls.at(-1)?.[0]?.[0]).toEqual({
+		$match: {
+			mo_no: 'MO1',
+			size_numcode: '08.5',
+			...(flow === 'outbound' ? { status: 'instock' } : {}),
+			epc: { $type: 'string', $regex: /\S/ }
+		}
+	})
+})
+
+it('treats a blank size as no size filter', async () => {
+	jest.spyOn(mongo.Collection.prototype, 'distinct').mockResolvedValue(['MO1'])
+	const cursor = context.db.collection('fixture').aggregate()
+	jest.spyOn(cursor, 'toArray').mockResolvedValue([])
+	const aggregate = jest.spyOn(mongo.Collection.prototype, 'aggregate').mockReturnValue(cursor)
+
+	await sampleEpcs(context, sampleSchema.parse({ flow: 'inbound', moNo: 'MO1', limit: 10, sizeNumcode: '  ' }), date)
+
+	expect(aggregate.mock.calls.at(-1)?.[0]?.[0]).toEqual({
+		$match: { mo_no: 'MO1', epc: { $type: 'string', $regex: /\S/ } }
+	})
+})
 
 it('returns zero results without inventing EPCs and rejects stale MO or invalid limits', async () => {
 	jest.spyOn(mongo.Collection.prototype, 'distinct').mockResolvedValue(['MO1'])
@@ -48,7 +103,8 @@ it('returns zero results without inventing EPCs and rejects stale MO or invalid 
 	jest.spyOn(mongo.Collection.prototype, 'aggregate').mockReturnValue(cursor)
 	expect(await sampleEpcs(context, { flow: 'inbound', moNo: 'MO1', limit: 10 }, date)).toMatchObject({
 		actual: 0,
-		epcs: []
+		epcs: [],
+		items: []
 	})
 	await expect(sampleEpcs(context, { flow: 'inbound', moNo: 'OLD', limit: 10 }, date)).rejects.toThrow()
 	for (const limit of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1])
