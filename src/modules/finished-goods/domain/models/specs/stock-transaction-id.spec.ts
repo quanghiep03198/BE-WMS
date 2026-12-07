@@ -1,10 +1,10 @@
-import { ExcessInboundOrderException, ExcessOutboundOrderException } from '../exceptions/excess-order.exception'
-import { InsufficientInventoryException } from '../exceptions/insufficient-inventory.exception'
-import { ElectronicProductCode } from '../value-objects/epc.vo'
-import { SizeNumber } from '../value-objects/size-number.vo'
-import { RecallFromStockTransaction } from './recall-transaction.model'
-import { StockInTransaction } from './stock-in-transaction.model'
-import { StockOutTransaction } from './stock-out-transaction.model'
+import { ExcessInboundOrderException, ExcessOutboundOrderException } from '../../exceptions/excess-order.exception'
+import { InsufficientInventoryException } from '../../exceptions/insufficient-inventory.exception'
+import { ElectronicProductCode } from '../../value-objects/epc.vo'
+import { SizeNumber } from '../../value-objects/size-number.vo'
+import { RecallFromStockTransaction } from '../recall-transaction.model'
+import { StockInTransaction } from '../stock-in-transaction.model'
+import { StockOutTransaction } from '../stock-out-transaction.model'
 
 describe('stock transaction identifiers', () => {
 	it('rejects new intake for a size whose capacity was already shipped', () => {

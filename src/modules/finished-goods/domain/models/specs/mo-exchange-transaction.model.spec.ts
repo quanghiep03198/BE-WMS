@@ -1,6 +1,6 @@
-import { ExcessInboundOrderException } from '../exceptions/excess-order.exception'
-import { SizeNumber } from '../value-objects/size-number.vo'
-import { MoExchangeTransaction } from './mo-exchange-transaction.model'
+import { ExcessInboundOrderException } from '../../exceptions/excess-order.exception'
+import { SizeNumber } from '../../value-objects/size-number.vo'
+import { MoExchangeTransaction } from '../mo-exchange-transaction.model'
 
 describe('MoExchangeTransaction inbound limit', () => {
 	const target = {
