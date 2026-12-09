@@ -1,6 +1,14 @@
-import { PURCHASE_ORDERS_SQL } from '../sql/purchase-orders.sql'
+import { PURCHASE_ORDERS_SQL, purchaseOrdersSql } from '../sql/purchase-orders.sql'
 
 describe('purchase order source SQL', () => {
+	it.each([true, false])('treats null canceled quantities as zero for every size (cutoff: %s)', (useCutoff) => {
+		const sql = purchaseOrdersSql(useCutoff)
+		for (let size = 1; size <= 40; size++) {
+			const index = String(size).padStart(2, '0')
+			expect(sql).toContain(`[size_qty${index}] - ISNULL([size_qtycancel${index}], 0)`)
+		}
+	})
+
 	it('selects one preferred source row per PO before joining order sizes', () => {
 		expect(PURCHASE_ORDERS_SQL).toMatch(
 			/ROW_NUMBER\(\)\s+OVER\s*\(\s*PARTITION BY\s+source\.po\s+ORDER BY\s+\(CASE WHEN source\.ship_type IS NOT NULL THEN 1 ELSE 0 END\s*\+\s*CASE WHEN source\.destCountry IS NOT NULL THEN 1 ELSE 0 END\)\s+DESC/i

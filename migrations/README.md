@@ -349,6 +349,7 @@ một dòng được chọn trước khi join với size đơn hàng: dòng có 
 chuyển khác null nhất được ưu tiên. Nếu bằng nhau, các trường vận chuyển, số
 lượng đơn hàng, thương hiệu, kiểu và màu được dùng để chọn kết quả xác định.
 Điều này tránh nhân số lượng đóng gói và đơn hàng do các dòng nguồn trùng.
+Số lượng hủy theo size là `null` được tính là 0 khi trừ khỏi số lượng đặt.
 Nếu nhiều dòng đầu ra vẫn chuẩn hóa về cùng PO, chúng được upsert theo thứ tự
 stream: dòng cuối thay thế thông tin đóng gói, tiến độ và dữ liệu khác null
 khác, còn trường vận chuyển null không ghi đè giá trị hiện có. Truy vấn SQL
