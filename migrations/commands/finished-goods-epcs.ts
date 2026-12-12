@@ -444,7 +444,7 @@ async function runFinishedGoodsEpcStepWithLock(
 									previous_status: document.status,
 									previous_storage_location: document.storage_location,
 									created_at: document.updated_at,
-									scannable: true,
+									scannable: document.status !== 'shipped',
 									deleted: false
 								}
 							}
@@ -485,7 +485,7 @@ async function runFinishedGoodsEpcStepWithLock(
 						{
 							$set: {
 								created_at: '$updated_at',
-								scannable: true,
+								scannable: { $cond: [{ $eq: ['$status', 'shipped'] }, false, true] },
 								deleted: false,
 								previous_status: '$status',
 								previous_storage_location: '$storage_location'
