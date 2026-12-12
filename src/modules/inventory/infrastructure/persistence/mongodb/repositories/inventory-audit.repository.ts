@@ -226,7 +226,7 @@ export class InventoryAuditRepository implements IInventoryAuditRepository {
 							storage_locations:
 								storageLocations.find(({ mo_no }) => mo_no === curr.mo_no)?.storage_locations ?? []
 						},
-						$inc: incrementExpression
+						$inc: { ...incrementExpression, revision: 1 }
 					},
 					upsert: true
 				}
@@ -259,7 +259,7 @@ export class InventoryAuditRepository implements IInventoryAuditRepository {
 		await this.moInventoryAuditModel
 			.updateOne(
 				{ ...filterQuery, inventory_closure_status: 'pending' },
-				{ $set: { ...update, updated_by: updatedBy } }
+				{ $set: { ...update, updated_by: updatedBy }, $inc: { revision: 1 } }
 			)
 			.exec()
 	}
@@ -276,7 +276,8 @@ export class InventoryAuditRepository implements IInventoryAuditRepository {
 				{
 					$set: {
 						inventory_closure_status: 'completed'
-					}
+					},
+					$inc: { revision: 1 }
 				}
 			)
 			.exec()

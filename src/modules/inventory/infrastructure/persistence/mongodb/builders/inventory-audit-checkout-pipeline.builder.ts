@@ -331,11 +331,18 @@ export class InventoryAuditCheckoutPipelineBuilder {
 	}
 
 	private mergeToInventoryAudit(): this {
+		this.stages.push({ $set: { revision: 1 } })
 		this.stages.push({
 			$merge: {
 				into: 'mo_inventory_audit',
 				on: ['mo_no', 'year_month'],
-				whenMatched: 'merge',
+				whenMatched: [
+					{
+						$replaceWith: {
+							$mergeObjects: ['$$ROOT', '$$new', { revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] } }]
+						}
+					}
+				],
 				whenNotMatched: 'insert'
 			}
 		})

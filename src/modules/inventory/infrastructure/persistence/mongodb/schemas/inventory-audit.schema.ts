@@ -54,6 +54,9 @@ InventoryAuditSizeLedgerSchema.loadClass(InventoryAuditSizeLedger)
 	writeConcern: { w: 'majority' }
 })
 export class MoInventoryAudit {
+	@Prop({ type: Number, min: 0, validate: Number.isSafeInteger })
+	revision?: number
+
 	@Prop({ type: String, required: true })
 	mo_no: string
 
