@@ -8,8 +8,6 @@ import { BullModule } from '@nestjs/bullmq'
 import { forwardRef, Module, OnModuleInit } from '@nestjs/common'
 import { InjectModel, MongooseModule } from '@nestjs/mongoose'
 import { TypeOrmModule } from '@nestjs/typeorm'
-import { InjectRedisClient } from '@redis/decorators'
-import Redis from 'ioredis'
 import { PinoLogger } from 'nestjs-pino'
 import { PurchaseOrder } from '../order/schemas/purchase-order.schema'
 import { ThirdPartyApiModule } from '../third-party-api/third-party-api.module'
@@ -243,7 +241,6 @@ import { FinishedGoodsGateway } from './presentation/gateways/finished-goods.gat
 export class FinishedGoodsModule implements OnModuleInit {
 	constructor(
 		private readonly logger: PinoLogger,
-		@InjectRedisClient() private readonly redisClient: Redis,
 		@InjectModel(FinishedGoodsEpc.name, DATA_WAREHOUSE_CONNECTION)
 		private readonly finishedGoodsEpcModel: FinishedGoodsEpcModel,
 		@InjectModel(DailyMoInventoryLedger.name, DATA_WAREHOUSE_CONNECTION)
@@ -262,7 +259,6 @@ export class FinishedGoodsModule implements OnModuleInit {
 				this.dailyMoInventoryLedgerModel.syncIndexes(),
 				this.dailyPoShippingProgressModel.syncIndexes()
 			])
-			this.redisClient.setnx('cached:rfid:enable_deduplicate_inbound_epc', JSON.stringify({ value: true }))
 		} catch (error) {
 			this.logger.error(error)
 		}
