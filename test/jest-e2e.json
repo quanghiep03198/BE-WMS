@@ -3,7 +3,29 @@
 	"rootDir": ".",
 	"testEnvironment": "node",
 	"testRegex": ".e2e-spec.ts$",
+	"moduleNameMapper": {
+		"^@common/(.*)$": "<rootDir>/../src/common/$1",
+		"^@configs/(.*)$": "<rootDir>/../src/configs/$1",
+		"^@databases/(.*)$": "<rootDir>/../src/databases/$1",
+		"^@generated/(.*)$": "<rootDir>/../src/generated/$1",
+		"^@i18n/(.*)$": "<rootDir>/../src/i18n/$1",
+		"^@modules/(.*)$": "<rootDir>/../src/modules/$1",
+		"^@redis/(?!client$)(.*)$": "<rootDir>/../src/redis/$1",
+		"^@tasks/(.*)$": "<rootDir>/../src/tasks/$1"
+	},
 	"transform": {
-		"^.+\\.(t|j)s$": "ts-jest"
-	}
+		"^.+\\.(t|j)s?$": [
+			"@swc/jest",
+			{
+				"jsc": {
+					"parser": { "syntax": "typescript", "decorators": true },
+					"transform": { "legacyDecorator": true, "decoratorMetadata": true }
+				}
+			}
+		]
+	},
+	"transformIgnorePatterns": [
+		"node_modules/.pnpm/(?!(flat|nanoid)@)",
+		"node_modules/(?!.pnpm|flat|nanoid)"
+	]
 }

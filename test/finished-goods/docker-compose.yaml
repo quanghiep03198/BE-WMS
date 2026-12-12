@@ -1,0 +1,65 @@
+services:
+  gateway:
+    image: mongo:8.0.4
+    network_mode: none
+    entrypoint: ["sleep", "infinity"]
+
+  mongo1:
+    image: mongo:8.0.4
+    network_mode: service:gateway
+    command: ["mongod", "--bind_ip", "127.0.0.1", "--port", "27017", "--replSet", "fg_test"]
+
+  mongo2:
+    image: mongo:8.0.4
+    network_mode: service:gateway
+    command: ["mongod", "--bind_ip", "127.0.0.1", "--port", "27018", "--replSet", "fg_test"]
+
+  mongo3:
+    image: mongo:8.0.4
+    network_mode: service:gateway
+    command: ["mongod", "--bind_ip", "127.0.0.1", "--port", "27019", "--replSet", "fg_test"]
+
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    network_mode: service:gateway
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_AGENT_ENABLED: "true"
+      MSSQL_SA_PASSWORD: ${FINISHED_GOODS_TEST_SA_PASSWORD:?Test SQL password is required}
+
+  redis:
+    image: redis:latest
+    network_mode: service:gateway
+    environment:
+      FINISHED_GOODS_TEST_REDIS_PASSWORD: ${FINISHED_GOODS_TEST_REDIS_PASSWORD:?Test Redis password is required}
+    command: ["sh", "-c", "exec redis-server --bind 127.0.0.1 --protected-mode yes --requirepass \"$$FINISHED_GOODS_TEST_REDIS_PASSWORD\""]
+
+  runner:
+    image: node:24
+    # Non-root so the runner cannot rewrite the read-only guard evidence or the SQL secret.
+    user: "1000:1000"
+    network_mode: service:gateway
+    command: ["node", "-e", "setInterval(() => {}, 2147483647)"]
+    working_dir: /workspace
+    volumes:
+      - dependencies:/workspace/node_modules
+      - blank_epc_backups:/workspace/test/finished-goods/.backup/blank-epc
+      # Host-signed attestation + Ed25519 public key only; the private key directory is never mounted.
+      - type: bind
+        source: ${FINISHED_GOODS_TEST_GUARD_DIR:-${LOCALAPPDATA:?LOCALAPPDATA is required}/finished-goods-test/runner-guard}
+        target: /run/finished-goods-guard
+        read_only: true
+        bind:
+          create_host_path: false
+    secrets:
+      - source: finished_goods_test_sa_password
+        target: finished_goods_test_sa_password
+
+volumes:
+  dependencies:
+  blank_epc_backups:
+
+secrets:
+  finished_goods_test_sa_password:
+    file: ${FINISHED_GOODS_TEST_SA_PASSWORD_FILE:-${LOCALAPPDATA:?LOCALAPPDATA is required}/finished-goods-test/secrets/finished_goods_test_sa_password}
