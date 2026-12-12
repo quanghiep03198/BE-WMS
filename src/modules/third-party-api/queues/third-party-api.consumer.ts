@@ -214,7 +214,7 @@ export class ThirdPartyApiConsumer extends WorkerHost {
 				remark: `[${currentTimestamp}] Info: Synchronized from Deckers API with command number "${item.commandNumber}"`
 			}
 		})
-		await this.epcRepository.upsertEpcsMatch(payload, true)
+		await this.epcRepository.upsertEpcsMatch(payload)
 		await this.finishedGoodsAuditRepository.upsertEpcsMatch(payload, true)
 	}
 
