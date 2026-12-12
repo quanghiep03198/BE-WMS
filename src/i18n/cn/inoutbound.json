@@ -5,10 +5,11 @@
 		"insufficient_inventory": "库存不足, 无法执行此操作.",
 		"mismatching_mo_specs": "所选 SKU 的规格不一致, 请重新检查.",
 		"mismatching_size_number": "所选 SKU 的尺码不一致, 请重新检查.",
-		"no_eligible_stockin_epc": "没有符合入库条件的 EPC (尚未扫描 EPC 或该 EPC 此前已入库).",
 		"no_eligible_recall_epc": "没有符合召回条件的 EPC (该 EPC 尚未执行过入库).",
+		"no_eligible_stockin_epc": "没有符合入库条件的 EPC (尚未扫描 EPC 或该 EPC 此前已入库).",
 		"no_eligible_stockout_epc": "没有符合出库条件的 EPC (该 EPC 尚未执行过入库).",
 		"no_exchangable_sku": "没有可交换的 SKU.",
+		"no_finished_goods_epc_updated": "没有更新任何成品 EPC。",
 		"not_inbound_yet": "无法出货, 发现有标签尚未入库!",
 		"over_inbound_limit": "此订单已入满, 无法继续入库! 请检查此订单的入库历史!",
 		"over_outbound_limit": "此订单已出满, 无法继续出货! 请检查此订单的出库历史!",
@@ -17,7 +18,9 @@
 		"stock_in_failed": "入库时发生错误.",
 		"stock_in_success": "已成功入库个产品.",
 		"stock_out_failed": "出库时发生错误.",
-		"stock_out_success": "已成功出库个产品."
+		"stock_out_success": "已成功出库个产品.",
+		"stock_transaction_not_rollbackable": "库存交易无法回滚。",
+		"update_manufacturing_order_ledger_failed": "更新生产指令台账时发生错误。"
 	},
 	"outbound_purpose": {
 		"ELIMINATE": "破坏",

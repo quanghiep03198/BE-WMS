@@ -183,10 +183,11 @@ export type I18nTranslations = {
             "insufficient_inventory": string;
             "mismatching_mo_specs": string;
             "mismatching_size_number": string;
-            "no_eligible_stockin_epc": string;
             "no_eligible_recall_epc": string;
+            "no_eligible_stockin_epc": string;
             "no_eligible_stockout_epc": string;
             "no_exchangable_sku": string;
+            "no_finished_goods_epc_updated": string;
             "not_inbound_yet": string;
             "over_inbound_limit": string;
             "over_outbound_limit": string;
@@ -196,6 +197,8 @@ export type I18nTranslations = {
             "stock_in_success": string;
             "stock_out_failed": string;
             "stock_out_success": string;
+            "stock_transaction_not_rollbackable": string;
+            "update_manufacturing_order_ledger_failed": string;
         };
         "outbound_purpose": {
             "ELIMINATE": string;
