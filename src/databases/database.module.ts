@@ -99,7 +99,10 @@ import { DatabaseService } from './database.service'
 					...configService.getOrThrow<SqlServerConnectionOptions>(MSSQL_CONFIG_TOKEN),
 					name: DATA_SOURCE_DATA_LAKE_CENTRAL,
 					entities: [PackingEntity],
-					host: configService.getOrThrow<string>('TENANT_CENTRAL')
+					host: configService.getOrThrow<string>('TENANT_CENTRAL'),
+					...(process.env.NODE_ENV === 'test' && process.env.WMS_TEST_DATA_LAKE_DATABASE !== undefined
+						? { database: DATABASE_DATA_LAKE }
+						: {})
 				}
 			}
 		}),
