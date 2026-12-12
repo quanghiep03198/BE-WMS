@@ -29,10 +29,16 @@ export type EpcSample = {
 	epcs: string[]
 	items: EpcSampleItem[]
 }
-export const sampleSchema = z.object({
+export const optionSchema = z.object({
 	flow: flowSchema,
 	moNo: z.string().trim().min(1),
+	stockStatus: z.enum(['new', 'instock', 'recalled']).optional(),
+	received: z.boolean().optional()
+})
+export const sampleSchema = optionSchema.extend({
 	sizeNumcode: z.string().trim().optional(),
+	factoryShoesStyle: z.string().trim().optional(),
+	colorSn: z.string().trim().optional(),
 	limit: z.number().int().positive().max(Number.MAX_SAFE_INTEGER)
 })
 export const sendSchema = z.object({
@@ -44,30 +50,37 @@ export const sendSchema = z.object({
 
 export async function listMos(context: MongoContext, now = new Date()) {
 	const yearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-	const values = await context.db.collection('mo_inventory_audit').distinct('mo_no', { year_month: yearMonth })
+	const values = await context.db.collection('manufacturing_orders').distinct('mo_no')
 	const mos = [
 		...new Set(values.filter((value): value is string => typeof value === 'string' && value.trim().length > 0))
 	].sort()
 	return { yearMonth, mos }
 }
 
-export async function sampleEpcs(
-	context: MongoContext,
-	input: z.infer<typeof sampleSchema>,
-	now = new Date()
-): Promise<EpcSample> {
-	const request = sampleSchema.parse(input)
+async function validateMo(context: MongoContext, moNo: string, now: Date) {
 	const { mos } = await listMos(context, now)
-	if (!mos.includes(request.moNo)) throw new DevtoolError('MO is not present in the current audit month', 409)
-	const source = request.flow === 'inbound' ? 'finished_goods_epcs_match' : 'finished_goods_epcs'
-	const rows = await context.db
-		.collection(source)
-		.aggregate<EpcSampleItem>([
+	if (!mos.includes(moNo)) throw new DevtoolError('MO is not present in the current audit month', 409)
+}
+
+function matchingEpcs(
+	request: z.infer<typeof optionSchema> & {
+		sizeNumcode?: string
+		factoryShoesStyle?: string
+		colorSn?: string
+	}
+) {
+	const status = request.stockStatus ?? (request.flow === 'inbound' && !request.received ? 'new' : 'instock')
+	const missing = status === 'new'
+	return {
+		source: missing ? 'finished_goods_epcs_match' : 'finished_goods_epcs',
+		stages: [
 			{
 				$match: {
 					mo_no: request.moNo,
 					...(request.sizeNumcode ? { size_numcode: request.sizeNumcode } : {}),
-					...(request.flow === 'outbound' ? { status: 'instock' } : {}),
+					...(request.factoryShoesStyle ? { factory_shoes_style: request.factoryShoesStyle } : {}),
+					...(request.colorSn ? { color_sn: request.colorSn } : {}),
+					...(!missing ? { status, scannable: true } : {}),
 					epc: { $type: 'string', $regex: /\S/ }
 				}
 			},
@@ -87,6 +100,57 @@ export async function sampleEpcs(
 					size_numcode: { $first: '$size_numcode' }
 				}
 			},
+			...(missing
+				? [
+						{
+							$lookup: {
+								from: 'finished_goods_epcs',
+								localField: '_id',
+								foreignField: 'epc',
+								pipeline: [{ $limit: 1 }],
+								as: 'existing'
+							}
+						},
+						{ $match: { 'existing.0': { $exists: false } } }
+					]
+				: [])
+		]
+	}
+}
+
+export async function listEpcOptions(context: MongoContext, input: z.infer<typeof optionSchema>, now = new Date()) {
+	const request = optionSchema.parse(input)
+	await validateMo(context, request.moNo, now)
+	const { source, stages } = matchingEpcs(request)
+	const rows = await context.db
+		.collection(source)
+		.aggregate<{ _id: { style?: unknown; color?: unknown } }>([
+			...stages,
+			{ $group: { _id: { style: '$factory_shoes_style', color: '$color_sn' } } }
+		])
+		.toArray()
+	const pairs = rows
+		.map(({ _id }) => ({
+			style: typeof _id.style === 'string' ? _id.style : '',
+			color: typeof _id.color === 'string' ? _id.color : ''
+		}))
+		.filter(({ style, color }) => style.trim() || color.trim())
+		.sort((a, b) => a.style.localeCompare(b.style) || a.color.localeCompare(b.color))
+	return { pairs }
+}
+
+export async function sampleEpcs(
+	context: MongoContext,
+	input: z.infer<typeof sampleSchema>,
+	now = new Date()
+): Promise<EpcSample> {
+	const request = sampleSchema.parse(input)
+	await validateMo(context, request.moNo, now)
+	const { source, stages } = matchingEpcs(request)
+	const rows = await context.db
+		.collection(source)
+		.aggregate<EpcSampleItem>([
+			...stages,
 			{ $sample: { size: request.limit } },
 			{ $project: { _id: 0, epc: '$_id', factory_shoes_style: 1, color_sn: 1, size_numcode: 1 } }
 		])

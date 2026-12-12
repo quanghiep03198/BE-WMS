@@ -41,18 +41,24 @@ do not expose it through a public proxy.
 
 1. Select inbound/outbound, a matching reader, and a MO from
    `mo_inventory_audit.year_month` for the server's current local calendar month.
-2. Optionally enter an exact `size_numcode` (leave blank for all sizes), then
-   enter a positive integer limit and fetch EPCs. Inbound reads
-   `finished_goods_epcs_match`; outbound reads `finished_goods_epcs` with
-   `status: instock`, preserving the original posting script's source rules.
-3. Distinct nonempty EPCs are randomly sampled without replacement. The list
+2. Select an EPC status in either tab. **Mới** (inbound) / **Chưa nhập**
+   (outbound) samples `finished_goods_epcs_match` EPCs absent from
+   `finished_goods_epcs`, regardless of MO or status in that collection.
+   **Đã nhập** and **Đã thu hồi** sample `finished_goods_epcs` with
+   `scannable: true` and `status: instock` or `recalled`, respectively.
+   Inbound defaults to Mới; outbound defaults to Đã nhập.
+3. Optionally select Hình thể and Màu from values matching the selected MO and
+   status; Màu is narrowed by Hình thể. Leave either at **Tất cả** to include
+   all values. Optionally enter an exact `size_numcode`, then enter a positive
+   integer limit and fetch EPCs.
+4. Distinct nonempty EPCs are randomly sampled without replacement. The list
    displays each EPC's MO, factory shoes style, color and size, plus the actual
    count, which can be below the requested limit, including zero.
-4. Send posts exactly the displayed EPCs once, with fresh timestamps and the
+5. Send posts exactly the displayed EPCs once, with fresh timestamps and the
    selected reader serial. No automatic retries. HTTP response details/job IDs
    are displayed; API acceptance is **not** completed inventory processing.
 
-Changing MO, size, limit, flow or settings, leaving Scan, or starting a reset clears
+Changing MO, size, status, Hình thể, Màu, limit, flow or settings, leaving Scan, or starting a reset clears
 the sample. Late responses from
 previous contexts are discarded. The list uses 100-row pages; all selected EPCs
 are sent, not just the visible page.

@@ -271,6 +271,29 @@ main {
 	width: 100%;
 	min-width: 0;
 }
+.field .radio-label {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	cursor: pointer;
+}
+.field input[type='radio'] {
+	width: 16px;
+	height: 16px;
+	margin: 0;
+	accent-color: #171717;
+}
+.status-filter {
+	border: 0;
+	padding: 0;
+	margin-left: 0;
+	margin-right: 0;
+}
+.status-filter legend {
+	font-size: 12px;
+	font-weight: 550;
+	margin-bottom: 7px;
+}
 .full {
 	width: 100%;
 }

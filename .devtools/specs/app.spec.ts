@@ -6,6 +6,7 @@ import { RestoreError } from '../restore'
 function fixture() {
 	const deps: AppDependencies = {
 		listMos: jest.fn().mockResolvedValue({ yearMonth: '2026-12', mos: ['MO1'] }),
+		options: jest.fn().mockResolvedValue({ pairs: [] }),
 		sample: jest.fn().mockResolvedValue({ epcs: [], actual: 0 }),
 		send: jest.fn().mockResolvedValue({ accepted: true, upstreamStatus: 201, response: { id: 'job' } }),
 		transactions: jest.fn().mockResolvedValue({ rows: [], issues: [] }),
@@ -18,6 +19,59 @@ function fixture() {
 	return { app, deps }
 }
 const host = { host: 'localhost:3105' }
+
+it('validates and forwards option requests for the selected status', async () => {
+	const { app, deps } = fixture()
+	try {
+		const { token } = (await app.inject({ url: '/devtool/bootstrap', headers: host })).json()
+		const headers = { ...host, 'x-devtool-token': token }
+		const payload = { settings: DEFAULT_SETTINGS, flow: 'outbound', moNo: 'MO1', stockStatus: 'recalled' }
+		expect((await app.inject({ method: 'POST', url: '/devtool/options', headers, payload })).statusCode).toBe(200)
+		expect(deps.options).toHaveBeenCalledWith(DEFAULT_SETTINGS, {
+			flow: 'outbound',
+			moNo: 'MO1',
+			stockStatus: 'recalled'
+		})
+		expect(
+			(
+				await app.inject({
+					method: 'POST',
+					url: '/devtool/options',
+					headers,
+					payload: { ...payload, stockStatus: 'bad' }
+				})
+			).statusCode
+		).toBe(400)
+	} finally {
+		await app.close()
+	}
+})
+
+it('passes the inbound received filter and rejects non-boolean values', async () => {
+	const { app, deps } = fixture()
+	try {
+		const { token } = (await app.inject({ url: '/devtool/bootstrap', headers: host })).json()
+		const headers = { ...host, 'x-devtool-token': token }
+		const payload = { settings: DEFAULT_SETTINGS, flow: 'inbound', moNo: 'MO1', limit: 10 }
+		const good = await app.inject({
+			method: 'POST',
+			url: '/devtool/sample',
+			headers,
+			payload: { ...payload, received: true }
+		})
+		expect(good.statusCode).toBe(200)
+		expect(deps.sample).toHaveBeenCalledWith(DEFAULT_SETTINGS, expect.objectContaining({ received: true }))
+		const bad = await app.inject({
+			method: 'POST',
+			url: '/devtool/sample',
+			headers,
+			payload: { ...payload, received: 'true' }
+		})
+		expect(bad.statusCode).toBe(400)
+	} finally {
+		await app.close()
+	}
+})
 
 it('passes the requested size filter to EPC sampling', async () => {
 	const { app, deps } = fixture()

@@ -9,6 +9,10 @@ const state = {
 	flow: 'inbound',
 	resetFlow: 'inbound',
 	device: { inbound: 'GL4_101', outbound: 'GL4_103' },
+	stockStatus: { inbound: 'new', outbound: 'instock' },
+	optionPairs: [],
+	optionVersion: 0,
+	optionsReady: false,
 	mos: [],
 	sample: null,
 	rows: [],
@@ -70,6 +74,7 @@ function syncControls() {
 	document.querySelectorAll('[data-lock]').forEach((el) => {
 		el.disabled = locked || !state.token
 	})
+	for (const id of ['factory-style', 'color-sn']) $(id).disabled = locked || !state.token || !state.optionsReady
 	$('fetch-epcs').disabled =
 		locked || state.sampling || !state.mos.includes($('mo').value.trim()) || !$('limit').checkValidity()
 	$('fetch-epcs').textContent = state.sampling ? 'Đang lấy EPC...' : 'Lấy EPC'
@@ -123,8 +128,13 @@ function renderEpcs() {
 function renderContext() {
 	$('source-name').textContent = state.settings.database
 	$('endpoint').textContent = `${state.settings.apiBaseUrl}/api/rfid/${state.flow}/post-data`
+	$('new-status-label').textContent = state.flow === 'inbound' ? 'Mới' : 'Chưa nhập'
+	for (const radio of document.querySelectorAll('[data-status]'))
+		radio.checked = radio.value === state.stockStatus[state.flow]
 	$('epc-source').textContent =
-		state.flow === 'inbound' ? 'finished_goods_epcs_match' : 'finished_goods_epcs · status: instock'
+		state.stockStatus[state.flow] === 'new'
+			? 'finished_goods_epcs_match − finished_goods_epcs'
+			: `finished_goods_epcs · status: ${state.stockStatus[state.flow]} · scannable: true`
 	for (const button of document.querySelectorAll('[data-flow]')) {
 		button.classList.toggle('selected', button.dataset.flow === state.flow)
 		button.setAttribute('aria-selected', String(button.dataset.flow === state.flow))
@@ -141,11 +151,77 @@ function renderContext() {
 	$('device').value = state.device[state.flow]
 	$('device-sn').textContent = `SN · ${devices.find((device) => device.key === state.device[state.flow])?.sn || ''}`
 }
+function setOptions(id, values) {
+	const options = ['', ...values].map((value) => {
+		const option = document.createElement('option')
+		option.value = value
+		option.textContent = value || 'Tất cả'
+		return option
+	})
+	$(id).replaceChildren(...options)
+	$(id).value = ''
+}
+function updateColors() {
+	const style = $('factory-style').value
+	setOptions(
+		'color-sn',
+		[
+			...new Set(
+				state.optionPairs
+					.filter((pair) => !style || pair.style === style)
+					.map((pair) => pair.color)
+					.filter(Boolean)
+			)
+		].sort()
+	)
+}
+async function loadEpcOptions() {
+	const version = ++state.optionVersion
+	state.optionPairs = []
+	state.optionsReady = false
+	setOptions('factory-style', [])
+	setOptions('color-sn', [])
+	const moNo = $('mo').value.trim()
+	if (!state.mos.includes(moNo)) {
+		$('options-hint').textContent = 'Chọn MO để tải Hình thể và Màu.'
+		syncControls()
+		return
+	}
+	$('options-hint').textContent = 'Đang tải Hình thể và Màu...'
+	syncControls()
+	try {
+		const result = await api('options', { flow: state.flow, moNo, stockStatus: state.stockStatus[state.flow] })
+		if (version !== state.optionVersion) return
+		if (!Array.isArray(result.pairs)) throw new Error('Dữ liệu bộ lọc không hợp lệ. Hãy khởi động lại devtool.')
+		state.optionPairs = result.pairs
+		setOptions('factory-style', [...new Set(result.pairs.map((pair) => pair.style).filter(Boolean))].sort())
+		updateColors()
+		state.optionsReady = true
+		$('options-hint').textContent = 'Chọn Hình thể để thu hẹp danh sách Màu.'
+	} catch (error) {
+		if (version === state.optionVersion) {
+			$('options-hint').textContent = 'Không tải được Hình thể và Màu.'
+			message('scan-message', failure(error), 'error')
+		}
+	} finally {
+		if (version === state.optionVersion) {
+			syncControls()
+		}
+	}
+}
+function setStockStatus(status) {
+	state.stockStatus[state.flow] = status
+	invalidateSample()
+	message('scan-message')
+	renderContext()
+	loadEpcOptions()
+}
 async function loadMos() {
 	const version = ++state.moVersion
 	state.mos = []
 	$('mo').value = ''
 	$('mo-options').replaceChildren()
+	loadEpcOptions()
 	$('mo-hint').textContent = 'Đang tải MO tháng hiện tại...'
 	invalidateSample()
 	try {
@@ -186,7 +262,15 @@ async function fetchEpcs(event) {
 	renderEpcs()
 	syncControls()
 	try {
-		const result = await api('sample', { flow: state.flow, moNo, limit, ...(sizeNumcode ? { sizeNumcode } : {}) })
+		const result = await api('sample', {
+			flow: state.flow,
+			moNo,
+			limit,
+			...(sizeNumcode ? { sizeNumcode } : {}),
+			stockStatus: state.stockStatus[state.flow],
+			...($('factory-style').value ? { factoryShoesStyle: $('factory-style').value } : {}),
+			...($('color-sn').value ? { colorSn: $('color-sn').value } : {})
+		})
 		if (version !== state.version) return
 		if (!Array.isArray(result.items))
 			throw new Error('Phiên bản devtool đang chạy đã cũ. Hãy khởi động lại devtool và tải lại trang.')
@@ -473,8 +557,23 @@ $('device').addEventListener('change', () => {
 $('mo').addEventListener('input', () => {
 	invalidateSample()
 	message('scan-message')
+	loadEpcOptions()
 })
 $('size-numcode').addEventListener('input', () => {
+	invalidateSample()
+	message('scan-message')
+})
+document.querySelectorAll('[data-status]').forEach((el) =>
+	el.addEventListener('change', () => {
+		if (el.checked) setStockStatus(el.value)
+	})
+)
+$('factory-style').addEventListener('change', () => {
+	invalidateSample()
+	message('scan-message')
+	updateColors()
+})
+$('color-sn').addEventListener('change', () => {
 	invalidateSample()
 	message('scan-message')
 })

@@ -14,11 +14,21 @@ import {
 } from './config'
 import { RestoreError, type executeRestore, type listTransactions, type previewRestore } from './restore'
 import { DEVICES, flowSchema, validateDevice, type StockFlow } from './rfid'
-import { sampleSchema, sendSchema, UpstreamError, type listMos, type sampleEpcs, type sendEpcs } from './scan'
+import {
+	optionSchema,
+	sampleSchema,
+	sendSchema,
+	UpstreamError,
+	type listEpcOptions,
+	type listMos,
+	type sampleEpcs,
+	type sendEpcs
+} from './scan'
 
 type ResetRequest = { flow: StockFlow; id: string }
 export interface AppDependencies {
 	listMos(settings: DevtoolSettings): ReturnType<typeof listMos>
+	options(settings: DevtoolSettings, request: z.infer<typeof optionSchema>): ReturnType<typeof listEpcOptions>
 	sample(settings: DevtoolSettings, request: z.infer<typeof sampleSchema>): ReturnType<typeof sampleEpcs>
 	send: typeof sendEpcs
 	transactions(settings: DevtoolSettings, flow: StockFlow): ReturnType<typeof listTransactions>
@@ -120,6 +130,9 @@ export function createApp(deps: AppDependencies, options: { port?: number; root?
 	}))
 	const settings = (body: unknown) => parseSettings(settingsRequest.parse(body).settings)
 	app.post('/devtool/mos', async (request) => deps.listMos(settings(request.body)))
+	app.post('/devtool/options', async (request) =>
+		deps.options(settings(request.body), optionSchema.parse(request.body))
+	)
 	app.post('/devtool/sample', async (request) => deps.sample(settings(request.body), sampleSchema.parse(request.body)))
 	app.post('/devtool/send', async (request) => {
 		const config = settings(request.body),

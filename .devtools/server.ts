@@ -9,7 +9,7 @@ import {
 	previewRestore,
 	type RestoreContext
 } from './restore'
-import { listMos, sampleEpcs, sendEpcs } from './scan'
+import { listEpcOptions, listMos, sampleEpcs, sendEpcs } from './scan'
 
 async function main() {
 	const port = Number(process.env.DEVTOOLS_PORT || 3105)
@@ -30,6 +30,7 @@ async function main() {
 	const app = createApp(
 		{
 			listMos: (settings) => withMongo(settings.database, listMos),
+			options: (settings, request) => withMongo(settings.database, (context) => listEpcOptions(context, request)),
 			sample: (settings, request) => withMongo(settings.database, (context) => sampleEpcs(context, request)),
 			send: sendEpcs,
 			transactions: async (_settings, flow) => {

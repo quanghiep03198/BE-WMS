@@ -1,12 +1,114 @@
 import { mongo } from 'mongoose'
 import { DEFAULT_SETTINGS } from '../config'
-import { listMos, sampleEpcs, sampleSchema, sendEpcs } from '../scan'
+import { listEpcOptions, listMos, sampleEpcs, sampleSchema, sendEpcs } from '../scan'
 
 const client = new mongo.MongoClient('mongodb://127.0.0.1')
 const context = { client, db: client.db('fixture') }
 const date = new Date(2026, 11, 2)
 
 afterEach(() => jest.restoreAllMocks())
+
+it.each(['inbound', 'outbound'] as const)('uses the requested EPC status for %s', async (flow) => {
+	jest.spyOn(mongo.Collection.prototype, 'distinct').mockResolvedValue(['MO1'])
+	const cursor = context.db.collection('fixture').aggregate()
+	jest.spyOn(cursor, 'toArray').mockResolvedValue([])
+	const aggregate = jest.spyOn(mongo.Collection.prototype, 'aggregate').mockReturnValue(cursor)
+	for (const stockStatus of ['new', 'instock', 'recalled'] as const) {
+		const result = await sampleEpcs(context, { flow, moNo: 'MO1', limit: 10, stockStatus }, date)
+		const stages = aggregate.mock.calls.at(-1)?.[0] ?? []
+		expect(result.source).toBe(stockStatus === 'new' ? 'finished_goods_epcs_match' : 'finished_goods_epcs')
+		if (stockStatus === 'new') {
+			expect(stages).toContainEqual({ $match: { 'existing.0': { $exists: false } } })
+			expect(stages[0].$match).not.toHaveProperty('scannable')
+		} else {
+			expect(stages[0].$match).toMatchObject({ status: stockStatus, scannable: true })
+			expect(stages.some((stage) => '$lookup' in stage)).toBe(false)
+		}
+	}
+})
+
+it.each(['inbound', 'outbound'] as const)('filters %s samples by selected status, style and color', async (flow) => {
+	jest.spyOn(mongo.Collection.prototype, 'distinct').mockResolvedValue(['MO1'])
+	const cursor = context.db.collection('fixture').aggregate()
+	jest.spyOn(cursor, 'toArray').mockResolvedValue([])
+	const aggregate = jest.spyOn(mongo.Collection.prototype, 'aggregate').mockReturnValue(cursor)
+	await sampleEpcs(
+		context,
+		sampleSchema.parse({
+			flow,
+			moNo: 'MO1',
+			limit: 10,
+			stockStatus: 'recalled',
+			factoryShoesStyle: 'STYLE',
+			colorSn: 'RED'
+		}),
+		date
+	)
+	expect(aggregate.mock.calls.at(-1)?.[0]?.[0]).toEqual({
+		$match: {
+			mo_no: 'MO1',
+			factory_shoes_style: 'STYLE',
+			color_sn: 'RED',
+			status: 'recalled',
+			scannable: true,
+			epc: { $type: 'string', $regex: /\S/ }
+		}
+	})
+})
+
+it('returns distinct sorted style and color pairs for the selected MO and status', async () => {
+	jest.spyOn(mongo.Collection.prototype, 'distinct').mockResolvedValue(['MO1'])
+	const cursor = context.db.collection('fixture').aggregate()
+	jest
+		.spyOn(cursor, 'toArray')
+		.mockResolvedValue([{ _id: { style: 'B', color: 'BLUE' } }, { _id: { style: 'A', color: 'RED' } }])
+	const aggregate = jest.spyOn(mongo.Collection.prototype, 'aggregate').mockReturnValue(cursor)
+	expect(await listEpcOptions(context, { flow: 'outbound', moNo: 'MO1', stockStatus: 'instock' }, date)).toEqual({
+		pairs: [
+			{ style: 'A', color: 'RED' },
+			{ style: 'B', color: 'BLUE' }
+		]
+	})
+	expect(aggregate.mock.calls.at(-1)?.[0]?.[0]).toMatchObject({
+		$match: { mo_no: 'MO1', status: 'instock', scannable: true }
+	})
+})
+
+it.each([
+	{ received: true, source: 'finished_goods_epcs' },
+	{ received: false, source: 'finished_goods_epcs_match' }
+])('uses the correct inbound EPC source when received=$received', async ({ received, source }) => {
+	jest.spyOn(mongo.Collection.prototype, 'distinct').mockResolvedValue(['MO1'])
+	const cursor = context.db.collection('fixture').aggregate()
+	jest.spyOn(cursor, 'toArray').mockResolvedValue([])
+	const aggregate = jest.spyOn(mongo.Collection.prototype, 'aggregate').mockReturnValue(cursor)
+	const collection = jest.spyOn(context.db, 'collection')
+
+	const result = await sampleEpcs(
+		context,
+		sampleSchema.parse({ flow: 'inbound', moNo: 'MO1', limit: 10, received }),
+		date
+	)
+	expect(result.source).toBe(source)
+	expect(collection).toHaveBeenCalledWith(source)
+	const pipeline = aggregate.mock.calls.at(-1)?.[0] ?? []
+	const lookupIndex = pipeline.findIndex((stage) => '$lookup' in stage)
+	if (received) {
+		expect(lookupIndex).toBe(-1)
+	} else {
+		expect(pipeline[lookupIndex]).toEqual({
+			$lookup: {
+				from: 'finished_goods_epcs',
+				localField: '_id',
+				foreignField: 'epc',
+				pipeline: [{ $limit: 1 }],
+				as: 'existing'
+			}
+		})
+		expect(pipeline[lookupIndex + 1]).toEqual({ $match: { 'existing.0': { $exists: false } } })
+		expect(lookupIndex).toBeLessThan(pipeline.findIndex((stage) => '$sample' in stage))
+	}
+})
 
 it('selects distinct valid MOs only from the current audit month', async () => {
 	const distinct = jest.spyOn(mongo.Collection.prototype, 'distinct').mockResolvedValue(['MO2', '', 'MO1', 'MO2'])
@@ -34,7 +136,7 @@ it.each(['inbound', 'outbound'] as const)(
 			{
 				$match: {
 					mo_no: 'MO1',
-					...(flow === 'outbound' ? { status: 'instock' } : {}),
+					...(flow === 'outbound' ? { status: 'instock', scannable: true } : {}),
 					epc: { $type: 'string', $regex: /\S/ }
 				}
 			},
@@ -54,6 +156,20 @@ it.each(['inbound', 'outbound'] as const)(
 					size_numcode: { $first: '$size_numcode' }
 				}
 			},
+			...(flow === 'inbound'
+				? [
+						{
+							$lookup: {
+								from: 'finished_goods_epcs',
+								localField: '_id',
+								foreignField: 'epc',
+								pipeline: [{ $limit: 1 }],
+								as: 'existing'
+							}
+						},
+						{ $match: { 'existing.0': { $exists: false } } }
+					]
+				: []),
 			{ $sample: { size: 10 } },
 			{ $project: { _id: 0, epc: '$_id', factory_shoes_style: 1, color_sn: 1, size_numcode: 1 } }
 		])
@@ -77,7 +193,7 @@ it.each(['inbound', 'outbound'] as const)('filters %s EPCs by the exact trimmed 
 		$match: {
 			mo_no: 'MO1',
 			size_numcode: '08.5',
-			...(flow === 'outbound' ? { status: 'instock' } : {}),
+			...(flow === 'outbound' ? { status: 'instock', scannable: true } : {}),
 			epc: { $type: 'string', $regex: /\S/ }
 		}
 	})
