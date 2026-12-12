@@ -1,3 +1,5 @@
+import { DATABASE_DATA_LAKE } from '@databases/constants'
+
 export default /* SQL */ `
 WITH CTE AS (
    SELECT 
@@ -31,7 +33,7 @@ WITH CTE AS (
    FROM OPENJSON(@0)
    CROSS APPLY OPENJSON(value) WITH (defective_description nvarchar(max) '$.defective_description') AS description
 )
-MERGE INTO DV_DATA_LAKE.dbo.dv_defective_goods AS target
+MERGE INTO ${DATABASE_DATA_LAKE}.dbo.dv_defective_goods AS target
 USING (SELECT * FROM CTE) AS source
 ON target.sync_id = source.sync_id
 WHEN MATCHED THEN
