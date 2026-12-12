@@ -1,0 +1,63 @@
+USE DV_DATA_LAKE;
+
+SET ANSI_NULLS ON;
+
+
+GO
+SET QUOTED_IDENTIFIER ON;
+
+
+GO
+CREATE TABLE [dbo].[dv_carlicenseplates] (
+	[keyid]					BIGINT			IDENTITY (1, 1) NOT NULL,
+	[plate_name]			NVARCHAR (50)	NOT NULL,
+	[images]					NVARCHAR (255)	NULL,
+	[snap_time]				DATETIME2 (7)	NULL,
+	[user_code_created]	NVARCHAR (50)	NULL,
+	[user_code_updated]	NVARCHAR (50)	NULL,
+	[created]				DATETIME2 (7)	NOT NULL,
+	[updated]				DATETIME2 (7)	NOT NULL,
+	[bg_image]				VARCHAR (255)	NULL,
+	PRIMARY KEY CLUSTERED ([keyid] ASC) WITH (PAD_INDEX = ON, STATISTICS_NORECOMPUTE = OFF, IGNORE_DUP_KEY = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, FILLFACTOR = 80, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF) ON [PRIMARY]
+) ON [PRIMARY];
+
+
+GO
+SET ANSI_PADDING ON;
+
+
+GO
+CREATE NONCLUSTERED INDEX [IDX_plate_name_snap_time]
+	ON [dbo].[dv_carlicenseplates]([plate_name] ASC, [snap_time] ASC) WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF)
+	ON [PRIMARY];
+
+
+GO
+SET ANSI_PADDING ON;
+
+
+GO
+CREATE NONCLUSTERED INDEX [IX_carlicenseplates_plate_snap]
+	ON [dbo].[dv_carlicenseplates]([plate_name] ASC, [snap_time] ASC)
+	INCLUDE([images]) WITH (PAD_INDEX = ON, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, FILLFACTOR = 80, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF)
+	ON [PRIMARY];
+
+
+GO
+SET ANSI_PADDING ON;
+
+
+GO
+CREATE NONCLUSTERED INDEX [IX_dv_carlicenseplates_plate_snap]
+	ON [dbo].[dv_carlicenseplates]([plate_name] ASC, [snap_time] DESC) WITH (PAD_INDEX = OFF, STATISTICS_NORECOMPUTE = OFF, SORT_IN_TEMPDB = OFF, DROP_EXISTING = OFF, ONLINE = OFF, ALLOW_ROW_LOCKS = ON, ALLOW_PAGE_LOCKS = ON, OPTIMIZE_FOR_SEQUENTIAL_KEY = OFF)
+	ON [PRIMARY];
+
+
+GO
+ALTER TABLE [dbo].[dv_carlicenseplates]
+	ADD DEFAULT (sysdatetime()) FOR [created];
+
+
+GO
+ALTER TABLE [dbo].[dv_carlicenseplates]
+	ADD DEFAULT (sysdatetime()) FOR [updated];
