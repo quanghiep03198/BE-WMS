@@ -1,4 +1,4 @@
-import 'dotenv/config'
+import './load-env.cjs'
 
 export function env<T>(key: keyof ProcessEnv, options?: { serialize?: (value: string) => T; fallbackValue?: any }) {
 	const value = process.env[key]
