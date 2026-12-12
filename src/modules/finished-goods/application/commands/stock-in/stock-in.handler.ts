@@ -13,7 +13,6 @@ import {
 	STOCK_TX_REPOSITORY
 } from '@modules/finished-goods/application/ports/stock-transaction.repository.port'
 import { StockInTransaction } from '@modules/finished-goods/domain/models/stock-in-transaction.model'
-import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
 import { ORDER_REPOSITORY } from '@modules/order/order.constant'
 import { IOrderRepository } from '@modules/order/order.repository.interface'
 import {
@@ -56,17 +55,12 @@ export class StockInHandler implements ICommandHandler<StockInCommand> {
 			storageLocation
 		)
 
-		const currentInboundProgress = (await this.orderRepository.getManufacturingOrderInventory(command.mo_no)).map(
-			(item) => ({
-				...item,
-				size_numcode: new SizeNumber(item.size_numcode)
-			})
-		)
+		const currentInboundProgress = await this.orderRepository.getManufacturingOrderInventory(command.mo_no)
 
 		// * Start Unit of Work transaction for inbound stock-in process
 		const id = await this.transactionIdGenerator.nextId('stock_in')
-		const inboundTransaction = new StockInTransaction(pendingInboundEpcs, currentInboundProgress, id)
-		const transactionId = inboundTransaction.startTransaction()
+		const inboundTransaction = new StockInTransaction(id, pendingInboundEpcs, currentInboundProgress)
+		const transactionId = inboundTransaction.stockIn()
 
 		await this.stockTransactionMongoRepository.stockIn(transactionId, pendingInboundEpcs)
 

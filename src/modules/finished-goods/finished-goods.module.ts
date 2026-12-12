@@ -2,6 +2,7 @@ import { DATA_SOURCE_DATA_LAKE, DATA_WAREHOUSE_CONNECTION } from '@databases/con
 import { DepartmentModule } from '@modules/department/department.module'
 import { InventoryModule } from '@modules/inventory/inventory.module'
 import { OrderModule } from '@modules/order/order.module'
+import { RFIDDeviceModule } from '@modules/rfid-device/rfid-device.module'
 import { WarehouseModule } from '@modules/warehouse/warehouse.module'
 import { BullModule } from '@nestjs/bullmq'
 import { forwardRef, Module, OnModuleInit } from '@nestjs/common'
@@ -16,17 +17,24 @@ import { FinishedGoodsCommandHandlers } from './application/commands'
 import { FINISHED_GOODS_RMDBS_REPOSITORY } from './application/ports/finished-goods-audit.repository.port'
 import { FINISHED_GOODS_EPC_REPOSITORY } from './application/ports/finished-goods-epc.repository.port'
 import { INVENTORY_LEDGER_REPOSITORY } from './application/ports/inventory-ledger.repository.port'
+import { MO_SWAP_UNIT_OF_WORK } from './application/ports/mo-swap-unit-of-work.port'
+import { MO_SYNC_CDC_RECEIPTS } from './application/ports/mo-sync-cdc-receipt.port'
 import { SHIPPING_PROGRESS_REPOSITORY } from './application/ports/shipping-progress.repository.port'
 import { STOCK_TRANSACTION_ID_GENERATOR } from './application/ports/stock-transaction-id-generator.port'
 import { STOCK_TX_REPOSITORY } from './application/ports/stock-transaction.repository.port'
 import { FinishedGoodsQueryHandlers } from './application/queries'
 import { FinishedGoodsSagas } from './application/sagas'
+import { MoSyncCdcRecovery } from './application/services/mo-sync-cdc-recovery'
 import { FinishedGoodsEventHandlers } from './domain/events'
 import { MONGO_EPC_CHANGE_STREAM_FACTORY } from './domain/interfaces/epc-change-stream.factory.interface'
 import { FinishedGoodsCdcHandlers } from './infrastructure/cdc'
 import { MongoEpcChangeStreamFactory } from './infrastructure/persistence/mongodb/epc-change-stream.factory'
 import { FinishedGoodsEpcRepository } from './infrastructure/persistence/mongodb/repositories/finished-goods-epc.repository'
 import { InventoryLedgerRepository } from './infrastructure/persistence/mongodb/repositories/inventory-ledger.repository'
+import { ManufacturingOrderExchangeLedgerRepository } from './infrastructure/persistence/mongodb/repositories/manufacturing-order-exchange-ledger.repository'
+import { MoSwapUnitOfWorkRepository } from './infrastructure/persistence/mongodb/repositories/mo-swap-unit-of-work.repository'
+import { MoSyncCdcReceiptRepository } from './infrastructure/persistence/mongodb/repositories/mo-sync-cdc-receipt.repository'
+import { MoSyncOutboxRepository } from './infrastructure/persistence/mongodb/repositories/mo-sync-outbox.repository'
 import { ShippingProgressMongoRepository } from './infrastructure/persistence/mongodb/repositories/shipping-progress-mongo.repository'
 import {
 	StockHistoryOutboxRepository,
@@ -58,6 +66,7 @@ import {
 	FinishedGoodsEpcModel,
 	FinishedGoodsEpcSchema
 } from './infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
+import { MoSyncOutbox, MoSyncOutboxSchema } from './infrastructure/persistence/mongodb/schemas/mo-sync-outbox.schema'
 import {
 	StockHistoryOutbox,
 	StockHistoryOutboxSchema
@@ -87,6 +96,7 @@ import {
 } from './infrastructure/queues'
 import { FinishedGoodsConsumers } from './infrastructure/queues/consumers'
 import { FinsishedGoodsQueueEvents } from './infrastructure/queues/events'
+import { MoSyncOutboxWorker } from './infrastructure/queues/mo-sync-outbox.worker'
 import { FinishedGoodsControllers } from './presentation/controllers'
 import { FinishedGoodsGateway } from './presentation/gateways/finished-goods.gateway'
 
@@ -97,6 +107,7 @@ import { FinishedGoodsGateway } from './presentation/gateways/finished-goods.gat
 		WarehouseModule,
 		DepartmentModule,
 		ThirdPartyApiModule,
+		RFIDDeviceModule,
 		BullModule.registerQueue({ name: BULK_WRITE_INBOUND_EPCS_QUEUE }),
 		BullModule.registerQueue({ name: BULK_WRITE_OUTBOUND_EPCS_QUEUE }),
 		BullModule.registerQueue({ name: IMPORT_INOUTBOUND_EPCS_QUEUE }),
@@ -155,6 +166,10 @@ import { FinishedGoodsGateway } from './presentation/gateways/finished-goods.gat
 				{
 					name: StockHistoryOutbox.name,
 					schema: StockHistoryOutboxSchema
+				},
+				{
+					name: MoSyncOutbox.name,
+					schema: MoSyncOutboxSchema
 				}
 			],
 			DATA_WAREHOUSE_CONNECTION
@@ -164,8 +179,10 @@ import { FinishedGoodsGateway } from './presentation/gateways/finished-goods.gat
 	providers: [
 		StockHistoryOutboxRepository,
 		StockHistoryOutboxWorker,
+		MoSyncOutboxRepository,
+		MoSyncOutboxWorker,
+		MoSyncCdcRecovery,
 		...FinishedGoodsConsumers,
-		// ...FinishedGoodsListeners,
 		...FinishedGoodsQueryHandlers,
 		...FinishedGoodsCommandHandlers,
 		...FinishedGoodsEventHandlers,
@@ -174,6 +191,8 @@ import { FinishedGoodsGateway } from './presentation/gateways/finished-goods.gat
 		...FinsishedGoodsQueueEvents,
 		...FinishedGoodsCdcHandlers,
 		FinishedGoodsGateway,
+		ManufacturingOrderExchangeLedgerRepository,
+		// ...FinishedGoodsListeners,
 		{
 			provide: FINISHED_GOODS_EPC_REPOSITORY,
 			useClass: FinishedGoodsEpcRepository
@@ -201,6 +220,14 @@ import { FinishedGoodsGateway } from './presentation/gateways/finished-goods.gat
 		{
 			provide: FINISHED_GOODS_RMDBS_REPOSITORY,
 			useClass: FinishedGoodsAuditRepository
+		},
+		{
+			provide: MO_SWAP_UNIT_OF_WORK,
+			useClass: MoSwapUnitOfWorkRepository
+		},
+		{
+			provide: MO_SYNC_CDC_RECEIPTS,
+			useClass: MoSyncCdcReceiptRepository
 		}
 	],
 	exports: [

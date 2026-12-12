@@ -1,5 +1,7 @@
-﻿export default /* SQL */ `
-MERGE INTO DV_DATA_LAKE.dbo.dv_rfidmatchmst_cust AS target
+﻿import { DATABASE_DATA_LAKE } from '@databases/constants'
+
+export default /* SQL */ `
+MERGE INTO ${DATABASE_DATA_LAKE}.dbo.dv_rfidmatchmst_cust AS target
 USING (
    SELECT JSON_VALUE(value, '$.epc') AS EPC_Code,
       JSON_VALUE(value, '$.mo_no') AS mo_no,
@@ -22,10 +24,10 @@ USING (
    FROM OPENJSON(@0)
 ) AS source
 ON target.EPC_Code = source.EPC_Code
-WHEN MATCHED AND @1 = 0 THEN 
+WHEN MATCHED AND @1 = 0 AND ISNULL(target.sync_id, '') <> ISNULL(source.sync_id, '') THEN
    UPDATE SET
-   target.mo_no_actual = CASE WHEN target.mo_no = source.mo_no THEN target.mo_no_actual ELSE target.mo_no END,
-      target.mo_no = source.mo_no, 
+   target.mo_no_actual = source.mo_no,
+      target.size_numcode = source.size_numcode,
       target.remark = source.remark,
       target.sync_id = source.sync_id
 WHEN NOT MATCHED THEN

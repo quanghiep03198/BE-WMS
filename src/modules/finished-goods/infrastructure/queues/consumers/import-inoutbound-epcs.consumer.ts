@@ -1,107 +1,40 @@
-import { StorageFile } from '@blazity/nest-file-fastify'
-import { VALID_EPC_PATTERN } from '@common/constants/regex'
-import { DATA_SOURCE_DATA_LAKE, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import { EXCLUDED_ORDERS } from '@modules/finished-goods/domain/constants'
-import {
-	FinishedGoodsEpc,
-	FinishedGoodsEpcDocument,
-	FinishedGoodsEpcModel
-} from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
-import epcInformationQuery from '@modules/finished-goods/infrastructure/persistence/mssql/sql/epc-information.sql'
-import { IMPORT_INOUTBOUND_EPCS_QUEUE } from '@modules/finished-goods/infrastructure/queues'
+import { BulkWriteInventoryCommand } from '@modules/finished-goods/application/commands/bulk-write-inventory/bulk-write-inventory.command'
 import { Processor, WorkerHost } from '@nestjs/bullmq'
-import { InjectModel } from '@nestjs/mongoose'
-import { InjectDataSource } from '@nestjs/typeorm'
+import { CommandBus } from '@nestjs/cqrs'
 import { Job } from 'bullmq'
-import csvParser from 'csv-parser'
-import { AnyBulkWriteOperation } from 'mongoose'
-import { Readable } from 'node:stream'
-import { DataSource } from 'typeorm'
-import { StoredRFIDReaderItem } from '../../types'
+import { z } from 'zod'
+import { IMPORT_INOUTBOUND_EPCS_QUEUE } from '..'
+
+const importJobSchema = z.object({
+	version: z.literal(1),
+	action: z.enum(['inbound', 'outbound']),
+	deviceSerialNumber: z.string().min(1),
+	epcs: z.array(z.string().refine((epc) => Array.from(epc).length === 24)).min(1)
+})
 
 @Processor(IMPORT_INOUTBOUND_EPCS_QUEUE)
 export class ImportInoutboundEpcsConsumer extends WorkerHost {
-	private readonly epcInformationQuery: string = epcInformationQuery
-
-	constructor(
-		@InjectModel(FinishedGoodsEpc.name, DATA_WAREHOUSE_CONNECTION)
-		private readonly finishedGoodsEpcModel: FinishedGoodsEpcModel,
-		@InjectDataSource(DATA_SOURCE_DATA_LAKE) private readonly dataSourceDL: DataSource
-	) {
+	constructor(private readonly commandBus: CommandBus) {
 		super()
 	}
 
-	async process(job: Job<Array<StorageFile & { buffer: any }>>) {
-		/**
-		 * @description Dansko's EPC prefix to exclude from the import
-		 */
-
-		const station = job.id
-		const files = job.data
-		const results: Set<string> = new Set()
-
-		for (const file of files) {
-			await new Promise<void>((resolve, reject) => {
-				Readable.from(Buffer.from(file?.buffer))
-					.pipe(
-						csvParser({
-							headers: [
-								'ant',
-								'direction',
-								'epc',
-								'firstAnt',
-								'firstTime',
-								'humString',
-								'lastTime',
-								'rssi',
-								'tempString',
-								'tid',
-								'victoryAnt'
-							]
-						})
-					)
-					.on('data', (data: { epc?: string }) => {
-						if (typeof data.epc === 'string' && VALID_EPC_PATTERN.test(data.epc) && !results.has(data.epc)) {
-							results.add(data.epc.trim())
-						}
-					})
-					.on('end', resolve)
-					.on('error', reject)
-			})
-		}
-		const epcList = Array.from(results).join(',')
-		const excludedOrderList = EXCLUDED_ORDERS.join(',')
-
-		const incommingEpcs = await this.dataSourceDL.query<StoredRFIDReaderItem[]>(this.epcInformationQuery, [
-			epcList,
-			excludedOrderList
-		])
-
-		if (incommingEpcs.length === 0) return
-
-		// TODO: fix import base on station number
-
-		const bulkWriteOptions = incommingEpcs.map((item) => {
-			const options: AnyBulkWriteOperation<FinishedGoodsEpcDocument> = {
-				updateOne: {
-					filter: { epc: item.epc, scannable: true },
-					update: { ...item, station_no: station },
-					upsert: true
+	async process(job: Job<unknown>): Promise<void> {
+		if (Array.isArray(job.data))
+			throw new Error('Legacy CSV import job cannot identify the device; re-upload the CSV files')
+		const parsed = importJobSchema.safeParse(job.data)
+		if (!parsed.success) throw new Error('Invalid CSV import job; re-upload the CSV files')
+		const { action, deviceSerialNumber, epcs } = parsed.data
+		await this.commandBus.execute(
+			new BulkWriteInventoryCommand({
+				action,
+				payload: {
+					sn: deviceSerialNumber,
+					data: {
+						id: 'csv-import',
+						tagList: epcs.map((epc) => ({ epc, ant: 0, firstAnt: 0, firstTime: 0, lastTime: 0 }))
+					}
 				}
-			}
-			if (station.endsWith('103')) {
-				options.updateOne.filter['po'] = null
-				// options.updateOne.update['deleted'] = false
-				return options
-			}
-			return options
-		})
-
-		await this.finishedGoodsEpcModel.bulkWrite(bulkWriteOptions, {
-			writeConcern: { w: 'majority' },
-			ordered: false,
-
-			timestamps: true
-		})
+			})
+		)
 	}
 }

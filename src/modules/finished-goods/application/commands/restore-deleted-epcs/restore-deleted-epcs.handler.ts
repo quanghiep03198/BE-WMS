@@ -17,7 +17,7 @@ export class RestoreDeletedEpcsHandler implements ICommandHandler<RestoreDeleted
 	public async execute({ epcs }: RestoreDeletedEpcsCommand): Promise<void> {
 		await this.finishedGoodsEpcModel.updateManyDeleted(
 			{ epc: { $in: epcs } },
-			{ deleted: false, scannable: true },
+			{ $set: { deleted: false, scannable: true }, $inc: { revision: 1 } },
 			{
 				writeConcern: { w: 'majority' },
 				readPreference: 'secondary'

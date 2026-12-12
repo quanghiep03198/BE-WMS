@@ -1,5 +1,4 @@
 import { FALLBACK_VALUE } from '@common/constants'
-import { generateShortId } from '@common/utils/short-id.util'
 import { TManufacturingOrder } from '@modules/order/types'
 import { AggregateRoot } from '@nestjs/cqrs'
 import { format } from 'date-fns'
@@ -12,6 +11,7 @@ import {
 } from '../exceptions/mo-exchange-tx.exception'
 import { UpsertEpcsMatchData } from '../types'
 import { SizeNumber } from '../value-objects/size-number.vo'
+import { planMoUpsert, type MoSwapPlan, type MoSwapSnapshot } from './mo-swap-plan'
 
 export type UpsertEpcInformationPayload = Array<{
 	epc: string
@@ -21,9 +21,18 @@ export type UpsertEpcInformationPayload = Array<{
 	size_numcode: string
 }>
 
-export class UpsertEpcsMatchTransaction extends AggregateRoot {
-	private readonly id: string = generateShortId()
+const TIMESTAMP_FORMAT = 'yyyy-MM-dd HH:mm:ss'
 
+const DEFAULTS = {
+	sizeSumQty: 1,
+	sizeQty: 1,
+	sizeCode: '',
+	moSeq: '001',
+	orNo: '',
+	orCustPo: ''
+} as const
+
+export class UpsertEpcsMatchTransaction extends AggregateRoot {
 	constructor(
 		public readonly pendingExchangeEpcs: UpsertEpcInformationPayload,
 		public readonly targetMo: TManufacturingOrder,
@@ -32,161 +41,138 @@ export class UpsertEpcsMatchTransaction extends AggregateRoot {
 		super()
 	}
 
-	public startTransaction() {
-		let isShoeStyleConsistent: boolean = true
-		let isColorConsistent: boolean = true
-		let isSizeNumberConsistent: boolean = true
+	public upsertMatch(now: Date = new Date()) {
+		this.assertHasTargetMo()
+		this.assertHasPendingEpcs()
+		this.assertConsistentWithTargetMo()
 
-		if (!this.targetMo) throw new NoExchangableMoException()
+		const payload = this.buildPayload(now)
 
-		if (this.pendingExchangeEpcs.length === 0) throw new NoExchangableEpcException()
+		this.apply(new UpsertedEpcsMatchEvent(payload))
 
-		const targetShoeStyle = this.getTargetFactoryShoeStyle()
-		const targetColor = this.getTargetColor()
-		const targetSizes = this.getTargetSizes()
-
-		this.pendingExchangeEpcs.forEach((item) => {
-			isShoeStyleConsistent =
-				item.factory_shoes_style === FALLBACK_VALUE || targetShoeStyle === item.factory_shoes_style
-			isColorConsistent = item.color_sn === FALLBACK_VALUE || targetColor === item.color_sn
-			isSizeNumberConsistent = targetSizes.some((targetSize) => {
-				return item.size_numcode === FALLBACK_VALUE || targetSize.isEqual(new SizeNumber(item.size_numcode))
-			})
-		})
-
-		if (!isShoeStyleConsistent || !isColorConsistent) throw new MismatchingMoSpecsException()
-		if (!isSizeNumberConsistent) throw new MismatchingSizeNumberException()
-
-		this.apply(new UpsertedEpcsMatchEvent(this.toDataArray.apply(this)))
-
-		return { getPayload: this.toDataArray.bind(this) }
+		return { getPayload: () => payload }
 	}
 
-	private toDataArray(): UpsertEpcsMatchData {
-		const timestamp = format(new Date(), 'yyyy-MM-dd HH:mm:ss')
+	public swap(snapshot: MoSwapSnapshot, now: Date = new Date()): MoSwapPlan & { match_payload: UpsertEpcsMatchData } {
+		this.assertHasTargetMo()
+		this.assertHasPendingEpcs()
+		this.assertConsistentWithTargetMo()
 
-		if (!Array.isArray(this.pendingExchangeEpcs)) return []
+		const plan = planMoUpsert(
+			snapshot,
+			this.pendingExchangeEpcs.map(({ epc }) => epc),
+			this.targetMo.mo_no,
+			this.targetSizeNumber
+		)
+		const payload = this.buildPayload(now)
+		const byEpc = new Map(payload.map((item) => [item.epc, item]))
+		for (const change of plan.match_changes) {
+			const item = byEpc.get(change.epc)
+			if (!item) throw new Error('Exchange payload does not match the selected EPCs')
+			const set = {
+				mo_no: item.mo_no,
+				factory_code_produce: item.factory_code_produce,
+				cust_shoes_style: item.cust_shoes_style,
+				factory_shoes_style: item.factory_shoes_style,
+				color_sn: item.color_sn,
+				size_numcode: item.size_numcode
+			}
+			change.set = { ...(change.set?.old_mo_no !== undefined && { old_mo_no: change.set.old_mo_no }), ...set }
+			const epcChange = plan.epc_changes.find(({ epc }) => epc === change.epc)
+			if (!epcChange) throw new Error('Exchange plan does not match the selected EPCs')
+			epcChange.set = set
+		}
+		this.apply(new UpsertedEpcsMatchEvent(payload))
+		return { ...plan, match_payload: payload }
+	}
+
+	private assertHasTargetMo(): void {
+		if (!this.targetMo) throw new NoExchangableMoException()
+	}
+
+	private assertHasPendingEpcs(): void {
+		if (this.pendingExchangeEpcs.length === 0) throw new NoExchangableEpcException()
+	}
+
+	private assertConsistentWithTargetMo(): void {
+		const targetStyle = this.requireString(this.targetMo.factory_shoes_style)
+		const targetColor = this.requireString(this.targetMo.color_sn)
+		const targetSizes = this.getTargetSizes()
+
+		const isShoeStyleConsistent = this.pendingExchangeEpcs.every((epc) =>
+			this.matchesOrFallback(epc.factory_shoes_style, targetStyle)
+		)
+		const isColorConsistent = this.pendingExchangeEpcs.every((epc) =>
+			this.matchesOrFallback(epc.color_sn, targetColor)
+		)
+		const isSizeConsistent = this.pendingExchangeEpcs.every(
+			(epc) =>
+				epc.size_numcode === FALLBACK_VALUE ||
+				targetSizes.some((targetSize) => targetSize.isEqual(new SizeNumber(epc.size_numcode)))
+		)
+
+		if (!isShoeStyleConsistent || !isColorConsistent) throw new MismatchingMoSpecsException()
+		if (!isSizeConsistent) throw new MismatchingSizeNumberException()
+	}
+
+	private buildPayload(now: Date): UpsertEpcsMatchData {
+		const timestamp = format(now, TIMESTAMP_FORMAT)
+		const mo = this.targetMo
+
+		// Đọc và validate thông tin MO đích một lần, không lặp lại cho từng EPC
+		const target = {
+			mo_no: mo.mo_no,
+			factory_shoes_style: this.requireString(mo.factory_shoes_style),
+			color_sn: this.requireString(mo.color_sn),
+			factory_code_produce: this.requireString(mo.factory_code_produce),
+			brand_name: this.requireString(mo.brand_name),
+			mat_code: this.requireString(mo.mat_code),
+			cust_shoes_style: this.requireString(mo.cust_shoes_style),
+			size_numcode: this.targetSizeNumber,
+			size_sumqty: mo.size_sumqty ?? DEFAULTS.sizeSumQty,
+			size_qty: this.getTargetSizeQty(),
+			mo_noseq: mo.mo_noseq ?? DEFAULTS.moSeq,
+			or_no: mo.or_no ?? DEFAULTS.orNo,
+			size_code: mo.size_code ?? DEFAULTS.sizeCode,
+			or_cust_po: mo.or_cust_po ?? DEFAULTS.orCustPo
+		}
 
 		return this.pendingExchangeEpcs.map((item) => ({
+			...target,
 			epc: item.epc,
-			mo_no: this.getTargetMo(),
-			factory_shoes_style: this.getTargetFactoryShoeStyle(),
-			color_sn: this.getTargetColor(),
-			factory_code_produce: this.getFactoryProduce(),
-			size_numcode: this.getTargetSizeNumber(),
-			brand_name: this.getTargetBrandName(),
-			mat_code: this.getTargetMatCode(),
-			size_sumqty: this.getTargetSizeSumQty(),
-			size_qty: this.getSizeQty(),
-			mo_noseq: this.getTargetMoSeq(),
-			or_no: this.getTargetOrNo(),
-			cust_shoes_style: this.getTargetCustomerShoeStyle(),
-			size_code: this.getTargetSizeCode(),
-			or_cust_po: this.getTargetOrCustPo(),
-			sync_id: this.id,
-			remark:
-				item.mo_no === FALLBACK_VALUE
-					? `${timestamp} Info: Combined from WMS`
-					: `${timestamp} Info: Exchanged from Manufacturing Order "${item.mo_no}"`
+			sync_id: `${item.epc} - ${target.mo_no} - ${target.size_numcode}`,
+			remark: this.buildRemark(item.mo_no, timestamp)
 		}))
 	}
 
-	private getTargetMo() {
-		return this.targetMo?.mo_no
+	private buildRemark(sourceMoNo: string, timestamp: string): string {
+		return sourceMoNo === FALLBACK_VALUE
+			? `${timestamp} Info: Combined from WMS`
+			: `${timestamp} Info: Exchanged from Manufacturing Order "${sourceMoNo}"`
 	}
 
-	private getTargetFactoryShoeStyle() {
-		const value = this.targetMo?.factory_shoes_style
+	private getTargetSizes(): SizeNumber[] {
+		const sizes = this.targetMo.sizes
+		if (!Array.isArray(sizes)) throw new MismatchingSizeNumberException()
 
-		if (typeof value !== 'string' || typeof value === 'undefined' || (typeof value === 'object' && value === null))
-			throw new MismatchingMoSpecsException()
-
-		return value
+		return sizes.map((size) => new SizeNumber(size.size_numcode))
 	}
 
-	private getTargetCustomerShoeStyle() {
-		const value = this.targetMo?.cust_shoes_style
+	private getTargetSizeQty(): number {
+		const targetSize = new SizeNumber(this.targetSizeNumber)
 
-		if (typeof value !== 'string' || typeof value === 'undefined' || (typeof value === 'object' && value === null))
-			throw new MismatchingMoSpecsException()
-
-		return value
-	}
-
-	private getTargetColor() {
-		const value = this.targetMo?.color_sn
-
-		if (typeof value !== 'string' || typeof value === 'undefined' || (typeof value === 'object' && value === null))
-			throw new MismatchingMoSpecsException()
-
-		return value
-	}
-
-	private getTargetSizeNumber() {
-		return this.targetSizeNumber
-	}
-
-	private getTargetSizes() {
-		const value = this.targetMo?.sizes
-
-		if (!Array.isArray(value) || typeof value === 'undefined' || (typeof value === 'object' && value === null))
-			throw new MismatchingSizeNumberException()
-
-		return value.map((size) => new SizeNumber(size.size_numcode))
-	}
-
-	private getFactoryProduce() {
-		const value = this.targetMo?.factory_code_produce
-
-		if (typeof value !== 'string' || typeof value === 'undefined' || (typeof value === 'object' && value === null))
-			throw new MismatchingMoSpecsException()
-
-		return value
-	}
-
-	private getTargetBrandName() {
-		const value = this.targetMo?.brand_name
-
-		if (typeof value !== 'string' || typeof value === 'undefined' || (typeof value === 'object' && value === null))
-			throw new MismatchingMoSpecsException()
-
-		return value
-	}
-
-	private getTargetMatCode() {
-		const value = this.targetMo?.mat_code
-
-		if (typeof value !== 'string' || typeof value === 'undefined' || (typeof value === 'object' && value === null))
-			throw new MismatchingMoSpecsException()
-
-		return value
-	}
-
-	private getTargetSizeSumQty() {
-		return this.targetMo?.size_sumqty ?? 1
-	}
-
-	private getTargetSizeCode() {
-		return this.targetMo?.size_code ?? ''
-	}
-
-	private getTargetMoSeq() {
-		return this.targetMo?.mo_noseq ?? '001'
-	}
-
-	private getTargetOrNo() {
-		return this.targetMo?.or_no ?? ''
-	}
-
-	private getTargetOrCustPo() {
-		return this.targetMo?.or_cust_po ?? ''
-	}
-
-	private getSizeQty() {
 		return (
-			this.targetMo.sizes.find(({ size_numcode }) =>
-				new SizeNumber(size_numcode).isEqual(new SizeNumber(this.targetSizeNumber))
-			)?.size_qty ?? 1
+			this.targetMo.sizes.find(({ size_numcode }) => new SizeNumber(size_numcode).isEqual(targetSize))?.size_qty ??
+			DEFAULTS.sizeQty
 		)
+	}
+
+	private matchesOrFallback(value: string, target: string): boolean {
+		return value === FALLBACK_VALUE || value === target
+	}
+
+	private requireString(value: unknown): string {
+		if (typeof value !== 'string') throw new MismatchingMoSpecsException()
+		return value
 	}
 }

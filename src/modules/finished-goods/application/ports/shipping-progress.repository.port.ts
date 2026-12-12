@@ -1,7 +1,9 @@
+import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
+
 export interface IShippingProgressRepository {
 	getPoOutboundProgress(
 		purchaseOrder: string
-	): Promise<Array<{ size_numcode: string; order_qty: number; accumulated_qty: number }>>
+	): Promise<Array<{ size_numcode: SizeNumber; order_qty: number; accumulated_qty: number }>>
 
 	applyShippingProgressForStockOut(
 		transactionId: string,

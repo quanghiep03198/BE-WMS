@@ -13,14 +13,10 @@ import { CommandBus } from '@nestjs/cqrs'
 import { ExchangeMoRmCommand } from '../../application/commands/exchange-mo/impl/exchange-mo-rm.command'
 import { UpsertEpcsMatchCommand } from '../../application/commands/upsert-epcs-match/upsert-epcs-match.command'
 import { MoExchageExceptionFilter } from '../filters/mo-exchange.filter'
-import { FinishedGoodsGateway } from '../gateways/finished-goods.gateway'
 
 @Controller('finished-goods')
 export class MoExchangeController {
-	constructor(
-		private readonly commandBus: CommandBus,
-		private readonly finishedGoodsGateway: FinishedGoodsGateway
-	) {}
+	constructor(private readonly commandBus: CommandBus) {}
 
 	@RouteHandler({
 		endpoint: 'exchange-manufacturing-order',
@@ -59,7 +55,6 @@ export class MoExchangeController {
 				payload.previous_status,
 				payload.size_numcode,
 				payload.quantity
-				// payload.mo_noseq,
 			)
 		)
 	}

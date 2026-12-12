@@ -1,10 +1,13 @@
 import upsertEpcsMatchSql from './upsert-epcs-match.sql'
 
 describe('upsert EPC match SQL', () => {
-	it('preserves the original MO when the same update is replayed', () => {
-		expect(upsertEpcsMatchSql).toMatch(
-			/target\.mo_no_actual\s*=\s*CASE\s+WHEN\s+target\.mo_no\s*=\s*source\.mo_no\s+THEN\s+target\.mo_no_actual\s+ELSE\s+target\.mo_no\s+END/i
-		)
+	it('updates the actual MO and selected size without replacing the original MO', () => {
+		const matchedUpdate = upsertEpcsMatchSql.match(/WHEN MATCHED[\s\S]*?THEN\s+UPDATE SET([\s\S]*?)WHEN NOT MATCHED/i)
+		expect(matchedUpdate).not.toBeNull()
+		expect(matchedUpdate[1]).toMatch(/target\.mo_no_actual\s*=\s*source\.mo_no/i)
+		expect(matchedUpdate[1]).toMatch(/target\.size_numcode\s*=\s*source\.size_numcode/i)
+		expect(matchedUpdate[1]).not.toMatch(/target\.mo_no\s*=/i)
+		expect(upsertEpcsMatchSql).toMatch(/ISNULL\(target\.sync_id,\s*''\)\s*<>\s*ISNULL\(source\.sync_id,\s*''\)/i)
 	})
 
 	it('inserts the customer PO and sync marker into their respective columns', () => {

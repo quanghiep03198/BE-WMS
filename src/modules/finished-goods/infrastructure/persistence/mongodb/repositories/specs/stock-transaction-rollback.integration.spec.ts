@@ -10,6 +10,7 @@ import { TransactionalAdapterMongoose } from '@nestjs-cls/transactional-adapter-
 import Redis from 'ioredis'
 import mongoose, { Types } from 'mongoose'
 import { randomUUID } from 'node:crypto'
+import { assertIsolatedRuntime } from '../../../../../../../../test/finished-goods/support/isolated-runtime'
 import { DailyMoInventoryLedger, DailyMoInventoryLedgerSchema } from '../../schemas/daily-mo-inventory-ledger.schema'
 import { DailyPoShippingProgress, DailyPoShippingProgressSchema } from '../../schemas/daily-po-shipping-progress.schema'
 import { FinishedGoodsEpc, FinishedGoodsEpcSchema } from '../../schemas/finished-goods-epc.schema'
@@ -19,10 +20,9 @@ import { ShippingProgressMongoRepository } from '../shipping-progress-mongo.repo
 import { StockHistoryOutboxRepository, StockHistoryOutboxWorker } from '../stock-history-outbox.repository'
 import { StockTransactionMongoRepository } from '../stock-transaction-mongo.repository'
 
-const uri = process.env.STOCK_TX_TEST_MONGO_URI
-const integration = uri ? describe : describe.skip
+const uri = 'mongodb://127.0.0.1:27017,127.0.0.1:27018,127.0.0.1:27019/?replicaSet=fg_test'
 
-integration('StockTransactionMongoRepository rollback with MongoDB', () => {
+describe('StockTransactionMongoRepository rollback with MongoDB', () => {
 	let connection: mongoose.Connection
 	let finishedGoodsEpcModel: mongoose.Model<any>
 	let manufacturingOrderModel: mongoose.Model<any>
@@ -33,19 +33,14 @@ integration('StockTransactionMongoRepository rollback with MongoDB', () => {
 	let txHost: TransactionHost<TransactionalAdapterMongoose>
 	let outboxModel: mongoose.Model<StockHistoryOutbox>
 	let worker: StockHistoryOutboxWorker
-	let liveRedis: Redis | undefined
-	const redisLists = new Map<string, string[]>()
+	let liveRedis: Redis
+	const fixtureIds: string[] = []
+	const fixtureEpcs: string[] = []
 	let failNextRedisSet = false
 
 	const redisClient = {
-		lpush: async (key: string, value: string) => {
-			if (liveRedis) return liveRedis.lpush(key, value)
-			const list = redisLists.get(key) ?? []
-			list.unshift(value)
-			redisLists.set(key, list)
-			return list.length
-		},
-		lrange: async (key: string) => (liveRedis ? liveRedis.lrange(key, 0, -1) : [...(redisLists.get(key) ?? [])]),
+		lpush: async (key: string, value: string) => liveRedis.lpush(key, value),
+		lrange: async (key: string) => liveRedis.lrange(key, 0, -1),
 		eval: async (
 			script: string,
 			keyCount: number,
@@ -59,26 +54,22 @@ integration('StockTransactionMongoRepository rollback with MongoDB', () => {
 				failNextRedisSet = false
 				throw new Error('Redis write failed')
 			}
-			if (liveRedis) return liveRedis.eval(script, keyCount, key, id, voided, payload, deadline)
-			if (Date.now() >= deadline * 1000) return 0
-			const list = redisLists.get(key) ?? []
-			const index = list.findIndex((entry) => JSON.parse(entry).id === id)
-			if (index >= 0 && voided === '1') list[index] = JSON.stringify({ ...JSON.parse(list[index]), voided: true })
-			if (index < 0 && payload) await redisClient.lpush(key, payload)
-			return 1
+			return liveRedis.eval(script, keyCount, key, id, voided, payload, deadline)
 		}
 	}
 
 	beforeAll(async () => {
-		if (process.env.STOCK_TX_TEST_REDIS_URI) {
-			liveRedis = new Redis(process.env.STOCK_TX_TEST_REDIS_URI, {
-				keyPrefix: `stock-outbox-test:${randomUUID()}:`,
-				maxRetriesPerRequest: 1
-			})
-			await liveRedis.ping()
-		}
+		assertIsolatedRuntime()
+		const password = process.env.FINISHED_GOODS_TEST_REDIS_PASSWORD
+		if (!password) throw new Error('FINISHED_GOODS_TEST_REDIS_PASSWORD is required')
+		liveRedis = new Redis('redis://127.0.0.1:6379', {
+			password,
+			keyPrefix: `stock-outbox-test:${randomUUID()}:`,
+			maxRetriesPerRequest: 1
+		})
+		await liveRedis.ping()
 		connection = await mongoose
-			.createConnection(uri, { dbName: `stock_flow_rollback_${randomUUID().replaceAll('-', '')}` })
+			.createConnection(uri, { dbName: `stock_flow_rollback_${randomUUID().replaceAll('-', '')}_test` })
 			.asPromise()
 
 		connection.model('Department', new mongoose.Schema({ code: String, name: mongoose.Schema.Types.Mixed }))
@@ -116,7 +107,8 @@ integration('StockTransactionMongoRepository rollback with MongoDB', () => {
 			inventoryLedgerRepository,
 			shippingProgressRepository,
 			txHost,
-			new StockHistoryOutboxRepository(outboxModel)
+			new StockHistoryOutboxRepository(outboxModel),
+			{} as never
 		)
 
 		await Promise.all([
@@ -130,17 +122,22 @@ integration('StockTransactionMongoRepository rollback with MongoDB', () => {
 	}, 30000)
 
 	beforeEach(async () => {
-		redisLists.clear()
-		await liveRedis?.del('transactions:inbound', 'transactions:outbound')
+		await liveRedis.del('transactions:inbound', 'transactions:outbound')
 		failNextRedisSet = false
+	})
+
+	afterEach(async () => {
+		if (!connection || !outboxModel) return
 		await Promise.all([
-			finishedGoodsEpcModel.deleteMany({}),
-			manufacturingOrderModel.deleteMany({}),
-			purchaseOrderModel.deleteMany({}),
-			dailyMoInventoryLedgerModel.deleteMany({}),
-			dailyPoShippingProgressModel.deleteMany({}),
-			outboxModel.deleteMany({})
+			finishedGoodsEpcModel.deleteMany({ epc: { $in: fixtureEpcs } }),
+			manufacturingOrderModel.deleteMany({ mo_no: { $in: fixtureIds } }),
+			purchaseOrderModel.deleteMany({ po: { $in: fixtureIds } }),
+			dailyMoInventoryLedgerModel.deleteMany({ mo_no: { $in: fixtureIds } }),
+			dailyPoShippingProgressModel.deleteMany({ po: { $in: fixtureIds } }),
+			outboxModel.deleteMany({ transactionId: { $in: fixtureIds } })
 		])
+		fixtureIds.length = 0
+		fixtureEpcs.length = 0
 	})
 
 	afterAll(async () => {
@@ -152,7 +149,6 @@ integration('StockTransactionMongoRepository rollback with MongoDB', () => {
 			}
 		}
 		if (!connection) return
-		await connection.dropDatabase()
 		await connection.close()
 	})
 
@@ -558,11 +554,15 @@ integration('StockTransactionMongoRepository rollback with MongoDB', () => {
 	})
 
 	function id(prefix: string): string {
-		return `${prefix}-${randomUUID().replaceAll('-', '')}`
+		const value = `${prefix}-${randomUUID().replaceAll('-', '')}`
+		fixtureIds.push(value)
+		return value
 	}
 
 	function epcId(): string {
-		return `303400${randomUUID().replaceAll('-', '').slice(0, 18)}`
+		const value = `303400${randomUUID().replaceAll('-', '').slice(0, 18)}`
+		fixtureEpcs.push(value)
+		return value
 	}
 
 	async function createMo(
@@ -621,6 +621,8 @@ integration('StockTransactionMongoRepository rollback with MongoDB', () => {
 			inbound_device_sn: 'device',
 			inbound_times: inboundTimes,
 			status,
+			...(status === FinishedGoodsEpcStatus.SCANNING &&
+				inboundTimes > 0 && { previous_status: FinishedGoodsEpcStatus.IN_STOCK }),
 			deleted: false,
 			outbound_at: null,
 			storage_location: null

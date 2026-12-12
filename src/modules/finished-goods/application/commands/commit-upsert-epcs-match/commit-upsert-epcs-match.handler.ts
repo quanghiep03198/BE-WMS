@@ -4,6 +4,7 @@ import { InjectQueue } from '@nestjs/bullmq'
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
 import { Queue } from 'bullmq'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+import { randomUUID } from 'node:crypto'
 import { CommitUpsertEpcsMatchCommand } from './commit-upsert-epcs-match.command'
 
 @CommandHandler(CommitUpsertEpcsMatchCommand)
@@ -16,7 +17,10 @@ export class CommitUpsertEpcsMatchHandler implements ICommandHandler<CommitUpser
 
 	async execute({ data }: CommitUpsertEpcsMatchCommand): Promise<void> {
 		try {
-			await this.commitUpsertEpcsMatchQueue.add('UPSERT_EPCS_MATCH', data)
+			await this.commitUpsertEpcsMatchQueue.add(
+				'UPSERT_EPCS_MATCH',
+				data.map((item) => ({ ...item, sync_id: randomUUID() }))
+			)
 		} catch (error) {
 			const err = error as Error
 			this.logger.error(`Failed to add job to queue: ${err.message}`, err.stack)

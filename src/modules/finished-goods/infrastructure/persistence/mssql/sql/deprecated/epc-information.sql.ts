@@ -1,4 +1,6 @@
-﻿export default /* SQL */ `
+﻿import { DATABASE_DATA_LAKE } from '@databases/constants'
+
+export default /* SQL */ `
 DECLARE @FallbackValue NVARCHAR(10) = 'Unknown';
 
 SELECT DISTINCT a.EPC_Code AS epc, 
@@ -8,7 +10,7 @@ SELECT DISTINCT a.EPC_Code AS epc,
    COALESCE(b.size_numcode, @FallbackValue) AS size_numcode,
    b.factory_code_produce
 FROM (SELECT value AS EPC_Code FROM OPENJSON(@0)) AS a
-LEFT JOIN DV_DATA_LAKE.dbo.dv_rfidmatchmst_cust b ON a.EPC_Code = b.EPC_Code
+LEFT JOIN ${DATABASE_DATA_LAKE}.dbo.dv_rfidmatchmst_cust b ON a.EPC_Code = b.EPC_Code
 WHERE 
    a.EPC_Code NOT LIKE '303429%'
    AND LEN(a.EPC_Code) = 24

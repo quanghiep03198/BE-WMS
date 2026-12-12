@@ -1,35 +1,35 @@
 import { FALLBACK_VALUE } from '@common/constants'
+import { VALID_EPC_PATTERN } from '@common/constants/regex'
 import { MongoQueryBuilder } from '@common/helpers/mongo-query-builder'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { IDepartment } from '@modules/department/department.repository.interface'
-import { IFinishedGoodsEpcRepository } from '@modules/finished-goods/application/ports/finished-goods-epc.repository.port'
+import {
+	FinishedGoodsEpcMatchData,
+	IFinishedGoodsEpcRepository
+} from '@modules/finished-goods/application/ports/finished-goods-epc.repository.port'
 import { GetScanningEpcsBySizeQuery } from '@modules/finished-goods/application/queries/get-scanning-epcs-by-size/get-scanning-epcs-by-size.query'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
-import { ExcessInboundOrderException } from '@modules/finished-goods/domain/exceptions/excess-order.exception'
-import { StockFlow, UpsertEpcsMatchData } from '@modules/finished-goods/domain/types'
+import { StockFlow } from '@modules/finished-goods/domain/types'
 import { ElectronicProductCode } from '@modules/finished-goods/domain/value-objects/epc.vo'
-import {
-	MoInventoryAudit,
-	MoInventoryAuditModel
-} from '@modules/inventory/infrastructure/persistence/mongodb/schemas/inventory-audit.schema'
-import { ManufacturingOrder, ManufacturingOrderModel } from '@modules/order/schemas/manufacturing-order.schema'
+import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
 import { IStorageLocation } from '@modules/warehouse/domain/interfaces/storage-location.interface'
 import { InjectTransactionHost, Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterMongoose } from '@nestjs-cls/transactional-adapter-mongoose'
 import { Cache, CACHE_MANAGER } from '@nestjs/cache-manager'
 import { Inject, Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
-import { format } from 'date-fns'
 import {
-	type FilterQuery,
 	mongo,
+	type FilterQuery,
 	type MongooseBulkWriteOptions,
-	type PipelineStage,
-	UpdateQuery,
-	UpdateWithAggregationPipeline
+	type UpdateQuery,
+	type UpdateWithAggregationPipeline
 } from 'mongoose'
 import { FinishedGoodsEpcMatch, FinishedGoodsEpcMatchModel } from '../schemas/epc-match.schema'
 import { FinishedGoodsEpc, FinishedGoodsEpcDocument, FinishedGoodsEpcModel } from '../schemas/finished-goods-epc.schema'
+import type { ManufacturingOrderExchangeLedgerChanges } from './manufacturing-order-exchange-ledger.repository'
+import { ManufacturingOrderExchangeLedgerRepository } from './manufacturing-order-exchange-ledger.repository'
+import { createStockOutFacetPipeline } from './pipelines/finished-goods-epc.pipeline'
 
 @Injectable()
 export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
@@ -41,10 +41,7 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 		@InjectModel(FinishedGoodsEpcMatch.name, DATA_WAREHOUSE_CONNECTION)
 		private readonly finishedGoodsEpcMatchModel: FinishedGoodsEpcMatchModel,
 		@Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
-		@InjectModel(ManufacturingOrder.name, DATA_WAREHOUSE_CONNECTION)
-		private readonly manufacturingOrderModel: ManufacturingOrderModel,
-		@InjectModel(MoInventoryAudit.name, DATA_WAREHOUSE_CONNECTION)
-		private readonly moInventoryAuditModel: MoInventoryAuditModel
+		private readonly manufacturingOrderExchangeLedgerRepository: ManufacturingOrderExchangeLedgerRepository
 	) {}
 
 	public async getEpcsInformation(epcs: Array<string>): Promise<
@@ -188,27 +185,9 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 			)
 		}
 
-		const facetPipeline = outboundSizeQuantities.reduce<PipelineStage.Facet['$facet']>((acc, curr) => {
-			return {
-				...acc,
-				[curr.size_numcode.replace('.', '')]: [
-					{ $match: { ...baseFilterQuery, mo_no: manufacturingOrders, size_numcode: curr.size_numcode } },
-					{
-						$project: {
-							_id: 0,
-							epc: 1,
-							mo_no: 1,
-							po: 1,
-							size_numcode: 1,
-							station_no: 1,
-							factory_code_produce: 1
-						}
-					},
-					{ $limit: curr.qty }
-				]
-			}
-		}, {})
-		const aggregatedEpcData = await this.finishedGoodsEpcModel.aggregateWithDeleted([{ $facet: facetPipeline }])
+		const aggregatedEpcData = await this.finishedGoodsEpcModel.aggregateWithDeleted(
+			createStockOutFacetPipeline({ ...baseFilterQuery, mo_no: manufacturingOrders }, outboundSizeQuantities)
+		)
 		const extractedValues = Object.values<Partial<FinishedGoodsEpcDocument>[]>(aggregatedEpcData[0])
 		const pendingOutboundEpcs = extractedValues.every((facetGroup) => Array.isArray(facetGroup))
 			? extractedValues.flat()
@@ -255,6 +234,7 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 				builder.whereEqual('previous_status', query.previousStatus)
 			)
 			.build()
+		filterQuery.epc = { $regex: VALID_EPC_PATTERN }
 
 		return await this.finishedGoodsEpcModel
 			.find(filterQuery)
@@ -272,8 +252,9 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 			mo_no: string
 			factory_shoes_style: string
 			color_sn: string
-			sizes: Array<string>
-			stocked_in_sizes: Array<{ size_numcode: string; qty: number }>
+			sizes: Array<SizeNumber>
+			stocked_in_sizes: Array<{ size_numcode: SizeNumber; qty: number }>
+			shipped_out_sizes: Array<{ size_numcode: SizeNumber; qty: number }>
 		}>
 	> {
 		const epcs = await this.finishedGoodsEpcModel
@@ -281,7 +262,8 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 				{
 					inbound_device_sn: deviceSerialNumber,
 					mo_no: { $in: sourceMos },
-					scannable: true
+					scannable: true,
+					epc: { $regex: VALID_EPC_PATTERN }
 				},
 				{
 					epc: 1,
@@ -301,20 +283,33 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 		).map(([aggregateAttributes, value]) => {
 			const [mo_no, factory_shoes_style, color_sn] = aggregateAttributes.split('/')
 			const stockedInSizes = new Map<string, number>()
+			const shippedOutSizes = new Map<string, number>()
 			for (const item of value) {
 				if (
 					item.status === FinishedGoodsEpcStatus.SCANNING &&
 					item.previous_status === FinishedGoodsEpcStatus.IN_STOCK
 				)
 					stockedInSizes.set(item.size_numcode, (stockedInSizes.get(item.size_numcode) ?? 0) + 1)
+				if (
+					item.status === FinishedGoodsEpcStatus.SCANNING &&
+					item.previous_status === FinishedGoodsEpcStatus.SHIPPED
+				)
+					shippedOutSizes.set(item.size_numcode, (shippedOutSizes.get(item.size_numcode) ?? 0) + 1)
 			}
 			return {
 				epcs: [...new Set(value.map((item) => item.epc))],
 				mo_no,
 				factory_shoes_style,
 				color_sn,
-				sizes: [...new Set(value.map((item) => item.size_numcode))].map((size_numcode) => size_numcode),
-				stocked_in_sizes: [...stockedInSizes].map(([size_numcode, qty]) => ({ size_numcode, qty }))
+				sizes: [...new Set(value.map((item) => item.size_numcode))].map((size) => new SizeNumber(size)),
+				stocked_in_sizes: [...stockedInSizes].map(([size, qty]) => ({
+					size_numcode: new SizeNumber(size),
+					qty
+				})),
+				shipped_out_sizes: [...shippedOutSizes].map(([size, qty]) => ({
+					size_numcode: new SizeNumber(size),
+					qty
+				}))
 			}
 		})
 
@@ -341,7 +336,10 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 
 		if (query.stockFlow === 'outbound') {
 			filterQuery.outbound_at = { $eq: null }
-			filterQuery.po = { $eq: null }
+			filterQuery.outbound_device_sn = { $ne: null }
+			filterQuery.inbound_at = { $ne: null }
+			filterQuery.previous_status = FinishedGoodsEpcStatus.IN_STOCK
+			filterQuery.deleted = false
 		}
 
 		return await this.finishedGoodsEpcModel
@@ -357,7 +355,14 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 				previous_status: FinishedGoodsEpcStatus.IN_STOCK,
 				mo_no: manufacturingOrder
 			},
-			[{ $set: { status: { $ifNull: ['$previous_status', null] } } }]
+			[
+				{
+					$set: {
+						status: { $ifNull: ['$previous_status', null] },
+						revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
+					}
+				}
+			]
 		)
 	}
 
@@ -397,6 +402,8 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 
 		const isInbound: boolean = action === 'inbound'
 		const isOutbound: boolean = action === 'outbound'
+		const deviceSerialNumberExpression =
+			payload.deviceSerialNumber === undefined ? undefined : { $literal: payload.deviceSerialNumber }
 
 		const bulkWriteOptions = payload.epcs.map((item) => ({
 			updateOne: {
@@ -404,15 +411,16 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 				update: [
 					{
 						$set: {
-							epc: item.epc,
+							epc: { $literal: item.epc },
+							revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] },
 							scannable: { $ifNull: ['$scannable', true] },
 							deleted: { $cond: [isScannable, false, '$deleted'] }, // Restore if scannable
-							mo_no: item.mo_no,
-							factory_shoes_style: item.factory_shoes_style,
-							color_sn: item.color_sn,
-							size_numcode: item.size_numcode,
+							mo_no: { $literal: item.mo_no },
+							factory_shoes_style: { $literal: item.factory_shoes_style },
+							color_sn: { $literal: item.color_sn },
+							size_numcode: { $literal: item.size_numcode },
 							last_scanned_at: new Date(),
-							factory_code_produce: item.factory_code_produce,
+							factory_code_produce: { $literal: item.factory_code_produce },
 							previous_status: {
 								$cond: [
 									isScannable,
@@ -423,7 +431,7 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 							status: {
 								$cond: [isScannable, FinishedGoodsEpcStatus.SCANNING, { $ifNull: ['$status', null] }]
 							},
-							inbound_device_sn: isInbound ? payload.deviceSerialNumber : '$inbound_device_sn',
+							inbound_device_sn: isInbound ? deviceSerialNumberExpression : '$inbound_device_sn',
 							previous_storage_location: isInbound
 								? {
 										$cond: [
@@ -442,7 +450,7 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 							storage_location: isInbound
 								? { $cond: [isScannable, null, '$storage_location'] }
 								: '$storage_location',
-							outbound_device_sn: isOutbound ? payload.deviceSerialNumber : '$outbound_device_sn'
+							outbound_device_sn: isOutbound ? deviceSerialNumberExpression : '$outbound_device_sn'
 						}
 					}
 				],
@@ -466,154 +474,120 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 					epc: { $in: pendingExchangeEpcs },
 					mo_no: { $ne: targetMo },
 					status: FinishedGoodsEpcStatus.SCANNING,
-					previous_status: FinishedGoodsEpcStatus.IN_STOCK
+					previous_status: { $in: [FinishedGoodsEpcStatus.IN_STOCK, FinishedGoodsEpcStatus.SHIPPED] }
 				},
-				{ mo_no: 1, size_numcode: 1 }
+				{ mo_no: 1, size_numcode: 1, previous_status: 1 }
 			)
 			.read('primary')
 			.session(this.txHost.tx)
 			.lean()
 
-		const changes = new Map<string, Map<string, number>>()
+		const changes: ManufacturingOrderExchangeLedgerChanges = new Map()
 		for (const epc of epcs) {
-			this.addLedgerChange(changes, epc.mo_no, epc.size_numcode, -1)
-			this.addLedgerChange(changes, targetMo, epc.size_numcode, 1)
+			const shippedOutQty = epc.previous_status === FinishedGoodsEpcStatus.SHIPPED ? 1 : 0
+			this.addLedgerChange(changes, epc.mo_no, epc.size_numcode, -1, -shippedOutQty)
+			this.addLedgerChange(changes, targetMo, epc.size_numcode, 1, shippedOutQty)
 		}
 
-		await this.reconcileExchangeLedgers(changes)
+		await this.manufacturingOrderExchangeLedgerRepository.reconcile(changes, this.txHost.tx)
 
 		await this.finishedGoodsEpcMatchModel.updateMany(
 			{ epc: { $in: pendingExchangeEpcs } },
-			[{ $set: { old_mo_no: '$mo_no' } }, { $set: { mo_no: targetMo } }],
+			[
+				{ $set: { old_mo_no: '$mo_no' } },
+				{ $set: { mo_no: targetMo, revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] } } }
+			],
 			{ session: this.txHost.tx }
 		)
 
 		await this.finishedGoodsEpcModel.updateMany(
 			{ epc: { $in: pendingExchangeEpcs } },
-			{ mo_no: targetMo },
+			{ $set: { mo_no: targetMo }, $inc: { revision: 1 } },
 			{ session: this.txHost.tx }
 		)
 	}
 
-	private addLedgerChange(changes: Map<string, Map<string, number>>, mo: string, size: string, amount: number): void {
-		const sizes = changes.get(mo) ?? new Map<string, number>()
-		sizes.set(size, (sizes.get(size) ?? 0) + amount)
+	private addLedgerChange(
+		changes: ManufacturingOrderExchangeLedgerChanges,
+		mo: string,
+		size: string,
+		stockedInQty: number,
+		shippedOutQty: number
+	): void {
+		const sizes = changes.get(mo) ?? new Map<string, { stockedInQty: number; shippedOutQty: number }>()
+		const current = sizes.get(size) ?? { stockedInQty: 0, shippedOutQty: 0 }
+		sizes.set(size, {
+			stockedInQty: current.stockedInQty + stockedInQty,
+			shippedOutQty: current.shippedOutQty + shippedOutQty
+		})
 		changes.set(mo, sizes)
 	}
 
-	private async reconcileExchangeLedgers(changes: Map<string, Map<string, number>>): Promise<void> {
-		for (const [mo, sizes] of changes) {
-			for (const [size, amount] of sizes) if (amount === 0) sizes.delete(size)
-			if (sizes.size === 0) changes.delete(mo)
-		}
-		if (changes.size > 0) {
-			const orders = await this.manufacturingOrderModel
-				.find({ mo_no: { $in: [...changes.keys()] } })
-				.read('primary')
-				.session(this.txHost.tx)
-				.lean()
-			const ordersByMo = new Map(orders.map((order) => [order.mo_no, order]))
-			const yearMonth = format(new Date(), 'yyyy-MM')
-
-			for (const [mo, sizes] of changes) {
-				const order = ordersByMo.get(mo)
-				if (!order?.size_ledger) throw new Error(`Missing manufacturing order ledger: ${mo}`)
-				for (const size of sizes.keys()) {
-					if (!Object.hasOwn(order.size_ledger, size) || size.includes('.') || size.startsWith('$'))
-						throw new Error(`Missing or invalid size ${size} in manufacturing order ${mo}`)
-				}
-
-				const increments = Object.fromEntries(
-					[...sizes].map(([size, amount]) => [`size_ledger.${size}.stocked_in_qty`, amount])
-				)
-				const targetConditions = [...sizes]
-					.filter(([, amount]) => amount > 0)
-					.map(([size, amount]) => {
-						const path = `$size_ledger.${size}`
-						return {
-							$and: [
-								{ $isNumber: `${path}.order_qty` },
-								{
-									$lte: [
-										{
-											$subtract: [
-												{
-													$add: [
-														{ $ifNull: [`${path}.stocked_in_qty`, 0] },
-														{ $ifNull: [`${path}.total_return_tx`, 0] },
-														amount
-													]
-												},
-												{ $ifNull: [`${path}.total_recall_tx`, 0] }
-											]
-										},
-										`${path}.order_qty`
-									]
-								}
-							]
-						}
-					})
-				const update = await this.manufacturingOrderModel.updateOne(
-					{ mo_no: mo, ...(targetConditions.length > 0 && { $expr: { $and: targetConditions } }) },
-					{ $inc: increments },
-					{ session: this.txHost.tx }
-				)
-				if (update.matchedCount !== 1)
-					throw new ExcessInboundOrderException('Inbound order exceeded the persisted manufacturing-order limit')
-
-				const audit = await this.moInventoryAuditModel
-					.findOne({ mo_no: mo, year_month: yearMonth })
-					.read('primary')
-					.session(this.txHost.tx)
-					.lean()
-				const defaults: Record<string, number> = {}
-				for (const [size, ledger] of Object.entries(order.size_ledger)) {
-					if (audit && Object.hasOwn(audit.size_ledger, size)) continue
-					defaults[`size_ledger.${size}.order_qty`] = ledger.order_qty
-					defaults[`size_ledger.${size}.beginning_inventory_qty`] = 0
-					if (!sizes.has(size)) defaults[`size_ledger.${size}.stocked_in_qty`] = 0
-					defaults[`size_ledger.${size}.shipped_out_qty`] = 0
-					defaults[`size_ledger.${size}.supplemental_stocked_in_qty`] = 0
-					defaults[`size_ledger.${size}.supplemental_shipped_out_qty`] = 0
-				}
-				await this.moInventoryAuditModel.updateOne(
-					{ mo_no: mo, year_month: yearMonth },
-					{
-						$setOnInsert: { mo_no: mo, year_month: yearMonth, inventory_closure_status: 'pending' },
-						$set: defaults,
-						$inc: increments
-					},
-					{ session: this.txHost.tx, upsert: true }
-				)
-			}
-		}
+	@Transactional<TransactionalAdapterMongoose>(DATA_WAREHOUSE_CONNECTION)
+	public async insertEpcsMatchIfMissing(data: FinishedGoodsEpcMatchData[]): Promise<void> {
+		if (!data.length) return
+		const now = new Date()
+		await this.finishedGoodsEpcMatchModel.bulkWrite(
+			data.map(
+				({ epc, mo_no, factory_shoes_style, cust_shoes_style, color_sn, factory_code_produce, size_numcode }) => ({
+					updateOne: {
+						filter: { epc },
+						update: {
+							$setOnInsert: {
+								epc,
+								mo_no,
+								factory_shoes_style,
+								cust_shoes_style,
+								color_sn,
+								factory_code_produce,
+								size_numcode,
+								created_at: now,
+								updated_at: now
+							}
+						},
+						upsert: true,
+						timestamps: false
+					}
+				})
+			),
+			{ session: this.txHost.tx, ordered: false, timestamps: false }
+		)
 	}
 
 	@Transactional<TransactionalAdapterMongoose>(DATA_WAREHOUSE_CONNECTION)
-	public async upsertEpcsMatch(data: UpsertEpcsMatchData, insertOnly: boolean = false): Promise<void> {
-		if (!insertOnly) {
-			const targets = new Map(data.map((item) => [item.epc, item]))
-			const epcs = await this.finishedGoodsEpcModel
-				.find(
-					{
-						epc: { $in: [...targets.keys()] },
-						status: FinishedGoodsEpcStatus.SCANNING,
-						previous_status: FinishedGoodsEpcStatus.IN_STOCK
-					},
-					{ epc: 1, mo_no: 1, size_numcode: 1 }
-				)
-				.read('primary')
-				.session(this.txHost.tx)
-				.lean()
-			const changes = new Map<string, Map<string, number>>()
-			for (const epc of epcs) {
-				const target = targets.get(epc.epc)
-				if (!target || (target.mo_no === epc.mo_no && target.size_numcode === epc.size_numcode)) continue
-				this.addLedgerChange(changes, epc.mo_no, epc.size_numcode, -1)
-				this.addLedgerChange(changes, target.mo_no, target.size_numcode, 1)
-			}
-			await this.reconcileExchangeLedgers(changes)
+	public async upsertEpcsMatch(
+		data: Array<{
+			epc: string
+			mo_no: string
+			old_mo_no: string
+			factory_shoes_style: string
+			cust_shoes_style: string
+			color_sn: string
+			factory_code_produce: string
+			size_numcode: string
+		}>
+	): Promise<void> {
+		const targets = new Map(data.map((item) => [item.epc, item]))
+		const epcs = await this.finishedGoodsEpcModel
+			.find(
+				{
+					epc: { $in: [...targets.keys()] },
+					status: FinishedGoodsEpcStatus.SCANNING,
+					previous_status: FinishedGoodsEpcStatus.IN_STOCK
+				},
+				{ epc: 1, mo_no: 1, size_numcode: 1 }
+			)
+			.read('primary')
+			.session(this.txHost.tx)
+			.lean()
+		const changes: ManufacturingOrderExchangeLedgerChanges = new Map()
+		for (const epc of epcs) {
+			const target = targets.get(epc.epc)
+			if (!target || (target.mo_no === epc.mo_no && target.size_numcode === epc.size_numcode)) continue
+			this.addLedgerChange(changes, epc.mo_no, epc.size_numcode, -1, 0)
+			this.addLedgerChange(changes, target.mo_no, target.size_numcode, 1, 0)
 		}
+		await this.manufacturingOrderExchangeLedgerRepository.reconcile(changes, this.txHost.tx)
 
 		const bulkWriteOptions: mongo.BulkWriteOptions & MongooseBulkWriteOptions = {
 			session: this.txHost.tx,
@@ -627,20 +601,17 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 					filter: { epc: item.epc },
 					update: [
 						{ $set: { old_mo_no: '$mo_no' } },
-						...(insertOnly
-							? []
-							: [
-									{
-										$set: {
-											mo_no: item.mo_no,
-											factory_code_produce: item.factory_code_produce,
-											cust_shoes_style: item.cust_shoes_style,
-											factory_shoes_style: item.factory_shoes_style,
-											color_sn: item.color_sn,
-											size_numcode: item.size_numcode
-										}
-									}
-								])
+						{
+							$set: {
+								mo_no: item.mo_no,
+								factory_code_produce: item.factory_code_produce,
+								cust_shoes_style: item.cust_shoes_style,
+								factory_shoes_style: item.factory_shoes_style,
+								color_sn: item.color_sn,
+								size_numcode: item.size_numcode,
+								revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
+							}
+						}
 					],
 					upsert: true
 				}
@@ -660,7 +631,8 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 							factory_shoes_style: item.factory_shoes_style,
 							color_sn: item.color_sn,
 							size_numcode: item.size_numcode
-						}
+						},
+						$inc: { revision: 1 }
 					}
 				}
 			})),

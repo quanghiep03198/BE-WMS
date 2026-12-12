@@ -32,10 +32,7 @@ export const getEpcBySizeValidator = z.object({
 })
 
 export const uploadDataValidator = z.object({
-	station: z
-		.string()
-		.nonempty()
-		.transform((val) => val.toUpperCase())
+	device_sn: z.string().trim().min(1)
 })
 
 export const restoreArchivedEpcValidator = z.array(z.string().nonempty()).nonempty()

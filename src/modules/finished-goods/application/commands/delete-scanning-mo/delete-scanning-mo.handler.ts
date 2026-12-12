@@ -41,7 +41,8 @@ export class DeleteScanningMoHandler implements ICommandHandler<DeleteScanningMo
 							deleted: true,
 							scannable: rescannable,
 							status: '$previous_status',
-							storage_location: '$previous_storage_location'
+							storage_location: '$previous_storage_location',
+							revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
 						}
 					}
 				],

@@ -15,7 +15,6 @@ import {
 	STOCK_TX_REPOSITORY
 } from '@modules/finished-goods/application/ports/stock-transaction.repository.port'
 import { StockOutTransaction } from '@modules/finished-goods/domain/models/stock-out-transaction.model'
-import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
 import { ORDER_REPOSITORY } from '@modules/order/order.constant'
 import { IOrderRepository } from '@modules/order/order.repository.interface'
 import { Inject } from '@nestjs/common'
@@ -43,32 +42,21 @@ export class StockOutHandler implements ICommandHandler<StockOutCommand> {
 			manufacturingOrders,
 			sizes
 		)
-
-		const mo = Array.isArray(manufacturingOrders) ? manufacturingOrders : [manufacturingOrders]
-
-		const moInventories = (
-			await Promise.all(
-				mo.map(async (m) =>
-					(await this.orderRepository.getManufacturingOrderInventory(m)).map((item) => ({
-						...item,
-						size_numcode: new SizeNumber(item.size_numcode)
-					}))
-				)
-			)
-		).flat()
-
-		const outboundProgress = (await this.shippingProgressMongoRepository.getPoOutboundProgress(purchaseOrder)).map(
-			(item) => ({ ...item, size_numcode: new SizeNumber(item.size_numcode) })
-		)
-
+		const moInventories = await this.getManufacturingOrderInventories(manufacturingOrders)
+		const outboundProgress = await this.shippingProgressMongoRepository.getPoOutboundProgress(purchaseOrder)
 		const id = await this.transactionIdGenerator.nextId('stock_out')
-		const stockOutTransaction = new StockOutTransaction(pendingOutboundEpcs, outboundProgress, moInventories, id)
-
-		const transactionId = stockOutTransaction.startTransaction()
-
+		const stockOutTransaction = new StockOutTransaction(id, pendingOutboundEpcs, moInventories, outboundProgress)
+		const transactionId = stockOutTransaction.stockOut()
 		await this.stockTransactionMongoRepository.stockOut(transactionId, purchaseOrder, pendingOutboundEpcs)
-
 		this.eventPublisher.mergeObjectContext(stockOutTransaction)
 		stockOutTransaction.commit()
+	}
+
+	private async getManufacturingOrderInventories(manufacturingOrders: string | string[]) {
+		const orders = Array.isArray(manufacturingOrders) ? manufacturingOrders : [manufacturingOrders]
+
+		return (
+			await Promise.all(orders.map(async (m) => await this.orderRepository.getManufacturingOrderInventory(m)))
+		).flat()
 	}
 }

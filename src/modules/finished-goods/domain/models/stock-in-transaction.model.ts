@@ -7,46 +7,69 @@ import { ElectronicProductCode } from '../value-objects/epc.vo'
 import { SizeNumber } from '../value-objects/size-number.vo'
 import { isValidMoSizeProgress, type MoSizeProgress } from './mo-size-progress'
 
+type SizeInboundQty = { size_numcode: SizeNumber; inbound_qty: number }
+type ExcessedSize = { size_numcode: string; missing_qty: number }
+
 export class StockInTransaction extends AggregateRoot {
 	constructor(
+		private readonly id: string,
 		private readonly pendingInStockEpcs: Array<ElectronicProductCode>,
-		private readonly moInventory: MoSizeProgress[] = [],
-		private readonly id: string
+		private readonly moInventory: Array<MoSizeProgress> = []
 	) {
 		super()
 	}
 
 	/**
-	 * @description Initiates the stock-in transaction by validating the incoming EPCs against the manufacturing order inventory. It checks if the inbound order exceeds the limit and applies the stock-in event if valid.
-	 * @returns {string} `transactionId` - A unique identifier for the stock-in transaction.
+	 * @description Validates the incoming EPCs against the MO inventory, then raises StockedInEvent.
+	 * @author quanghiep03198
+	 * @returns the transaction id
+	 * @throws NoEligibleInStockEpcException if there is no EPC to stock in
+	 * @throws ExcessInboundOrderException if any size would exceed the ordered quantity
 	 */
-	public startTransaction() {
-		if (!this.pendingInStockEpcs.length) throw new NoEligibleInStockEpcException()
-
-		const transactionalSizeQty = entries(groupBy(this.pendingInStockEpcs, (epc) => epc.getSize())).map(
-			([size, epcs]) => ({
-				size_numcode: new SizeNumber(size),
-				inbound_qty: epcs.length
-			})
-		)
-		const excessedOrderSizes = transactionalSizeQty.flatMap(({ size_numcode, inbound_qty }) => {
-			const progress = this.moInventory.find((item) => item.size_numcode.isEqual(size_numcode))
-			if (isValidMoSizeProgress(progress, inbound_qty)) return []
-
-			return [
-				{
-					size_numcode: size_numcode.getValue(),
-					missing_qty:
-						progress && Number.isFinite(progress.order_qty)
-							? progress.order_qty - progress.instock_qty - progress.shipped_out_qty - inbound_qty
-							: -inbound_qty
-				}
-			]
-		})
-		if (excessedOrderSizes.length) throw new ExcessInboundOrderException('', { cause: excessedOrderSizes })
+	public stockIn(): string {
+		this.assertHasPendingEpcs()
+		this.assertNoExcessOrder()
 
 		this.apply(new StockedInEvent(this.pendingInStockEpcs))
 
 		return this.id
+	}
+
+	private assertHasPendingEpcs(): void {
+		if (this.pendingInStockEpcs.length === 0) throw new NoEligibleInStockEpcException()
+	}
+
+	private assertNoExcessOrder(): void {
+		const excessedSizes: ExcessedSize[] = []
+
+		for (const { size_numcode, inbound_qty } of this.getInboundQtyBySize()) {
+			const progress = this.moInventory.find((item) => item.size_numcode.isEqual(size_numcode))
+
+			if (isValidMoSizeProgress(progress, inbound_qty)) continue
+
+			excessedSizes.push({
+				size_numcode: size_numcode.getValue(),
+				missing_qty: this.calculateRemainingQty(progress, inbound_qty)
+			})
+		}
+
+		if (excessedSizes.length > 0) throw new ExcessInboundOrderException('', { cause: excessedSizes })
+	}
+
+	private getInboundQtyBySize(): SizeInboundQty[] {
+		return entries(groupBy(this.pendingInStockEpcs, (epc) => epc.getSize())).map(([size, epcs]) => ({
+			size_numcode: new SizeNumber(size),
+			inbound_qty: epcs.length
+		}))
+	}
+
+	/**
+	 * Remaining order quantity after the incoming stock-in (negative = excess).
+	 * If the size has no progress or an unlimited/unknown order quantity, falls back to -inbound_qty.
+	 */
+	private calculateRemainingQty(progress: MoSizeProgress | undefined, inboundQty: number): number {
+		if (!progress || !Number.isFinite(progress.order_qty)) return -inboundQty
+
+		return progress.order_qty - progress.instock_qty - progress.shipped_out_qty - inboundQty
 	}
 }

@@ -1,5 +1,6 @@
 import { UpsertEpcsMatchData } from '@modules/finished-goods/domain/types'
 import { StationNO } from '@modules/finished-goods/domain/utils'
+import type { MoSyncCdcHistoryChange } from './mo-sync-cdc-receipt.port'
 
 /**
  * @description This interface defines methods for retrieving raw data from SQL Server for business operations related to inventory management.
@@ -36,9 +37,20 @@ export interface IFinishedGoodsAuditRepository {
 		>
 	): Promise<void>
 
-	exchangeManufacturingOrder(pendingExchangeEpcs: Array<string>, targetMo: string): Promise<void>
+	exchangeManufacturingOrder(
+		pendingExchangeEpcs: Array<{ epc: string; sync_id: string }>,
+		targetMo: string
+	): Promise<void>
 
 	upsertEpcsMatch(payload: UpsertEpcsMatchData, insertOnly?: boolean): Promise<void>
+
+	isCdcSnapshotCurrent(
+		changes: Array<
+			Pick<MoSyncCdcHistoryChange, 'epc' | 'source_mo_no' | 'source_mo_no_actual' | 'source_size_numcode'>
+		>
+	): Promise<boolean>
+
+	updateCdcMoHistory(changes: MoSyncCdcHistoryChange[]): Promise<void>
 }
 
 export const FINISHED_GOODS_RMDBS_REPOSITORY = Symbol('IFinishedGoodsRmdbsRepository')

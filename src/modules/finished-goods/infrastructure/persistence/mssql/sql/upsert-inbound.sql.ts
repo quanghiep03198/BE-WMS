@@ -1,4 +1,6 @@
-﻿export default /* SQL */ `
+﻿import { DATABASE_DATA_LAKE } from '@databases/constants'
+
+export default /* SQL */ `
 DECLARE @JsonData NVARCHAR(MAX) = @0;
 
 WITH source_data AS (
@@ -16,7 +18,7 @@ WITH source_data AS (
       CASE WHEN JSON_VALUE(value, '$.status') = 'A' THEN 1 ELSE -1 END AS quantity
    FROM OPENJSON(@JsonData)
 )
-MERGE INTO DV_DATA_LAKE.dbo.dv_InvRFIDrecorddet AS target
+MERGE INTO ${DATABASE_DATA_LAKE}.dbo.dv_InvRFIDrecorddet AS target
 USING source_data AS source
 ON target.EPC_Code = source.EPC_Code 
    AND target.mo_no = source.mo_no

@@ -1,9 +1,20 @@
 import { IDepartment } from '@modules/department/department.repository.interface'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
-import { StockFlow, UpsertEpcsMatchData } from '@modules/finished-goods/domain/types'
+import { StockFlow } from '@modules/finished-goods/domain/types'
 import { ElectronicProductCode } from '@modules/finished-goods/domain/value-objects/epc.vo'
+import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
 import { IStorageLocation } from '@modules/warehouse/domain/interfaces/storage-location.interface'
 import { GetScanningEpcsBySizeQuery } from '../queries/get-scanning-epcs-by-size/get-scanning-epcs-by-size.query'
+
+export type FinishedGoodsEpcMatchData = {
+	epc: string
+	mo_no: string
+	factory_shoes_style: string
+	cust_shoes_style: string
+	color_sn: string
+	factory_code_produce: string
+	size_numcode: string
+}
 
 export interface IFinishedGoodsEpcRepository {
 	bulkWriteInventoryEpcs({
@@ -61,8 +72,9 @@ export interface IFinishedGoodsEpcRepository {
 			mo_no: string
 			factory_shoes_style: string
 			color_sn: string
-			sizes: Array<string>
-			stocked_in_sizes: Array<{ size_numcode: string; qty: number }>
+			sizes: Array<SizeNumber>
+			stocked_in_sizes: Array<{ size_numcode: SizeNumber; qty: number }>
+			shipped_out_sizes: Array<{ size_numcode: SizeNumber; qty: number }>
 		}>
 	>
 
@@ -80,7 +92,9 @@ export interface IFinishedGoodsEpcRepository {
 
 	exchangeManufacturingOrder(pendingExchangeEpcs: Array<string>, targetMo: string): Promise<void>
 
-	upsertEpcsMatch(data: UpsertEpcsMatchData, insertOnly?: boolean): Promise<void>
+	insertEpcsMatchIfMissing(data: FinishedGoodsEpcMatchData[]): Promise<void>
+
+	upsertEpcsMatch(data: FinishedGoodsEpcMatchData[]): Promise<void>
 }
 
 export const FINISHED_GOODS_EPC_REPOSITORY = Symbol('IFinishedGoodsEpcRepository')

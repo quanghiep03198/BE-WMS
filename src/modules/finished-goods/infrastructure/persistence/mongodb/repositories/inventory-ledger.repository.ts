@@ -3,7 +3,6 @@ import {
 	IInventoryLedgerRepository,
 	IPendingInventoryFluctuation
 } from '@modules/finished-goods/application/ports/inventory-ledger.repository.port'
-import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import { ExcessInboundOrderException } from '@modules/finished-goods/domain/exceptions/excess-order.exception'
 import { InsufficientInventoryException } from '@modules/finished-goods/domain/exceptions/insufficient-inventory.exception'
 import { StockTransactionNotRollbackableException } from '@modules/finished-goods/domain/exceptions/stock-transaction-not-rollbackable.exception'
@@ -32,6 +31,7 @@ import { AnyBulkWriteOperation, MongooseBulkWriteOptions } from 'mongoose'
 import { DailyMoInventoryLedger, DailyMoInventoryLedgerModel } from '../schemas/daily-mo-inventory-ledger.schema'
 import { DailyPoShippingProgress, DailyPoShippingProgressModel } from '../schemas/daily-po-shipping-progress.schema'
 import { FinishedGoodsEpc, FinishedGoodsEpcModel } from '../schemas/finished-goods-epc.schema'
+import { pendingInventoryFluctuationPipeline } from './pipelines/pending-inventory-fluctuation.pipeline'
 
 type InventoryFluctuationIncrementKey =
 	`size_ledger.${string}.${'stocked_in_qty' | 'total_recall_tx' | 'total_return_tx' | 'shipped_out_qty'}`
@@ -131,102 +131,7 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 					string,
 					{ stocked_in_qty: number; total_recall_tx: number; total_return_tx: number; shipped_out_qty: number }
 				>
-			}>([
-				{
-					$match: {
-						epc: { $in: scannedEpcs.map((epc) => epc.getStockKeepingUnit()) }
-					}
-				},
-				{
-					$group: {
-						_id: {
-							mo_no: '$mo_no',
-							factory_code_produce: '$factory_code_produce',
-							factory_shoes_style: '$factory_shoes_style',
-							color_sn: '$color_sn',
-							size_numcode: '$size_numcode'
-						},
-						po: { $first: '$po' },
-						stocked_in_qty: {
-							$sum: {
-								$cond: [
-									{
-										$and: [
-											{ $eq: ['$status', FinishedGoodsEpcStatus.IN_STOCK] },
-											{ $eq: ['$inbound_times', 1] }
-										]
-									},
-									1,
-									0
-								]
-							}
-						},
-						total_recall_tx: {
-							$sum: {
-								$cond: [{ $eq: ['$status', FinishedGoodsEpcStatus.RECALLED] }, 1, 0]
-							}
-						},
-						total_return_tx: {
-							$sum: {
-								$cond: [
-									{
-										$and: [
-											{ $eq: ['$status', FinishedGoodsEpcStatus.IN_STOCK] },
-											{ $gt: ['$inbound_times', 1] }
-										]
-									},
-									1,
-									0
-								]
-							}
-						},
-						shipped_out_qty: {
-							$sum: {
-								$cond: [{ $eq: ['$status', FinishedGoodsEpcStatus.SHIPPED] }, 1, 0]
-							}
-						}
-					}
-				},
-				{
-					$group: {
-						_id: {
-							mo_no: '$_id.mo_no',
-							factory_code_produce: '$_id.factory_code_produce',
-							factory_shoes_style: '$_id.factory_shoes_style',
-							color_sn: '$_id.color_sn'
-						},
-						po: { $first: '$po' },
-						size_ledger: {
-							$push: {
-								k: '$_id.size_numcode',
-								v: {
-									stocked_in_qty: '$stocked_in_qty',
-									total_recall_tx: '$total_recall_tx',
-									total_return_tx: '$total_return_tx',
-									shipped_out_qty: '$shipped_out_qty'
-								}
-							}
-						}
-					}
-				},
-				{
-					$project: {
-						_id: 0,
-						mo_no: '$_id.mo_no',
-						po: {
-							$cond: {
-								if: { $eq: ['$po', null] },
-								then: '$$REMOVE',
-								else: '$po'
-							}
-						},
-						factory_code_produce: '$_id.factory_code_produce',
-						factory_shoes_style: '$_id.factory_shoes_style',
-						color_sn: '$_id.color_sn',
-						size_ledger: { $arrayToObject: '$size_ledger' }
-					}
-				}
-			])
+			}>(pendingInventoryFluctuationPipeline(scannedEpcs))
 			.read('primary')
 			.session(this.txHost.tx)
 
@@ -264,7 +169,7 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 
 		const inventoryUpdate = await this.manufacturingOrderModel.updateOne(
 			this.createManufacturingOrderGuardFilter(pendingInventoryFluctuation, incrementExpression),
-			{ $inc: incrementExpression },
+			{ $inc: { ...incrementExpression, revision: 1 } },
 			{ session: this.txHost.tx }
 		)
 		if (inventoryUpdate.matchedCount !== 1)
@@ -316,7 +221,7 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 					updateOne: {
 						filter: this.createManufacturingOrderGuardFilter(mo, incrementExpression),
 						update: {
-							$inc: incrementExpression
+							$inc: { ...incrementExpression, revision: 1 }
 						}
 					}
 				}
@@ -355,7 +260,7 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 		const recallIncrement = pickBy(incrementExpression, (_, key) => key.endsWith('total_recall_tx'))
 		const inventoryUpdate = await this.manufacturingOrderModel.updateOne(
 			this.createManufacturingOrderGuardFilter(pendingInventoryFluctuation, recallIncrement),
-			{ $inc: recallIncrement },
+			{ $inc: { ...recallIncrement, revision: 1 } },
 			{ session: this.txHost.tx }
 		)
 		if (inventoryUpdate.matchedCount !== 1)
@@ -503,7 +408,7 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 					$and: [...decrementConditions, ...this.createManufacturingOrderQuantityConditions(decrementExpression)]
 				}
 			},
-			{ $inc: decrementExpression },
+			{ $inc: { ...decrementExpression, revision: 1 } },
 			{ session: this.txHost.tx }
 		)
 		if (manufacturingOrderUpdate.matchedCount !== 1)
@@ -580,7 +485,7 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 							]
 						}
 					},
-					update: { $inc: decrementExpression }
+					update: { $inc: { ...decrementExpression, revision: 1 } }
 				}
 			})),
 			{ session: this.txHost.tx, ordered: false }

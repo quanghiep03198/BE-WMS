@@ -1,4 +1,4 @@
-import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
+import { DATABASE_DATA_LAKE, DATA_SOURCE_DATA_LAKE } from '@databases/constants'
 import { MssqlQueueGuard } from '@databases/mssql-availability/mssql-queue-guard.service'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import { InjectTransactionHost, TransactionHost } from '@nestjs-cls/transactional'
@@ -42,7 +42,7 @@ export class RollbackStockTxConsumer extends WorkerHost {
 			await this.txHostDL.tx.query(
 				/* SQL */ `
          DELETE a
-         FROM DV_DATA_LAKE.dbo.dv_InvRFIDrecorddet AS a
+         FROM ${DATABASE_DATA_LAKE}.dbo.dv_InvRFIDrecorddet AS a
          INNER JOIN (
             SELECT JSON_VALUE(value, '$.epc') AS EPC_Code,
                JSON_VALUE(value, '$.status') AS rfid_status,
@@ -59,7 +59,7 @@ export class RollbackStockTxConsumer extends WorkerHost {
 			await this.txHostDL.tx.query(
 				/* SQL */ `
          DELETE a
-         FROM DV_DATA_LAKE.dbo.dv_InvRFIDrecorddet_backup_Daily AS a
+         FROM ${DATABASE_DATA_LAKE}.dbo.dv_InvRFIDrecorddet_backup_Daily AS a
          INNER JOIN (
             SELECT JSON_VALUE(value, '$.epc') AS EPC_Code,
                JSON_VALUE(value, '$.status') AS rfid_status,

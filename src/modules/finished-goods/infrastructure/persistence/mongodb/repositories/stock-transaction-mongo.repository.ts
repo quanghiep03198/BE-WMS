@@ -82,7 +82,8 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 									]
 								},
 								inbound_times: { $add: [{ $ifNull: ['$inbound_times', 0] }, 1] },
-								last_tx: transactionId
+								last_tx: transactionId,
+								revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
 							}
 						},
 						{
@@ -184,11 +185,14 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 					outbound_at: null
 				},
 				update: {
-					outbound_at: new Date(),
-					po: epc.getPurchaseOrder(),
-					status: FinishedGoodsEpcStatus.SHIPPED,
-					scannable: false,
-					last_tx: transactionId
+					$set: {
+						outbound_at: new Date(),
+						po: epc.getPurchaseOrder(),
+						status: FinishedGoodsEpcStatus.SHIPPED,
+						scannable: false,
+						last_tx: transactionId
+					},
+					$inc: { revision: 1 }
 				}
 			}
 		}))
@@ -247,7 +251,8 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 						recalled_at: '$$NOW',
 						status: FinishedGoodsEpcStatus.RECALLED,
 						storage_location: null,
-						last_tx: { $literal: transactionId }
+						last_tx: { $literal: transactionId },
+						revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
 					}
 				}
 			],
@@ -344,7 +349,8 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 						},
 						assembly_line: {
 							$cond: [{ $eq: ['$status', FinishedGoodsEpcStatus.IN_STOCK] }, null, '$assembly_line']
-						}
+						},
+						revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
 					}
 				},
 				{ $unset: 'previous_status' }
@@ -389,7 +395,16 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 				deleted: false,
 				status: FinishedGoodsEpcStatus.SHIPPED
 			},
-			[{ $set: { scannable: true, status: FinishedGoodsEpcStatus.SCANNING } }, { $unset: ['po', 'outbound_at'] }],
+			[
+				{
+					$set: {
+						scannable: true,
+						status: FinishedGoodsEpcStatus.SCANNING,
+						revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
+					}
+				},
+				{ $unset: ['po', 'outbound_at'] }
+			],
 			{ session: this.txHost.tx }
 		)
 		if (epcUpdate.matchedCount !== epcs.length)

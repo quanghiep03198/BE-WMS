@@ -31,6 +31,7 @@ export class GetScanningMosHandler implements IQueryHandler<GetScanningMosQuery>
 			deleted: false,
 			inbound_device_sn: deviceSerialNumber,
 			status: FinishedGoodsEpcStatus.SCANNING,
+			previous_status: FinishedGoodsEpcStatus.IN_STOCK,
 			outbound_device_sn: undefined,
 			inbound_at: undefined,
 			outbound_at: undefined,
@@ -42,7 +43,10 @@ export class GetScanningMosHandler implements IQueryHandler<GetScanningMosQuery>
 				builder.whereEqual('inbound_device_sn').whereFieldsAreNull('storage_location', 'outbound_at', 'po')
 			)
 			.when(stockFlow === 'outbound', (builder) =>
-				builder.whereFieldsAreNotNull('outbound_device_sn', 'storage_location', 'inbound_at')
+				builder
+					.whereFieldsAreNull('outbound_at')
+					.whereFieldsAreNotNull('outbound_device_sn', 'inbound_at')
+					.whereEqual('previous_status', FinishedGoodsEpcStatus.IN_STOCK)
 			)
 			.build()
 

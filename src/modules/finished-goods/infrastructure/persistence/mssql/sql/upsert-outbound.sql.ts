@@ -1,4 +1,6 @@
-﻿export default /* SQL */ `
+﻿import { DATABASE_DATA_LAKE } from '@databases/constants'
+
+export default /* SQL */ `
 
 DECLARE @JsonData NVARCHAR(MAX) = @0;
 
@@ -12,7 +14,7 @@ WITH CTE AS (
       JSON_VALUE(value, '$.factory_code') FC_server_code
    FROM OPENJSON(@JsonData)
 )
-MERGE INTO DV_DATA_LAKE.dbo.dv_InvRFIDrecorddet AS target
+MERGE INTO ${DATABASE_DATA_LAKE}.dbo.dv_InvRFIDrecorddet AS target
 USING (
    SELECT * FROM CTE
 ) AS source

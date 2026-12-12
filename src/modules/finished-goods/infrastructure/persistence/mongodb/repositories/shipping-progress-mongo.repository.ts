@@ -1,6 +1,7 @@
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { IShippingProgressRepository } from '@modules/finished-goods/application/ports/shipping-progress.repository.port'
 import { ExcessOutboundOrderException } from '@modules/finished-goods/domain/exceptions/excess-order.exception'
+import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
 import { PurchaseOrder, PurchaseOrderDocument, PurchaseOrderModel } from '@modules/order/schemas/purchase-order.schema'
 import { InjectTransactionHost, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterMongoose } from '@nestjs-cls/transactional-adapter-mongoose'
@@ -48,7 +49,7 @@ export class ShippingProgressMongoRepository implements IShippingProgressReposit
 
 	public async getPoOutboundProgress(
 		purchaseOrder: string
-	): Promise<Array<{ size_numcode: string; order_qty: number; accumulated_qty: number }>> {
+	): Promise<Array<{ size_numcode: SizeNumber; order_qty: number; accumulated_qty: number }>> {
 		const poShippingProgress = await this.poShippingProgress.findOne({ po: purchaseOrder }).lean(true)
 
 		if (!poShippingProgress) return []
@@ -56,7 +57,7 @@ export class ShippingProgressMongoRepository implements IShippingProgressReposit
 		return Object.entries(poShippingProgress.shipping_progress).map(([size, balances]) => {
 			const { order_qty, shipped_out_qty } = balances
 			return {
-				size_numcode: size,
+				size_numcode: new SizeNumber(size),
 				order_qty,
 				accumulated_qty: shipped_out_qty
 			}

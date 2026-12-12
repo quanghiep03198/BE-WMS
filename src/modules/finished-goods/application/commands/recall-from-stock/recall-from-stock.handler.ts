@@ -11,7 +11,6 @@ import {
 	STOCK_TX_REPOSITORY
 } from '@modules/finished-goods/application/ports/stock-transaction.repository.port'
 import { RecallFromStockTransaction } from '@modules/finished-goods/domain/models/recall-transaction.model'
-import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
 import { ORDER_REPOSITORY } from '@modules/order/order.constant'
 import { IOrderRepository } from '@modules/order/order.repository.interface'
 import { Inject } from '@nestjs/common'
@@ -36,21 +35,12 @@ export class RecallFromStockHandler implements ICommandHandler<RecallFromStockCo
 			command.inbound_device_sn,
 			command.mo_no
 		)
-
-		const moInventory = (await this.orderRepository.getManufacturingOrderInventory(command.mo_no)).map((item) => ({
-			...item,
-			size_numcode: new SizeNumber(item.size_numcode)
-		}))
-
+		const moInventory = await this.orderRepository.getManufacturingOrderInventory(command.mo_no)
 		const id = await this.transactionIdGenerator.nextId('recall')
-		const recallTransaction = new RecallFromStockTransaction(pendingRecallEpcs, moInventory, id)
-
-		const transactionId = recallTransaction.startTransaction()
-
+		const recallTransaction = new RecallFromStockTransaction(id, pendingRecallEpcs, moInventory)
+		const transactionId = recallTransaction.recallFromStock()
 		await this.stockTransactionMongoRepository.recallFromStock(transactionId, pendingRecallEpcs)
-
 		this.eventPublisher.mergeObjectContext(recallTransaction)
-
 		recallTransaction.commit()
 	}
 }

@@ -7,6 +7,7 @@ import {
 	FinishedGoodsEpcDocument,
 	FinishedGoodsEpcModel
 } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
+import { Logger } from '@nestjs/common'
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
 import { InjectModel } from '@nestjs/mongoose'
 import { FilterQuery, mongo } from 'mongoose'
@@ -14,6 +15,8 @@ import { GetScanningEpcsQuery } from './get-scanning-epcs.query'
 
 @QueryHandler(GetScanningEpcsQuery)
 export class GetScanningEpcsHandler implements IQueryHandler<GetScanningEpcsQuery> {
+	private readonly logger = new Logger(GetScanningEpcsHandler.name)
+
 	constructor(
 		@InjectModel(FinishedGoodsEpc.name, DATA_WAREHOUSE_CONNECTION)
 		private readonly finishedGoodsEpcModel: FinishedGoodsEpcModel
@@ -34,14 +37,15 @@ export class GetScanningEpcsHandler implements IQueryHandler<GetScanningEpcsQuer
 			.whereFieldsAreEqual('scannable', 'deleted', 'status')
 			.when(stockFlow === 'inbound', (builder) =>
 				builder
-					.whereFieldsAreEqual('inbound_device_sn')
+					.whereFieldsAreEqual('inbound_device_sn', 'mo_no')
 					.whereFieldsAreNull('storage_location', 'outbound_at')
-					.when(typeof filterQuery.previous_status === 'undefined', (builder) =>
+					.when(typeof filterQuery?.previous_status === 'undefined', (builder) =>
 						builder.whereFieldIsNull('previous_status')
 					)
 					.when(typeof filterQuery?.previous_status === 'string', (builder) =>
 						builder.whereEqual('previous_status')
 					)
+					.omitIf('mo_no', typeof filterQuery.mo_no === 'undefined')
 					.omitIf('previous_status', typeof filterQuery.mo_no === 'undefined')
 			)
 			.when(stockFlow === 'outbound', (builder) =>

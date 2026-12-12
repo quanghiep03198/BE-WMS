@@ -22,6 +22,7 @@ import { FileFieldsInterceptor, StorageFile, UploadedFiles } from '@blazity/nest
 import { CommonRequestHeader } from '@common/constants'
 import { HttpExceptionFilter } from '@common/filters'
 import { CreateEpcChangeStreamCommand } from '@modules/finished-goods/application/commands/create-epc-change-stream/create-epc-change-stream.command'
+import { ImportCsvDataCommand } from '@modules/finished-goods/application/commands/import-csv-data/import-csv-data.command'
 import { GetInternalEpcsExistsQuery } from '@modules/finished-goods/application/queries/get-internal-epcs-exists/get-internal-epcs-exists.query'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import { IEpcChangeStream } from '@modules/finished-goods/domain/interfaces/epc-change-stream.interface'
@@ -45,6 +46,7 @@ import { z } from 'zod'
 import { BULLMQ_JOBS_GAUGE } from '../../../../configs/bullmq.config'
 import { DeleteScanningEpcsCommand } from '../../application/commands/delete-scanning-epcs/delete-scanning-epcs.command'
 import { DeleteScanningMoCommand } from '../../application/commands/delete-scanning-mo/delete-scanning-mo.command'
+import { CsvImportFile } from '../../application/commands/import-csv-data/csv-import-parser'
 import { RestoreDeletedEpcsCommand } from '../../application/commands/restore-deleted-epcs/restore-deleted-epcs.command'
 import { GetDeletedEpcSpecsQuery } from '../../application/queries/get-archived-epc-specs/get-archived-epc-specs.query'
 import { GetScanningEpcsBySizeQuery } from '../../application/queries/get-scanning-epcs-by-size/get-scanning-epcs-by-size.query'
@@ -52,12 +54,9 @@ import { GetScanningEpcsQuery } from '../../application/queries/get-scanning-epc
 import { GetScanningMosQuery } from '../../application/queries/get-scanning-mo/get-scanning-mo.query'
 import { RetriveArchivedEpcsQuery } from '../../application/queries/retrieve-archived-epcs/retrive-archived-epcs.query'
 import { StockFlow } from '../../domain/types'
+import { CsvMemoryStorage } from '../../infrastructure/pipes/csv-memory-storage'
 import { CsvFileValidationPipe } from '../../infrastructure/pipes/csv-validation.pipe'
-import {
-	BULK_WRITE_INBOUND_EPCS_QUEUE,
-	BULK_WRITE_OUTBOUND_EPCS_QUEUE,
-	IMPORT_INOUTBOUND_EPCS_QUEUE
-} from '../../infrastructure/queues'
+import { BULK_WRITE_INBOUND_EPCS_QUEUE, BULK_WRITE_OUTBOUND_EPCS_QUEUE } from '../../infrastructure/queues'
 import { RFIDSearchParams } from '../../infrastructure/types'
 import {
 	deleteEpcValidator,
@@ -71,6 +70,7 @@ import {
 	UploadDataDTO,
 	uploadDataValidator
 } from '../dto/rfid-shared.dto'
+import { CsvImportExceptionFilter } from '../filters/csv-import-exception.filter'
 
 @Controller('rfid')
 export class RFIDController {
@@ -78,13 +78,13 @@ export class RFIDController {
 		@InjectQueue(BULK_WRITE_INBOUND_EPCS_QUEUE) private readonly postInboundDataQueue: Queue<PostReaderDataDTO>,
 		@InjectQueue(BULK_WRITE_OUTBOUND_EPCS_QUEUE) private readonly postOutboundDataQueue: Queue<PostReaderDataDTO>,
 		@InjectMetric(BULLMQ_JOBS_GAUGE) private readonly jobsGauge: Gauge<string>,
-		@InjectQueue(IMPORT_INOUTBOUND_EPCS_QUEUE) private readonly importDataQueue: Queue,
 		@InjectPinoLogger(RFIDController.name) private readonly logger: PinoLogger,
 		@Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
 		private readonly eventEmitter: EventEmitter2,
 		private readonly redisService: PubSubService,
 		private readonly commandBus: CommandBus,
 		private readonly queryBus: QueryBus
+		// private readonly csvImportService: CsvImportService
 	) {}
 
 	@Sse('inbound/sse')
@@ -206,49 +206,6 @@ export class RFIDController {
 		})
 	}
 
-	@Sse('enable-deduplicate-inbound')
-	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF)
-	@UseFilters(HttpExceptionFilter)
-	getIsDeduplicationEnabled(): Observable<any> {
-		return new Observable((subscriber) => {
-			const sendStatus = (enabled: boolean | undefined) => {
-				if (!subscriber.closed) {
-					subscriber.next({ data: { enabled } })
-				}
-			}
-
-			const handleMessage = (message: string) => {
-				try {
-					const enabled = JSON.parse(message)
-					sendStatus(enabled)
-				} catch (error) {
-					this.logger.error(`Error parsing deduplication status message: ${error}`)
-				}
-			}
-
-			const setup = async () => {
-				try {
-					const enabled = await this.cacheManager.get<boolean>('cached:rfid:enable_deduplicate_inbound_epc')
-					sendStatus(enabled)
-					await this.redisService.subscribe('enable_deduplicate_inbound_epc', handleMessage)
-				} catch (error) {
-					this.logger.error(`Error setting up deduplication status stream: ${error}`)
-					if (!subscriber.closed) {
-						subscriber.error(error)
-					}
-				}
-			}
-
-			void setup()
-
-			return () => {
-				this.logger.info('Cleaning up deduplication status stream')
-				void this.redisService.unsubscribe('enable_deduplicate_inbound_epc')
-				subscriber.complete()
-			}
-		})
-	}
-
 	@Public()
 	@Throttle({ default: { limit: 60, ttl: 60_000 } })
 	@RouteHandler({
@@ -305,6 +262,57 @@ export class RFIDController {
 		return job
 	}
 
+	/**
+	 * @deprecated
+	 * @returns
+	 */
+	@Sse('enable-deduplicate-inbound')
+	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF)
+	@UseFilters(HttpExceptionFilter)
+	getIsDeduplicationEnabled(): Observable<any> {
+		return new Observable((subscriber) => {
+			const sendStatus = (enabled: boolean | undefined) => {
+				if (!subscriber.closed) {
+					subscriber.next({ data: { enabled } })
+				}
+			}
+
+			const handleMessage = (message: string) => {
+				try {
+					const enabled = JSON.parse(message)
+					sendStatus(enabled)
+				} catch (error) {
+					this.logger.error(`Error parsing deduplication status message: ${error}`)
+				}
+			}
+
+			const setup = async () => {
+				try {
+					const enabled = await this.cacheManager.get<boolean>('cached:rfid:enable_deduplicate_inbound_epc')
+					sendStatus(enabled)
+					await this.redisService.subscribe('enable_deduplicate_inbound_epc', handleMessage)
+				} catch (error) {
+					this.logger.error(`Error setting up deduplication status stream: ${error}`)
+					if (!subscriber.closed) {
+						subscriber.error(error)
+					}
+				}
+			}
+
+			void setup()
+
+			return () => {
+				this.logger.info('Cleaning up deduplication status stream')
+				void this.redisService.unsubscribe('enable_deduplicate_inbound_epc')
+				subscriber.complete()
+			}
+		})
+	}
+
+	/**
+	 * @deprecated
+	 * @returns
+	 */
 	@RouteHandler({ endpoint: 'enable-deduplicate-inbound', method: HttpMethod.PUT })
 	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF)
 	@UseFilters(HttpExceptionFilter)
@@ -343,7 +351,7 @@ export class RFIDController {
 			new GetScanningEpcsQuery(
 				stockFlow,
 				{
-					page: page,
+					page: page ?? 1,
 					limit: 50
 				},
 				{
@@ -462,14 +470,15 @@ export class RFIDController {
 		endpoint: 'upload-data',
 		method: HttpMethod.POST,
 		statusCode: HttpStatus.CREATED,
-		message: 'common.created'
+		message: 'common.created',
+		exceptionFilter: CsvImportExceptionFilter
 	})
 	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF)
-	@UseInterceptors(FileFieldsInterceptor([{ name: 'files', maxCount: 500 }]))
+	@UseInterceptors(FileFieldsInterceptor([{ name: 'files', maxCount: 500 }], { storage: new CsvMemoryStorage() }))
 	async uploadDataFile(
-		@UploadedFiles(new CsvFileValidationPipe()) files: Array<StorageFile & { buffer: Buffer }>,
+		@UploadedFiles(new CsvFileValidationPipe()) files: Array<StorageFile & CsvImportFile>,
 		@Body(new ZodValidationPipe(uploadDataValidator)) payload: UploadDataDTO
 	) {
-		return await this.importDataQueue.add('UPLOAD_DATA', files, { jobId: payload.station })
+		return await this.commandBus.execute(new ImportCsvDataCommand(files, payload.device_sn))
 	}
 }

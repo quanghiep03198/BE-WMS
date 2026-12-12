@@ -17,6 +17,9 @@ export const FINISHED_GOODS_EPCS_MATCH_COLLECTION = 'finished_goods_epcs_match'
 	writeConcern: { w: 'majority' }
 })
 export class FinishedGoodsEpcMatch {
+	@Prop({ type: Number, min: 0, validate: Number.isSafeInteger })
+	revision?: number
+
 	@Prop({ type: String, required: true })
 	epc: string
 

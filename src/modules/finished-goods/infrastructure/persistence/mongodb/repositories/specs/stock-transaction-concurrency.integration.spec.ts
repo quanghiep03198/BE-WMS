@@ -13,6 +13,7 @@ import { TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterMongoose } from '@nestjs-cls/transactional-adapter-mongoose'
 import mongoose, { Types } from 'mongoose'
 import { randomUUID } from 'node:crypto'
+import { assertIsolatedRuntime } from '../../../../../../../../test/finished-goods/support/isolated-runtime'
 import { DailyMoInventoryLedger, DailyMoInventoryLedgerSchema } from '../../schemas/daily-mo-inventory-ledger.schema'
 import { DailyPoShippingProgress, DailyPoShippingProgressSchema } from '../../schemas/daily-po-shipping-progress.schema'
 import { FinishedGoodsEpc, FinishedGoodsEpcSchema } from '../../schemas/finished-goods-epc.schema'
@@ -22,10 +23,9 @@ import { ShippingProgressMongoRepository } from '../shipping-progress-mongo.repo
 import { StockHistoryOutboxRepository } from '../stock-history-outbox.repository'
 import { StockTransactionMongoRepository } from '../stock-transaction-mongo.repository'
 
-const uri = process.env.STOCK_TX_TEST_MONGO_URI
-const integration = uri ? describe : describe.skip
+const uri = 'mongodb://127.0.0.1:27017,127.0.0.1:27018,127.0.0.1:27019/?replicaSet=fg_test'
 
-integration('StockTransactionMongoRepository concurrent stock flows with MongoDB', () => {
+describe('StockTransactionMongoRepository concurrent stock flows with MongoDB', () => {
 	let connection: mongoose.Connection
 	let finishedGoodsEpcModel: mongoose.Model<any>
 	let manufacturingOrderModel: mongoose.Model<any>
@@ -34,10 +34,14 @@ integration('StockTransactionMongoRepository concurrent stock flows with MongoDB
 	let dailyPoShippingProgressModel: mongoose.Model<any>
 	let inventoryLedgerRepository: InventoryLedgerRepository
 	let stockTransactionRepository: StockTransactionMongoRepository
+	let outboxModel: mongoose.Model<StockHistoryOutbox>
+	const fixtureIds: string[] = []
+	const fixtureEpcs: string[] = []
 
 	beforeAll(async () => {
+		assertIsolatedRuntime()
 		connection = await mongoose
-			.createConnection(uri, { dbName: `stock_flow_concurrency_${randomUUID().replaceAll('-', '')}` })
+			.createConnection(uri, { dbName: `stock_flow_concurrency_${randomUUID().replaceAll('-', '')}_test` })
 			.asPromise()
 
 		connection.model('Department', new mongoose.Schema({ code: String, name: mongoose.Schema.Types.Mixed }))
@@ -68,13 +72,14 @@ integration('StockTransactionMongoRepository concurrent stock flows with MongoDB
 			dailyPoShippingProgressModel,
 			txHost
 		)
-		const outboxModel = connection.model(StockHistoryOutbox.name, StockHistoryOutboxSchema)
+		outboxModel = connection.model(StockHistoryOutbox.name, StockHistoryOutboxSchema)
 		stockTransactionRepository = new StockTransactionMongoRepository(
 			finishedGoodsEpcModel,
 			inventoryLedgerRepository,
 			shippingProgressRepository,
 			txHost,
-			new StockHistoryOutboxRepository(outboxModel)
+			new StockHistoryOutboxRepository(outboxModel),
+			{} as never
 		)
 
 		await Promise.all([
@@ -89,8 +94,27 @@ integration('StockTransactionMongoRepository concurrent stock flows with MongoDB
 
 	afterAll(async () => {
 		if (!connection) return
-		await connection.dropDatabase()
-		await connection.close()
+		try {
+			if (
+				!finishedGoodsEpcModel ||
+				!manufacturingOrderModel ||
+				!purchaseOrderModel ||
+				!dailyMoInventoryLedgerModel ||
+				!dailyPoShippingProgressModel ||
+				!outboxModel
+			)
+				return
+			await Promise.all([
+				finishedGoodsEpcModel.deleteMany({ epc: { $in: fixtureEpcs } }),
+				manufacturingOrderModel.deleteMany({ mo_no: { $in: fixtureIds } }),
+				purchaseOrderModel.deleteMany({ po: { $in: fixtureIds } }),
+				dailyMoInventoryLedgerModel.deleteMany({ mo_no: { $in: fixtureIds } }),
+				dailyPoShippingProgressModel.deleteMany({ po: { $in: fixtureIds } }),
+				outboxModel.deleteMany({ transactionId: { $in: fixtureIds } })
+			])
+		} finally {
+			await connection.close()
+		}
 	})
 
 	it('rejects stale stock-ins that would exceed an MO size order and rolls back EPC changes', async () => {
@@ -272,7 +296,10 @@ integration('StockTransactionMongoRepository concurrent stock flows with MongoDB
 		const other = epcId()
 		await createEpc(other, mo, FinishedGoodsEpcStatus.IN_STOCK, 1)
 		await stockTransactionRepository.recallFromStock(id('RC'), [recallEpc(other, mo)])
-		await finishedGoodsEpcModel.updateOne({ epc }, { $set: { status: FinishedGoodsEpcStatus.SCANNING } })
+		await finishedGoodsEpcModel.updateOne(
+			{ epc },
+			{ $set: { status: FinishedGoodsEpcStatus.SCANNING, previous_status: FinishedGoodsEpcStatus.RECALLED } }
+		)
 		await stockTransactionRepository.stockIn(id('SI'), [stockInEpc(epc, mo)])
 		await stockTransactionRepository.recallFromStock(id('RC'), [recallEpc(epc, mo)])
 		expect((await manufacturingOrderModel.findOne({ mo_no: mo }).lean()).size_ledger['8']).toMatchObject({
@@ -343,11 +370,15 @@ integration('StockTransactionMongoRepository concurrent stock flows with MongoDB
 	})
 
 	function id(prefix: string): string {
-		return `${prefix}-${randomUUID().replaceAll('-', '')}`
+		const value = `${prefix}-${randomUUID().replaceAll('-', '')}`
+		fixtureIds.push(value)
+		return value
 	}
 
 	function epcId(): string {
-		return `303400${randomUUID().replaceAll('-', '').slice(0, 18)}`
+		const value = `303400${randomUUID().replaceAll('-', '').slice(0, 18)}`
+		fixtureEpcs.push(value)
+		return value
 	}
 
 	function getRejectedResult(results: PromiseSettledResult<void>[]): PromiseRejectedResult | undefined {
@@ -450,6 +481,8 @@ integration('StockTransactionMongoRepository concurrent stock flows with MongoDB
 			inbound_device_sn: 'device',
 			inbound_times: inboundTimes,
 			status,
+			...(status === FinishedGoodsEpcStatus.SCANNING &&
+				inboundTimes > 0 && { previous_status: FinishedGoodsEpcStatus.IN_STOCK }),
 			deleted: false,
 			outbound_at: null,
 			storage_location: null

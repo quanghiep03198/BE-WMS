@@ -89,6 +89,9 @@ export class RFIDMatchEntity extends BaseAbstractEntity {
 	@Column({ type: 'nvarchar', length: 50, nullable: true })
 	dept_name: string
 
+	@Column({ type: 'nvarchar', length: 50 })
+	sync_id: string
+
 	constructor(item: Partial<RFIDMatchEntity>) {
 		super()
 		Object.assign(this, item)
