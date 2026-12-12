@@ -4,6 +4,9 @@ method: POST
 body:
   type: formdata
   content:
+    - type: text
+      key: device_sn
+      value: "{{rfid_device_sn}}"
     - type: file
       key: files
       src: ""
