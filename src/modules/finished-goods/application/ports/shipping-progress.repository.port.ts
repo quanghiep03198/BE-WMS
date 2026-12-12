@@ -3,7 +3,7 @@ import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-nu
 export interface IShippingProgressRepository {
 	getPoOutboundProgress(
 		purchaseOrder: string
-	): Promise<Array<{ size_numcode: SizeNumber; order_qty: number; accumulated_qty: number }>>
+	): Promise<Array<{ size_numcode: SizeNumber; order_qty: number; shipped_out_qty: number }>>
 
 	applyShippingProgressForStockOut(
 		transactionId: string,

@@ -19,15 +19,15 @@ import {
 	IStorageLocationRepository,
 	STORAGE_LOCATION_REPOSITORY
 } from '@modules/warehouse/application/ports/storage-location.repository.port'
-import { Inject } from '@nestjs/common'
+import { Inject, Logger } from '@nestjs/common'
 import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
 import { StockInCommand } from './stock-in.command'
 
 @CommandHandler(StockInCommand)
 export class StockInHandler implements ICommandHandler<StockInCommand> {
+	private readonly logger = new Logger(StockInHandler.name)
+
 	constructor(
-		// @InjectPinoLogger(StockInHandler.name)
-		// private readonly logger: PinoLogger,
 		@Inject(FINISHED_GOODS_EPC_REPOSITORY) private readonly finishedGoodsEpcRepository: IFinishedGoodsEpcRepository,
 		@Inject(ORDER_REPOSITORY)
 		private readonly orderRepository: IOrderRepository,

@@ -1,5 +1,5 @@
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import { ManufacturingOrderCapacityExceededError } from '@modules/finished-goods/application/errors/manufacturing-order-capacity-exceeded.error'
+import { ManufacturingOrderCapacityExceededError } from '@modules/finished-goods/application/exceptions/manufacturing-order-capacity-exceeded.exception'
 import {
 	MoInventoryAudit,
 	MoInventoryAuditModel

@@ -20,11 +20,11 @@ export class StockInTransaction extends AggregateRoot {
 	}
 
 	/**
-	 * @description Validates the incoming EPCs against the MO inventory, then raises StockedInEvent.
+	 * @description Kiểm tra các EPC nhập kho so với tồn kho MO, sau đó phát sinh sự kiện StockedInEvent.
 	 * @author quanghiep03198
-	 * @returns the transaction id
-	 * @throws NoEligibleInStockEpcException if there is no EPC to stock in
-	 * @throws ExcessInboundOrderException if any size would exceed the ordered quantity
+	 * @returns {string} Mã giao dịch nhập kho
+	 * @throws {NoEligibleInStockEpcException} nếu không có EPC nào đủ điều kiện để nhập kho
+	 * @throws {ExcessInboundOrderException} nếu số lượng nhập kho vượt quá số lượng sản lượng quy định
 	 */
 	public stockIn(): string {
 		this.assertHasPendingEpcs()
@@ -53,6 +53,8 @@ export class StockInTransaction extends AggregateRoot {
 			})
 		}
 
+		console.log('excessedSizes', excessedSizes)
+
 		if (excessedSizes.length > 0) throw new ExcessInboundOrderException('', { cause: excessedSizes })
 	}
 
@@ -68,8 +70,10 @@ export class StockInTransaction extends AggregateRoot {
 	 * If the size has no progress or an unlimited/unknown order quantity, falls back to -inbound_qty.
 	 */
 	private calculateRemainingQty(progress: MoSizeProgress | undefined, inboundQty: number): number {
+		console.log('progress', progress)
+
 		if (!progress || !Number.isFinite(progress.order_qty)) return -inboundQty
 
-		return progress.order_qty - progress.instock_qty - progress.shipped_out_qty - inboundQty
+		return progress.order_qty - progress.instock_qty - inboundQty
 	}
 }

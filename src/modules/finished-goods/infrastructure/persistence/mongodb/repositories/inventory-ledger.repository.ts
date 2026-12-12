@@ -3,9 +3,6 @@ import {
 	IInventoryLedgerRepository,
 	IPendingInventoryFluctuation
 } from '@modules/finished-goods/application/ports/inventory-ledger.repository.port'
-import { ExcessInboundOrderException } from '@modules/finished-goods/domain/exceptions/excess-order.exception'
-import { InsufficientInventoryException } from '@modules/finished-goods/domain/exceptions/insufficient-inventory.exception'
-import { StockTransactionNotRollbackableException } from '@modules/finished-goods/domain/exceptions/stock-transaction-not-rollbackable.exception'
 import { ElectronicProductCode } from '@modules/finished-goods/domain/value-objects/epc.vo'
 import { Inject, Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
@@ -13,6 +10,8 @@ import { flatten, unflatten } from 'flat'
 import { omitBy, pick, pickBy } from 'lodash'
 import { mongo, type FilterQuery } from 'mongoose'
 
+import { NoManfacturingOrderLedgerUpdatedException } from '@modules/finished-goods/application/exceptions/no-manufacturing-order-ledger-updated.exception'
+import { NoStockTransactionRolledbackException } from '@modules/finished-goods/application/exceptions/no-stock-transaction-rolledback.exception'
 import { IInoutboundTransaction } from '@modules/finished-goods/application/types'
 import {
 	IInventoryAuditRepository,
@@ -110,7 +109,6 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 	): FilterQuery<ManufacturingOrderDocument> {
 		return {
 			mo_no: change.mo_no,
-			factory_code_produce: change.factory_code_produce,
 			factory_shoes_style: change.factory_shoes_style,
 			color_sn: change.color_sn,
 			$expr: { $and: this.createManufacturingOrderQuantityConditions(delta) }
@@ -172,8 +170,9 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 			{ $inc: { ...incrementExpression, revision: 1 } },
 			{ session: this.txHost.tx }
 		)
+
 		if (inventoryUpdate.matchedCount !== 1)
-			throw new ExcessInboundOrderException('Inbound order exceeded the persisted manufacturing-order limit')
+			throw new NoManfacturingOrderLedgerUpdatedException('Failed to update manufacturing order ledger on stock-in')
 
 		const date = format(new Date(), 'yyyy-MM-dd')
 
@@ -232,8 +231,7 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 			bulkWriteMasterFluctuationOperator,
 			bulkWriteConcernSettings
 		)
-		if (inventoryUpdate.matchedCount !== fluctuation.length)
-			throw new InsufficientInventoryException('Insufficient manufacturing-order inventory for ship-out')
+		if (inventoryUpdate.matchedCount !== fluctuation.length) throw new NoManfacturingOrderLedgerUpdatedException()
 
 		await this.inventoryAuditRepository.updateInventoryAuditFluctuation(fluctuation)
 
@@ -264,7 +262,7 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 			{ session: this.txHost.tx }
 		)
 		if (inventoryUpdate.matchedCount !== 1)
-			throw new InsufficientInventoryException('Insufficient manufacturing-order inventory for recall')
+			throw new NoManfacturingOrderLedgerUpdatedException('Insufficient manufacturing-order inventory for recall')
 
 		await this.dailyMoInventoryLedgerModel.updateOne(
 			{ mo_no: pendingInventoryFluctuation.mo_no, date },
@@ -399,7 +397,7 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 			{ session: this.txHost.tx }
 		)
 		if (dailyLedgerUpdate.matchedCount !== 1)
-			throw new StockTransactionNotRollbackableException('Inbound transaction counters are no longer rollbackable')
+			throw new NoStockTransactionRolledbackException('Inbound transaction counters are no longer rollbackable')
 
 		const manufacturingOrderUpdate = await this.manufacturingOrderModel.updateOne(
 			{
@@ -412,7 +410,7 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 			{ session: this.txHost.tx }
 		)
 		if (manufacturingOrderUpdate.matchedCount !== 1)
-			throw new StockTransactionNotRollbackableException('Manufacturing-order counters are no longer rollbackable')
+			throw new NoStockTransactionRolledbackException('Manufacturing-order counters are no longer rollbackable')
 
 		await this.inventoryAuditRepository.updateInventoryAuditFluctuation({
 			mo_no,
@@ -454,7 +452,7 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 			{ session: this.txHost.tx }
 		)
 		if (dailyLedgerUpdate.matchedCount !== 1)
-			throw new StockTransactionNotRollbackableException('Outbound transaction history is no longer rollbackable')
+			throw new NoStockTransactionRolledbackException('Outbound transaction history is no longer rollbackable')
 
 		const purchaseOrderDecrementExpression = changes.reduce<Record<string, mongo.NumericType>>((acc, change) => {
 			for (const [size, { shipped_out_qty }] of Object.entries(change.size_ledger))
@@ -471,7 +469,7 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 			{ session: this.txHost.tx }
 		)
 		if (purchaseOrderUpdate.matchedCount !== 1)
-			throw new StockTransactionNotRollbackableException('Purchase-order counters are no longer rollbackable')
+			throw new NoStockTransactionRolledbackException('Purchase-order counters are no longer rollbackable')
 
 		const manufacturingOrderUpdates = await this.manufacturingOrderModel.bulkWrite(
 			Array.from(decrementExpressionMap, ([manufacturingOrder, decrementExpression]) => ({
@@ -491,7 +489,7 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 			{ session: this.txHost.tx, ordered: false }
 		)
 		if (manufacturingOrderUpdates.matchedCount !== decrementExpressionMap.size)
-			throw new StockTransactionNotRollbackableException('Manufacturing-order counters are no longer rollbackable')
+			throw new NoStockTransactionRolledbackException('Manufacturing-order counters are no longer rollbackable')
 
 		await Promise.all(
 			Array.from(decrementExpressionMap, async ([manufacturingOrder, decrementExpression]) => {

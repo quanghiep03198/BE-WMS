@@ -10,7 +10,7 @@ import { isValidMoSizeProgress, type MoSizeProgress } from './mo-size-progress'
 type PoSizeProgress = {
 	size_numcode: SizeNumber
 	order_qty: number
-	accumulated_qty: number
+	shipped_out_qty: number
 }
 
 type MoSizeInventory = MoSizeProgress & { mo_no: string }
@@ -40,9 +40,7 @@ export class StockOutTransaction extends AggregateRoot {
 	public stockOut(): string {
 		this.assertNoExcessPurchaseOrder()
 		this.assertSufficientMoInventory()
-
 		this.apply(new StockedOutEvent(this.pendingShipOutEpcs))
-
 		return this.id
 	}
 
@@ -52,10 +50,9 @@ export class StockOutTransaction extends AggregateRoot {
 		const excessedSizes = this.poOutboundProgress
 			.map((progress) => {
 				const shipped = shippedBySize.find((item) => progress.size_numcode.isEqual(item.size_numcode))
-
 				return {
 					size_numcode: progress.size_numcode.getValue(),
-					missing_qty: progress.order_qty - progress.accumulated_qty - (shipped?.shipped_out_qty ?? 0)
+					missing_qty: progress.order_qty - progress.shipped_out_qty - (shipped?.shipped_out_qty ?? 0)
 				}
 			})
 			.filter((size) => size.missing_qty < 0)
@@ -71,9 +68,7 @@ export class StockOutTransaction extends AggregateRoot {
 			const inventory = this.moInventories.find(
 				(item) => item.mo_no === mo_no && item.size_numcode.isEqual(size_numcode)
 			)
-
 			if (isValidMoSizeProgress(inventory, 0, shipped_out_qty)) continue
-
 			invalidMoSizes.push({
 				mo_no,
 				size_numcode: size_numcode.getValue(),
@@ -99,7 +94,6 @@ export class StockOutTransaction extends AggregateRoot {
 			this.pendingShipOutEpcs,
 			(epc) => `${epc.getManufacturingOrder()}${MO_SIZE_KEY_SEPARATOR}${epc.getSize()}`
 		)
-
 		return entries(groups).map(([key, epcs]) => {
 			const [mo_no, size] = key.split(MO_SIZE_KEY_SEPARATOR)
 			return { mo_no, size_numcode: new SizeNumber(size), shipped_out_qty: epcs.length }

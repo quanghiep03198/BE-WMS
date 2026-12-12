@@ -49,7 +49,7 @@ export class ShippingProgressMongoRepository implements IShippingProgressReposit
 
 	public async getPoOutboundProgress(
 		purchaseOrder: string
-	): Promise<Array<{ size_numcode: SizeNumber; order_qty: number; accumulated_qty: number }>> {
+	): Promise<Array<{ size_numcode: SizeNumber; order_qty: number; shipped_out_qty: number }>> {
 		const poShippingProgress = await this.poShippingProgress.findOne({ po: purchaseOrder }).lean(true)
 
 		if (!poShippingProgress) return []
@@ -59,7 +59,7 @@ export class ShippingProgressMongoRepository implements IShippingProgressReposit
 			return {
 				size_numcode: new SizeNumber(size),
 				order_qty,
-				accumulated_qty: shipped_out_qty
+				shipped_out_qty
 			}
 		})
 	}

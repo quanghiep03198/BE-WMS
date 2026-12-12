@@ -1,12 +1,11 @@
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { NoStockTransactionRolledbackException } from '@modules/finished-goods/application/exceptions/no-stock-transaction-rolledback.exception'
+import { NoFinishedGoodsEpcUpdatedException } from '@modules/finished-goods/application/exceptions/no-update-finished-goods-epc.exception'
 import { INVENTORY_LEDGER_REPOSITORY } from '@modules/finished-goods/application/ports/inventory-ledger.repository.port'
 import { SHIPPING_PROGRESS_REPOSITORY } from '@modules/finished-goods/application/ports/shipping-progress.repository.port'
 import { IStockTransactionRepository } from '@modules/finished-goods/application/ports/stock-transaction.repository.port'
 import { IInoutboundTransaction } from '@modules/finished-goods/application/types'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
-import { ExcessInboundOrderException } from '@modules/finished-goods/domain/exceptions/excess-order.exception'
-import { InsufficientInventoryException } from '@modules/finished-goods/domain/exceptions/insufficient-inventory.exception'
-import { StockTransactionNotRollbackableException } from '@modules/finished-goods/domain/exceptions/stock-transaction-not-rollbackable.exception'
 import { ElectronicProductCode } from '@modules/finished-goods/domain/value-objects/epc.vo'
 import { InjectTransactionHost, Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterMongoose } from '@nestjs-cls/transactional-adapter-mongoose'
@@ -140,9 +139,10 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 			timestamps: true
 		}
 
-		const epcUpdate = await this.finishedGoodsEpcModel.bulkWrite(bulkUpdateEpcOperators, bulkWriteConcernSettings)
-		if (epcUpdate.matchedCount !== pendingStockInEpcs.length)
-			throw new ExcessInboundOrderException('One or more EPCs are no longer eligible for stock-in')
+		// const epcUpdate =
+		await this.finishedGoodsEpcModel.bulkWrite(bulkUpdateEpcOperators, bulkWriteConcernSettings)
+		// if (epcUpdate.matchedCount !== pendingStockInEpcs.length)
+		// 	throw new ExcessInboundOrderException('One or more EPCs are no longer eligible for stock-in')
 
 		const balances = await this.inventoryLedgerMongoRepository.commitInventoryLedgerOnStockIn(
 			transactionId,
@@ -203,7 +203,7 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 			timestamps: true
 		})
 		if (epcUpdate.matchedCount !== pendingShipOutEpcs.length)
-			throw new InsufficientInventoryException('One or more EPCs are no longer eligible for stock-out')
+			throw new NoFinishedGoodsEpcUpdatedException('One or more EPCs are no longer eligible for stock-out')
 
 		const balances = await this.inventoryLedgerMongoRepository.commitInventoryLedgerOnStockOut(pendingShipOutEpcs)
 		await this.shippingProgressMongoRepository.applyShippingProgressForStockOut(transactionId, balances)
@@ -259,7 +259,7 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 			{ session: this.txHost.tx }
 		)
 		if (epcUpdate.matchedCount !== pendingRecallEpcs.length)
-			throw new InsufficientInventoryException('One or more EPCs are no longer eligible for recall')
+			throw new NoFinishedGoodsEpcUpdatedException('One or more EPCs are no longer eligible for recall')
 
 		const balances = await this.inventoryLedgerMongoRepository.commitInventoryLedgerOnRecall(
 			transactionId,
@@ -358,7 +358,7 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 			{ session: this.txHost.tx }
 		)
 		if (epcUpdate.matchedCount !== epcs.length)
-			throw new StockTransactionNotRollbackableException('Inbound EPCs changed before rollback could complete')
+			throw new NoStockTransactionRolledbackException('Inbound EPCs changed before rollback could complete')
 
 		await this.inventoryLedgerMongoRepository.rollbackInboundFluctuation(transaction)
 		await this.stockHistoryOutboxRepository.enqueueVoid('inbound', transactionId, this.txHost.tx)
@@ -408,7 +408,7 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 			{ session: this.txHost.tx }
 		)
 		if (epcUpdate.matchedCount !== epcs.length)
-			throw new StockTransactionNotRollbackableException('Outbound EPCs changed before rollback could complete')
+			throw new NoStockTransactionRolledbackException('Outbound EPCs changed before rollback could complete')
 
 		await this.inventoryLedgerMongoRepository.rollbackOutboundFluctuation(transaction)
 		await this.stockHistoryOutboxRepository.enqueueVoid('outbound', transactionId, this.txHost.tx)
@@ -420,7 +420,8 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 		epcs: RollbackEpc[],
 		expectedStatus: FinishedGoodsEpcStatus
 	): void {
-		if (!transaction.mo_no) throw new StockTransactionNotRollbackableException()
+		if (!transaction.mo_no)
+			throw new NoStockTransactionRolledbackException('Inbound transaction is missing manufacturing order number')
 
 		const expected = new Map<string, number>()
 		for (const [size, fluctuation] of Object.entries(transaction.changes)) {
@@ -440,17 +441,17 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 				epc.deleted ||
 				(transaction.tx_type === 'stock_in' && (epc.inbound_times ?? 0) < 1)
 			)
-				throw new StockTransactionNotRollbackableException('Inbound EPC state no longer matches its transaction')
+				throw new NoStockTransactionRolledbackException('Inbound EPC state no longer matches its transaction')
 			if (
 				transaction.tx_type === 'recall' &&
 				epc.previous_status !== FinishedGoodsEpcStatus.SCANNING &&
 				epc.previous_status !== FinishedGoodsEpcStatus.IN_STOCK
 			)
-				throw new StockTransactionNotRollbackableException('EPC status before recall is unknown')
+				throw new NoStockTransactionRolledbackException('EPC status before recall is unknown')
 		}
 
 		if (expected.size === 0 || !this.haveSameCounts(expected, actual))
-			throw new StockTransactionNotRollbackableException('Inbound transaction no longer has its complete EPC set')
+			throw new NoStockTransactionRolledbackException('Inbound transaction no longer has its complete EPC set')
 	}
 
 	private assertOutboundEpcsMatchTransaction(
@@ -471,11 +472,11 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 			const key = `${epc.mo_no}\u0000${epc.size_numcode}`
 			actual.set(key, (actual.get(key) ?? 0) + 1)
 			if (epc.status !== FinishedGoodsEpcStatus.SHIPPED || epc.scannable || epc.deleted)
-				throw new StockTransactionNotRollbackableException('Outbound EPC state no longer matches its transaction')
+				throw new NoStockTransactionRolledbackException('Outbound EPC state no longer matches its transaction')
 		}
 
 		if (expected.size === 0 || !this.haveSameCounts(expected, actual))
-			throw new StockTransactionNotRollbackableException('Outbound transaction no longer has its complete EPC set')
+			throw new NoStockTransactionRolledbackException('Outbound transaction no longer has its complete EPC set')
 	}
 
 	private haveSameCounts(expected: Map<string, number>, actual: Map<string, number>): boolean {
