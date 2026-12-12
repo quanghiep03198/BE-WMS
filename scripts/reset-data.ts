@@ -7,7 +7,7 @@ import { MssqlManager } from '../migrations/libs/mssql'
 import { getArgs } from '../migrations/utils/get-args'
 import { Logger } from '../migrations/utils/logger'
 
-const args = getArgs({ mongoDbName: { type: 'string' }, mo: { type: 'string' }, date: { type: 'string' } })
+const args = getArgs({ mongoDbName: { type: 'string' }, mo: { type: 'string' } })
 
 async function main() {
 	const logger = new Logger()
@@ -39,30 +39,32 @@ async function main() {
 				.distinct('po', { scannable: false, mo_no: args.mo, status: 'shipped' }, { session })
 			// * Reset shipping progress for the related purchase orders
 
-			const [{ shipping_progress: shippingProgress }] = await mongoManager
-				.getRepository('purchase_orders')
-				.aggregate(
-					[
-						{
-							$match: { po: { $in: purchaseOrders } }
-						},
-						{
-							$project: {
-								_id: 0,
-								po: 1,
-								shipping_progress: {
-									$arrayToObject: {
-										$map: {
-											input: {
-												$objectToArray: '$shipping_progress'
-											},
-											as: 'size',
-											in: {
-												k: '$$size.k',
-												v: {
-													order_qty: '$$size.v.order_qty',
-													shipped_out_qty: {
-														$literal: 0
+			if (purchaseOrders.length > 0) {
+				const [{ shipping_progress: shippingProgress }] = await mongoManager
+					.getRepository('purchase_orders')
+					.aggregate(
+						[
+							{
+								$match: { po: { $in: purchaseOrders } }
+							},
+							{
+								$project: {
+									_id: 0,
+									po: 1,
+									shipping_progress: {
+										$arrayToObject: {
+											$map: {
+												input: {
+													$objectToArray: '$shipping_progress'
+												},
+												as: 'size',
+												in: {
+													k: '$$size.k',
+													v: {
+														order_qty: '$$size.v.order_qty',
+														shipped_out_qty: {
+															$literal: 0
+														}
 													}
 												}
 											}
@@ -70,15 +72,19 @@ async function main() {
 									}
 								}
 							}
-						}
-					],
-					{ session }
-				)
-				.toArray()
+						],
+						{ session }
+					)
+					.toArray()
 
-			await mongoManager
-				.getRepository('purchase_orders')
-				.updateOne({ po: { $in: purchaseOrders } }, { $set: { shipping_progress: shippingProgress } }, { session })
+				await mongoManager
+					.getRepository('purchase_orders')
+					.updateOne(
+						{ po: { $in: purchaseOrders } },
+						{ $set: { shipping_progress: shippingProgress } },
+						{ session }
+					)
+			}
 
 			const [{ size_ledger: masterInventoryVariation }] = await mongoManager
 				.getRepository('manufacturing_orders')
