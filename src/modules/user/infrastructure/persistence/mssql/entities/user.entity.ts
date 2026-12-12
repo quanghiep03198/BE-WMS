@@ -1,6 +1,5 @@
 import { DATABASE_SYSCLOUD } from '@databases/constants'
 import { BaseAbstractEntity } from '@modules/_base/base.abstract.entity'
-import 'dotenv/config'
 import { Column, Entity, Index } from 'typeorm'
 
 @Entity('ts_user', { database: DATABASE_SYSCLOUD })
