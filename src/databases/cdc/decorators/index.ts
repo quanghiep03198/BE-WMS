@@ -27,6 +27,8 @@ export interface CdcHandlerOptions {
 	lockTtlMs?: number
 
 	originMarkerColumn?: string // Only specify if the table has a Saga that writes back
+
+	replayableEchoMarkers?: boolean
 }
 
 export function CdcHandler(options: CdcHandlerOptions): ClassDecorator {

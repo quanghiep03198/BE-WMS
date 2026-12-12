@@ -67,6 +67,26 @@ export class CdcEchoRegistryService {
 		return deleted > 0
 	}
 
+	async findOrigins(
+		dataSourceToken: string,
+		schema: string,
+		sourceName: string,
+		originIds: string[]
+	): Promise<Set<string>> {
+		const ids = [...new Set(originIds)]
+		const echoes = new Set<string>()
+		for (let i = 0; i < ids.length; i += PIPELINE_CHUNK_SIZE) {
+			const part = ids.slice(i, i + PIPELINE_CHUNK_SIZE)
+			const pipeline = this.redis.pipeline()
+			for (const originId of part) pipeline.exists(getCdcEchoKey(dataSourceToken, schema, sourceName, originId))
+			const results = await this.execOrThrow(pipeline)
+			results.forEach((value, index) => {
+				if (value === 1) echoes.add(part[index])
+			})
+		}
+		return echoes
+	}
+
 	/**
 	 * @description Batch version of `consumeIfOrigin`: consumes many origin markers through Redis pipelines.
 	 * @returns The set of origin ids that had a marker (i.e. rows that are echoes of our own writes).
@@ -98,7 +118,7 @@ export class CdcEchoRegistryService {
 
 	private async execOrThrow(pipeline: ReturnType<Redis['pipeline']>): Promise<unknown[]> {
 		const results = await pipeline.exec()
-		if (!results) return []
+		if (!results) throw new Error('CDC echo pipeline failed')
 		return results.map(([error, value]) => {
 			if (error) throw error
 			return value

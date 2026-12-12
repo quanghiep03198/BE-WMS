@@ -33,17 +33,24 @@ const NET_CHANGES_CACHE_TTL_MS = 60_000
 const WINDOW_ROWS = 20_000
 
 /** Chỉ xóa lock nếu mình vẫn là chủ sở hữu. */
-const RELEASE_LOCK_SCRIPT = `if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0`
+const RELEASE_LOCK_SCRIPT = /* lua */ `if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0`
+const SAVE_CHECKPOINT_SCRIPT = /* lua */ `
+if redis.call('get', KEYS[1]) ~= ARGV[1] then return 0 end
+redis.call('set', KEYS[2], ARGV[2])
+return 1`
 
 /**
  * Gia hạn lock nếu mình vẫn là chủ sở hữu. Nếu lock đã hết hạn và chưa ai lấy (query đọc lâu hơn TTL)
  * thì lấy lại luôn thay vì bỏ lượt poll, tránh vòng lặp "đọc xong -> mất lock -> bỏ -> đọc lại".
  * Lock đang do instance khác giữ thì trả về 0.
  */
-const RENEW_LOCK_SCRIPT = `
+const RENEW_LOCK_SCRIPT = /* lua */ `
 local current = redis.call('get', KEYS[1])
 if current == ARGV[1] then return redis.call('pexpire', KEYS[1], ARGV[2]) end
 if not current then redis.call('set', KEYS[1], ARGV[1], 'PX', ARGV[2]) return 1 end
+return 0`
+const RENEW_OWNED_LOCK_SCRIPT = `
+if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('pexpire', KEYS[1], ARGV[2]) end
 return 0`
 
 interface FilteredRecord {
@@ -51,6 +58,7 @@ interface FilteredRecord {
 	row: Record<string, any>
 	lsn: Buffer
 	commandId: Buffer
+	sequence?: Buffer
 }
 
 interface PollLock {
@@ -141,14 +149,17 @@ export class CdcWatcherService {
 		const range = await this.getLsnRange(
 			dataSource,
 			captureInstance,
-			lastLsnHex ? Buffer.from(lastLsnHex, 'hex') : null
+			lastLsnHex ? Buffer.from(lastLsnHex, 'hex') : null,
+			options.replayableEchoMarkers
 		)
 		if (!range) return 'idle' // chưa có thay đổi mới
 		const { fromLsn } = range
 		const { toLsn, hasMore } = await this.resolveWindow(dataSource, captureInstance, fromLsn, range.maxLsn)
 		const outcome: CdcPollOutcome = hasMore ? 'more' : 'idle'
 
-		const supportsNetChanges = await this.getSupportsNetChanges(dataSource, options.dataSourceToken, captureInstance)
+		const supportsNetChanges =
+			!options.replayableEchoMarkers &&
+			(await this.getSupportsNetChanges(dataSource, options.dataSourceToken, captureInstance))
 
 		const originColumnSelect = options.originMarkerColumn
 			? `*, sys.fn_cdc_has_column_changed('${captureInstance}', '${options.originMarkerColumn}', __$update_mask) AS __origin_changed`
@@ -157,7 +168,9 @@ export class CdcWatcherService {
 		const rowFilterOption = supportsNetChanges ? 'all with mask' : 'all'
 
 		const rawChanges: Record<string, any>[] = await dataSource.query(
-			`SELECT ${originColumnSelect} FROM cdc.fn_cdc_get_${changeFunction}_${captureInstance}(@0, @1, '${rowFilterOption}')`,
+			`SELECT ${originColumnSelect} FROM cdc.fn_cdc_get_${changeFunction}_${captureInstance}(@0, @1, '${rowFilterOption}')${
+				options.replayableEchoMarkers ? ' ORDER BY __$start_lsn, __$seqval' : ''
+			}`,
 			[fromLsn, toLsn]
 		)
 
@@ -169,7 +182,7 @@ export class CdcWatcherService {
 			if (signal?.aborted) return 'idle'
 
 			// Mất lock (hết hạn hoặc bị lấy mất) thì dừng, không lưu checkpoint.
-			if (!(await this.renewLock(lock))) {
+			if (!(await this.renewLock(lock, options.replayableEchoMarkers))) {
 				this.logger.warn(`Lost CDC lock for ${options.dataSourceToken}.${tableLabel}, aborting this poll`)
 				return 'busy'
 			}
@@ -180,11 +193,35 @@ export class CdcWatcherService {
 
 			if (records.length > 0) {
 				handled += records.length
-				await this.processGroups(instance, tableLabel, options.dataSourceToken, groupCdcChanges(records))
+				if (options.replayableEchoMarkers) {
+					for (const { operation, row, lsn, sequence } of records) {
+						if (signal?.aborted) return 'idle'
+						if (!(await this.renewLock(lock, true))) return 'busy'
+						if (!Buffer.isBuffer(sequence) || !sequence.length) throw new Error('CDC sequence is missing')
+						await instance.handle({
+							table: tableLabel,
+							changes: [{ operation, data: [row], lsn: lsn.toString('hex'), sequence: sequence.toString('hex') }]
+						})
+					}
+				} else {
+					await this.processGroups(instance, tableLabel, options.dataSourceToken, groupCdcChanges(records))
+				}
 			}
 		}
 
-		await this.redis.set(checkpointKey, toLsn.toString('hex'))
+		if (options.replayableEchoMarkers) {
+			const saved = await this.redis.eval(
+				SAVE_CHECKPOINT_SCRIPT,
+				2,
+				lock.key,
+				checkpointKey,
+				lock.token,
+				toLsn.toString('hex')
+			)
+			if (saved !== 1) return 'busy'
+		} else {
+			await this.redis.set(checkpointKey, toLsn.toString('hex'))
+		}
 
 		if (rawChanges.length > 0) {
 			this.logger.log(
@@ -220,22 +257,29 @@ export class CdcWatcherService {
 					operation: this.mapOperation(__$operation),
 					row: data,
 					lsn: __$start_lsn,
-					commandId: __$command_id
+					commandId: __$command_id,
+					sequence: __$seqval
 				},
 				originId
 			})
 		}
 
 		const originIds = [...new Set(candidates.flatMap(({ originId }) => (originId ? [originId] : [])))]
-		const echoes =
-			originIds.length > 0
-				? await this.echoRegistry.consumeManyIfOrigin(
+		const echoes = originIds.length
+			? options.replayableEchoMarkers
+				? await this.echoRegistry.findOrigins(
 						options.dataSourceToken,
 						options.schema,
 						options.sourceName,
 						originIds
 					)
-				: new Set<string>()
+				: await this.echoRegistry.consumeManyIfOrigin(
+						options.dataSourceToken,
+						options.schema,
+						options.sourceName,
+						originIds
+					)
+			: new Set<string>()
 
 		const records: FilteredRecord[] = []
 		let skipped = 0
@@ -297,7 +341,8 @@ export class CdcWatcherService {
 	private async getLsnRange(
 		dataSource: DataSource,
 		captureInstance: string,
-		lastLsn: Buffer | null
+		lastLsn: Buffer | null,
+		requireCompleteHistory = false
 	): Promise<{ fromLsn: Buffer; maxLsn: Buffer } | null> {
 		const [row] = lastLsn
 			? await dataSource.query(
@@ -314,6 +359,7 @@ export class CdcWatcherService {
 
 		let fromLsn: Buffer = row.next_lsn ?? minLsn
 		if (Buffer.compare(fromLsn, minLsn) < 0) {
+			if (requireCompleteHistory) throw new Error('CDC checkpoint is older than the retention window')
 			this.logger.warn(
 				`Checkpoint of ${captureInstance} is older than the CDC retention window; resuming from min LSN (changes may have been cleaned up)`
 			)
@@ -353,8 +399,9 @@ export class CdcWatcherService {
 		return { toLsn: windowEnd, hasMore: Buffer.compare(windowEnd, maxLsn) < 0 }
 	}
 
-	private async renewLock({ key, token, ttlMs }: PollLock): Promise<boolean> {
-		return (await this.redis.eval(RENEW_LOCK_SCRIPT, 1, key, token, ttlMs)) === 1
+	private async renewLock({ key, token, ttlMs }: PollLock, requireOwnership = false): Promise<boolean> {
+		const script = requireOwnership ? RENEW_OWNED_LOCK_SCRIPT : RENEW_LOCK_SCRIPT
+		return (await this.redis.eval(script, 1, key, token, ttlMs)) === 1
 	}
 
 	private async releaseLock({ key, token }: PollLock): Promise<void> {

@@ -41,7 +41,7 @@ export function groupCdcChanges<TRow>(records: RawCdcRecord<TRow>[]): CdcChangeG
 			continue
 		}
 
-		const key = `${toIdString(rec.commandId)}:${rec.operation}`
+		const key = `${rec.lsn.toString('hex')}:${toIdString(rec.commandId)}:${rec.operation}`
 		addToGroup(groups, key, rec)
 	}
 

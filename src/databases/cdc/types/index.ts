@@ -56,6 +56,7 @@ export interface CdcChangeGroup<TRow = any> {
 	operation: CdcOperation
 	data: TRow[]
 	lsn: string // hex string, ví dụ: '00016add0002e97e0013'
+	sequence?: string
 }
 
 export interface CdcChangeHandler<TRow = any> {
