@@ -57,7 +57,7 @@ export async function runEpcMatchStep(
 		const sql = /* SQL */ `
 			SELECT ${options.maxRows !== undefined ? 'TOP (CAST(@maxRows AS int)) ' : ''}EPC_Code AS epc, ISNULL(mo_no_actual, mo_no) AS mo_no,
 				shoestyle_codefactory AS factory_shoes_style, cust_shoestyle AS cust_shoes_style,
-				factory_code_produce, wuerp_vnrd.dbo.NORMALIZE_SIZE_NUMBER(size_numcode) AS size_numcode, color_sn
+				factory_code_produce, size_numcode, color_sn
 			FROM DV_DATA_LAKE.dbo.dv_rfidmatchmst_cust
 			WHERE ISNULL(mo_no_actual, mo_no) IN (${placeholders})
 			${options.maxRows !== undefined ? 'ORDER BY EPC_Code' : ''};
@@ -140,7 +140,10 @@ export async function runEpcMatchStep(
 					operations.push({
 						updateOne: {
 							filter: { epc, mo_no },
-							update: { $set: fields, $setOnInsert: { created_at: now } },
+							update: {
+								$set: { ...fields, size_numcode: fields.size_numcode.split('/').at(-1) },
+								$setOnInsert: { created_at: now }
+							},
 							upsert: true
 						}
 					})

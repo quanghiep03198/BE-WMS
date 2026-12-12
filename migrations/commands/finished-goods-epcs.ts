@@ -440,7 +440,7 @@ async function runFinishedGoodsEpcStepWithLock(
 									...document,
 									factory_shoes_style: requiredText(document.factory_shoes_style, 'factory_shoes_style'),
 									color_sn: requiredText(document.color_sn, 'color_sn'),
-									size_numcode: requiredText(document.size_numcode, 'size_numcode'),
+									size_numcode: requiredText(document.size_numcode, 'size_numcode').split('/').at(-1),
 									previous_status: document.status,
 									previous_storage_location: document.storage_location,
 									created_at: document.updated_at,
