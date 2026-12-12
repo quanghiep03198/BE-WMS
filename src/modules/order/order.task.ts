@@ -134,7 +134,7 @@ export class OrderTask {
 									[`size_ledger.${size}.total_return_tx`]: 0,
 									[`size_ledger.${size}.shipped_out_qty`]: 0
 								}),
-								{}
+								{ revision: 1 }
 							)
 						},
 						upsert: true

@@ -55,6 +55,9 @@ export const MANUFACTURING_ORDERS_COLLECTION = 'manufacturing_orders'
 	writeConcern: { w: 'majority' }
 })
 export class ManufacturingOrder {
+	@Prop({ type: Number, min: 0, validate: Number.isSafeInteger })
+	revision?: number
+
 	@Prop({ type: String, requried: true })
 	mo_no: string
 

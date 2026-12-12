@@ -1,4 +1,5 @@
 ﻿import { env } from '@common/utils'
+import { DATABASE_ERP } from '@databases/constants'
 
 export default (() => {
 	const isDev = env<string>('DB_HOST') === env<string>('TENANT_DEV')
@@ -67,6 +68,9 @@ export default (() => {
                AND a.isactive = 'Y'
       ORDER BY aa.mo_noseq;
       `
+
+	if (process.env.NODE_ENV === 'test' && process.env.WMS_TEST_ERP_DATABASE !== undefined)
+		return sql.replace(/wuerp_vnrd/g, DATABASE_ERP)
 
 	if (!isDev) return sql
 

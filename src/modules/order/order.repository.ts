@@ -1,5 +1,6 @@
 import { SuperJson } from '@common/utils'
 import { DATA_SOURCE_ERP, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
 import { Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { InjectDataSource } from '@nestjs/typeorm'
@@ -43,6 +44,14 @@ export class OrderRepository implements IOrderRepository {
 		return await this.manufacturingOrderModel
 			.findOne({ mo_no: manufacturingOrder })
 			.lean<ManufacturingOrderDocument>(true)
+	}
+
+	public async getManyManufacturingOrders(
+		manufacturingOrders: Array<string>
+	): Promise<Array<ManufacturingOrderDocument>> {
+		return await this.manufacturingOrderModel
+			.find({ mo_no: { $in: manufacturingOrders } })
+			.lean<Array<ManufacturingOrderDocument>>(true)
 	}
 
 	public async searchManufacturingOrder(searchTerm: string): Promise<Array<Record<'mo_no', string>>> {
@@ -122,7 +131,7 @@ export class OrderRepository implements IOrderRepository {
 	public async getManufacturingOrderInventory(
 		manufacturingOrder: string
 	): ReturnType<IOrderRepository['getManufacturingOrderInventory']> {
-		return this.manufacturingOrderModel
+		const result = await this.manufacturingOrderModel
 			.aggregate<{
 				mo_no: string
 				size_numcode: string
@@ -166,6 +175,14 @@ export class OrderRepository implements IOrderRepository {
 				}
 			])
 			.read('primary')
+
+		return result.map((item) => ({
+			mo_no: item.mo_no,
+			size_numcode: new SizeNumber(item.size_numcode),
+			order_qty: item.order_qty,
+			instock_qty: item.instock_qty,
+			shipped_out_qty: item.shipped_out_qty
+		}))
 	}
 
 	public async getOnePurchaseOrder(purchaseOrder: string): Promise<LeanDocument<PurchaseOrderDocument>> {

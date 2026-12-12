@@ -1,3 +1,4 @@
+import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
 import { LeanDocument } from 'mongoose'
 import { ManufacturingOrderDocument } from './schemas/manufacturing-order.schema'
 import { PurchaseOrderDocument } from './schemas/purchase-order.schema'
@@ -38,6 +39,12 @@ export interface IOrderRepository {
 	getOneRawManufacturingOrder(manufacturingOrder: string, moSeq?: string): Promise<TManufacturingOrder>
 
 	/**
+	 * @description Get multiple manufacturing orders by their identifiers from MongoDB.
+	 * @param manufacturingOrders
+	 */
+	getManyManufacturingOrders(manufacturingOrders: Array<string>): Promise<Array<ManufacturingOrderDocument>>
+
+	/**
 	 * @description Get one manufacturing order by its identifier from MongoDB.
 	 * @param manufacturingOrder
 	 */
@@ -53,10 +60,14 @@ export interface IOrderRepository {
 	 * @description Get the inventory of a manufacturing order by its identifier from MongoDB.
 	 * @param manufacturingOrder
 	 */
-	getManufacturingOrderInventory(
-		manufacturingOrder: string
-	): Promise<
-		Array<{ mo_no: string; size_numcode: string; order_qty: number; instock_qty: number; shipped_out_qty: number }>
+	getManufacturingOrderInventory(manufacturingOrder: string): Promise<
+		Array<{
+			mo_no: string
+			size_numcode: SizeNumber
+			order_qty: number
+			instock_qty: number
+			shipped_out_qty: number
+		}>
 	>
 
 	/**

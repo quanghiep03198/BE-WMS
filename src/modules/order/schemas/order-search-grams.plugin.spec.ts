@@ -84,7 +84,11 @@ describeMongo('order search on local MongoDB', () => {
 			[po, 'po']
 		] as const) {
 			expect(await model.countDocuments({ search_ngrams: { $exists: false } })).toBe(0)
-			for await (const doc of (model as mongoose.Model<any>).find().select(`+search_ngrams ${field}`).lean().cursor()) {
+			for await (const doc of (model as mongoose.Model<any>)
+				.find()
+				.select(`+search_ngrams ${field}`)
+				.lean()
+				.cursor()) {
 				expect(doc.search_ngrams).toEqual(orderSearchGrams(doc[field]))
 			}
 		}
