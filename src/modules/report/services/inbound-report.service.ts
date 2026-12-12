@@ -22,7 +22,6 @@ import { format } from 'date-fns'
 import { Workbook } from 'exceljs'
 import { LeanDocument } from 'mongoose'
 import { I18nContext, I18nService } from 'nestjs-i18n'
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { DataSource } from 'typeorm'
 import { DailyMoInventoryLedger } from '../../finished-goods/infrastructure/persistence/mongodb/schemas/daily-mo-inventory-ledger.schema'
 import { IInboundHistory, IInboundReportResponse } from '../interfaces'
@@ -31,7 +30,6 @@ import inboundHistoryQuery from '../sql/inbound-history.sql'
 @Injectable()
 export class InboundReportService {
 	constructor(
-		@InjectPinoLogger(InboundReportService.name) private readonly logger: PinoLogger,
 		@InjectDataSource(DATA_SOURCE_DATA_LAKE) private readonly dataSource: DataSource,
 		@InjectModel(DailyMoInventoryLedger.name, DATA_WAREHOUSE_CONNECTION)
 		private readonly dailyMoInventoryLedgerModel: DailyMoInventoryLedgerModel,
@@ -43,8 +41,6 @@ export class InboundReportService {
 	) {}
 
 	public async getDailyInventoryLedger(date: string): Promise<IInboundReportResponse> {
-		this.logger.debug(date)
-
 		const docs = await this.dailyMoInventoryLedgerModel
 			.find({
 				date,
