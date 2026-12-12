@@ -64,9 +64,9 @@ import { ScheduleTasks } from './tasks'
 				configService.getOrThrow<Params>(LOGGER_CONFIG_TOKEN)
 		}),
 		ConfigModule.forRoot({
-			envFilePath: ['.env'],
 			isGlobal: true,
 			load: AppConfig.load(),
+			envFilePath: process.env.NODE_ENV === 'test' ? '.env.test.local' : '.env',
 			cache: true,
 			validate: AppConfig.validate
 		}),
