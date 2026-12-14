@@ -10,7 +10,7 @@ export default registerAs(MONGODB_CONFIG_TOKEN, (): MongooseModuleOptions => ({
 	dbName: env('MONGO_DB_NAME', { fallbackValue: 'data_warehouse' }),
 	replicaSet: env('MONGO_REPLICA_SET', { fallbackValue: 'rs0' }),
 	maxPoolSize: 24,
-	readPreference: 'secondaryPreferred', // * Prefer reading from secondary nodes in a replica set.
+	readPreference: 'primary', // * Prefer reading from secondary nodes in a replica set.
 	// sanitizeFilter: true,
 	writeConcern: {
 		/**
