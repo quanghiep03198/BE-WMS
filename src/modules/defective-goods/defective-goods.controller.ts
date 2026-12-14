@@ -60,7 +60,7 @@ export class DefectiveGoodsController {
 		method: HttpMethod.GET,
 		statusCode: HttpStatus.OK
 	})
-	@RequireAuthorized(UserRole.MANAGER, UserRole.DG_WAREHOUSE_STAFF)
+	@RequireAuthorized(UserRole.MANAGER, UserRole.DG_WAREHOUSE_STAFF, UserRole.IE_STAFF)
 	public async get(
 		@Query(new ZodValidationPipe(filterQueryDTO), new DefaultValuePipe({ page: 1, limit: 10 }))
 		filterQueries: FilterQueryDTO
