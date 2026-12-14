@@ -1,6 +1,6 @@
 import { generateShortId } from '@common/utils/short-id.util'
 import {
-	FINISHED_GOODS_RMDBS_REPOSITORY,
+	FINISHED_GOODS_AUDIT_REPOSITORY,
 	IFinishedGoodsAuditRepository
 } from '@modules/finished-goods/application/ports/finished-goods-audit.repository.port'
 import { UpsertEpcsMatchData } from '@modules/finished-goods/domain/types'
@@ -20,7 +20,7 @@ export class ThirdPartyApiService {
 		@InjectPinoLogger(ThirdPartyApiService.name)
 		private readonly logger: PinoLogger,
 		@Inject(ORDER_REPOSITORY) private readonly orderRepository: IOrderRepository,
-		@Inject(FINISHED_GOODS_RMDBS_REPOSITORY)
+		@Inject(FINISHED_GOODS_AUDIT_REPOSITORY)
 		private readonly finishedGoodsAuditRepository: IFinishedGoodsAuditRepository,
 		private readonly httpService: HttpService
 	) {}

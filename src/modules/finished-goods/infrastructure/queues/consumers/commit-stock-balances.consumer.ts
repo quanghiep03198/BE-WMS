@@ -1,7 +1,7 @@
 import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
 import { MssqlQueueGuard } from '@databases/mssql-availability/mssql-queue-guard.service'
 import {
-	FINISHED_GOODS_RMDBS_REPOSITORY,
+	FINISHED_GOODS_AUDIT_REPOSITORY,
 	IFinishedGoodsAuditRepository
 } from '@modules/finished-goods/application/ports/finished-goods-audit.repository.port'
 import { Processor, WorkerHost } from '@nestjs/bullmq'
@@ -13,7 +13,7 @@ import { StationNO } from '../../../domain/utils'
 @Processor(COMMIT_STOCK_BALANCES_QUEUE)
 export class CommitStockBalancesConsumer extends WorkerHost {
 	constructor(
-		@Inject(FINISHED_GOODS_RMDBS_REPOSITORY) private readonly repository: IFinishedGoodsAuditRepository,
+		@Inject(FINISHED_GOODS_AUDIT_REPOSITORY) private readonly repository: IFinishedGoodsAuditRepository,
 		private readonly guard: MssqlQueueGuard
 	) {
 		super()

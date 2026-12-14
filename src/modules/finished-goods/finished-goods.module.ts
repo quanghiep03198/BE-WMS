@@ -12,7 +12,7 @@ import { PinoLogger } from 'nestjs-pino'
 import { PurchaseOrder } from '../order/schemas/purchase-order.schema'
 import { ThirdPartyApiModule } from '../third-party-api/third-party-api.module'
 import { FinishedGoodsCommandHandlers } from './application/commands'
-import { FINISHED_GOODS_RMDBS_REPOSITORY } from './application/ports/finished-goods-audit.repository.port'
+import { FINISHED_GOODS_AUDIT_REPOSITORY } from './application/ports/finished-goods-audit.repository.port'
 import { FINISHED_GOODS_EPC_REPOSITORY } from './application/ports/finished-goods-epc.repository.port'
 import { INVENTORY_LEDGER_REPOSITORY } from './application/ports/inventory-ledger.repository.port'
 import { MO_SWAP_UNIT_OF_WORK } from './application/ports/mo-swap-unit-of-work.port'
@@ -216,7 +216,7 @@ import { FinishedGoodsGateway } from './presentation/gateways/finished-goods.gat
 			useClass: MongoEpcChangeStreamFactory
 		},
 		{
-			provide: FINISHED_GOODS_RMDBS_REPOSITORY,
+			provide: FINISHED_GOODS_AUDIT_REPOSITORY,
 			useClass: FinishedGoodsAuditRepository
 		},
 		{
@@ -235,7 +235,7 @@ import { FinishedGoodsGateway } from './presentation/gateways/finished-goods.gat
 		INVENTORY_LEDGER_REPOSITORY,
 		SHIPPING_PROGRESS_REPOSITORY,
 		STOCK_TX_REPOSITORY,
-		FINISHED_GOODS_RMDBS_REPOSITORY
+		FINISHED_GOODS_AUDIT_REPOSITORY
 	]
 })
 export class FinishedGoodsModule implements OnModuleInit {

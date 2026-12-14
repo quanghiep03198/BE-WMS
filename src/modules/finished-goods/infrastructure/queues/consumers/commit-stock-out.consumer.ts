@@ -1,7 +1,7 @@
 import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
 import { MssqlQueueGuard } from '@databases/mssql-availability/mssql-queue-guard.service'
 import {
-	FINISHED_GOODS_RMDBS_REPOSITORY,
+	FINISHED_GOODS_AUDIT_REPOSITORY,
 	IFinishedGoodsAuditRepository
 } from '@modules/finished-goods/application/ports/finished-goods-audit.repository.port'
 import { StockTransactionPurpose } from '@modules/finished-goods/domain/constants'
@@ -14,7 +14,7 @@ import { StationNO } from '../../../domain/utils'
 @Processor(COMMIT_STOCK_OUT_QUEUE)
 export class CommitStockOutConsumer extends WorkerHost {
 	constructor(
-		@Inject(FINISHED_GOODS_RMDBS_REPOSITORY)
+		@Inject(FINISHED_GOODS_AUDIT_REPOSITORY)
 		private readonly repository: IFinishedGoodsAuditRepository,
 		private readonly guard: MssqlQueueGuard
 	) {

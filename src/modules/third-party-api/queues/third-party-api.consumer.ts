@@ -2,7 +2,7 @@ import { FactoryCodeRef } from '@common/constants/factory'
 import { SuperJson } from '@common/utils'
 import { generateShortId } from '@common/utils/short-id.util'
 import {
-	FINISHED_GOODS_RMDBS_REPOSITORY,
+	FINISHED_GOODS_AUDIT_REPOSITORY,
 	IFinishedGoodsAuditRepository
 } from '@modules/finished-goods/application/ports/finished-goods-audit.repository.port'
 import {
@@ -35,7 +35,7 @@ export class ThirdPartyApiConsumer extends WorkerHost {
 	constructor(
 		@Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
 		@Inject(FINISHED_GOODS_EPC_REPOSITORY) private readonly epcRepository: IFinishedGoodsEpcRepository,
-		@Inject(FINISHED_GOODS_RMDBS_REPOSITORY)
+		@Inject(FINISHED_GOODS_AUDIT_REPOSITORY)
 		private readonly finishedGoodsAuditRepository: IFinishedGoodsAuditRepository,
 		@Inject(ORDER_REPOSITORY) private readonly orderRepository: IOrderRepository,
 		private readonly logger: PinoLogger,

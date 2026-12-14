@@ -1,6 +1,6 @@
 import { CdcEchoRegistryService } from '@databases/cdc/services/cdc-echo-registery.service'
 import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
-import { FINISHED_GOODS_RMDBS_REPOSITORY } from '@modules/finished-goods/application/ports/finished-goods-audit.repository.port'
+import { FINISHED_GOODS_AUDIT_REPOSITORY } from '@modules/finished-goods/application/ports/finished-goods-audit.repository.port'
 import type { MoSyncIntent } from '@modules/finished-goods/application/ports/mo-swap-unit-of-work.port'
 import { Inject, Injectable, Logger } from '@nestjs/common'
 import { Cron, CronExpression } from '@nestjs/schedule'
@@ -22,7 +22,7 @@ export class MoSyncOutboxWorker {
 		@InjectDataSource(DATA_SOURCE_DATA_LAKE) private readonly dataSource: DataSource,
 		private readonly outbox: MoSyncOutboxRepository,
 		private readonly echo: CdcEchoRegistryService,
-		@Inject(FINISHED_GOODS_RMDBS_REPOSITORY) private readonly sql: MoSyncWriter
+		@Inject(FINISHED_GOODS_AUDIT_REPOSITORY) private readonly sql: MoSyncWriter
 	) {}
 
 	@Cron(CronExpression.EVERY_SECOND, { waitForCompletion: true })

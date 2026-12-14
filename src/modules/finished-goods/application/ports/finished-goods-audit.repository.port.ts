@@ -53,4 +53,4 @@ export interface IFinishedGoodsAuditRepository {
 	updateCdcMoHistory(changes: MoSyncCdcHistoryChange[]): Promise<void>
 }
 
-export const FINISHED_GOODS_RMDBS_REPOSITORY = Symbol('IFinishedGoodsRmdbsRepository')
+export const FINISHED_GOODS_AUDIT_REPOSITORY = Symbol('IFinishedGoodsAuditRepository')

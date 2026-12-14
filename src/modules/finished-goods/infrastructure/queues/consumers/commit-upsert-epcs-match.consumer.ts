@@ -2,7 +2,7 @@ import { CdcEchoRegistryService } from '@databases/cdc/services/cdc-echo-registe
 import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
 import { MssqlQueueGuard } from '@databases/mssql-availability/mssql-queue-guard.service'
 import {
-	FINISHED_GOODS_RMDBS_REPOSITORY,
+	FINISHED_GOODS_AUDIT_REPOSITORY,
 	IFinishedGoodsAuditRepository
 } from '@modules/finished-goods/application/ports/finished-goods-audit.repository.port'
 import { UpsertEpcsMatchData } from '@modules/finished-goods/domain/types'
@@ -14,7 +14,7 @@ import { COMMIT_UPSERT_EPC_MATCH_QUEUE as COMMIT_UPSERT_EPCS_MATCH_QUEUE } from 
 @Processor(COMMIT_UPSERT_EPCS_MATCH_QUEUE)
 export class CommitUpsertEpcsMatchConsumer extends WorkerHost {
 	constructor(
-		@Inject(FINISHED_GOODS_RMDBS_REPOSITORY)
+		@Inject(FINISHED_GOODS_AUDIT_REPOSITORY)
 		private readonly repository: IFinishedGoodsAuditRepository,
 		private readonly cdcEchoRegisterService: CdcEchoRegistryService,
 		private readonly guard: MssqlQueueGuard
