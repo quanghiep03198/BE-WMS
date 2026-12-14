@@ -22,7 +22,7 @@ export class DefectiveGoodsEntity extends BaseAbstractEntity {
 	@Column({
 		name: 'sync_id',
 		type: 'nvarchar',
-		length: 24,
+		length: 50,
 		nullable: true
 	})
 	sync_id: string | null
