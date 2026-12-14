@@ -1,4 +1,5 @@
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import {
 	FinishedGoodsEpc,
 	FinishedGoodsEpcModel
@@ -17,11 +18,8 @@ export class RestoreDeletedEpcsHandler implements ICommandHandler<RestoreDeleted
 	public async execute({ epcs }: RestoreDeletedEpcsCommand): Promise<void> {
 		await this.finishedGoodsEpcModel.updateManyDeleted(
 			{ epc: { $in: epcs } },
-			{ $set: { deleted: false, scannable: true }, $inc: { revision: 1 } },
-			{
-				writeConcern: { w: 'majority' },
-				readPreference: 'secondary'
-			}
+			{ $set: { deleted: false, scannable: true, status: FinishedGoodsEpcStatus.SCANNING }, $inc: { revision: 1 } },
+			{ writeConcern: { w: 'majority' } }
 		)
 	}
 }

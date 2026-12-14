@@ -35,7 +35,7 @@ export class GetArchivedEpcSpecsHandler implements IQueryHandler<GetArchivedEpcS
 							// * Đang quét nhưng đã xóa
 							{
 								deleted: true,
-								status: FinishedGoodsEpcStatus.SCANNING
+								inbound_times: { $ifNull: ['$inbound_times', 0] }
 							},
 							// * Chưa xuất
 							{

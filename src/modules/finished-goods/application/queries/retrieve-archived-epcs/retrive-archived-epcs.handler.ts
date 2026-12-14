@@ -31,7 +31,7 @@ export class RetriveArchivedEpcsHandler implements IQueryHandler<RetriveArchived
 			.whereLike('epc')
 			.when(stockFlow === 'inbound', (builder) =>
 				builder
-					.whereEqual('inbound_times', 0)
+					.whereIn('inbound_times', [0, null])
 					.whereFieldsAreNull('inbound_at', 'storage_location', 'outbound_device_sn')
 			)
 			.when(stockFlow === 'outbound', (builder) => {
