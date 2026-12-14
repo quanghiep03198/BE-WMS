@@ -34,7 +34,7 @@ export class MongoEpcChangeStreamFactory implements IEpcChangeStreamFactory {
 					}
 				}
 			],
-			{ fullDocument: 'updateLookup', readPreference: 'primaryPreferred' }
+			{ fullDocument: 'updateLookup', readPreference: 'primary' }
 		)
 
 		const wrapper = new EpcChangeStreamWrapper(changeStream)
