@@ -14,6 +14,7 @@ import { InjectRepository } from '@nestjs/typeorm'
 import { Job } from 'bullmq'
 import { LeanDocument, Types } from 'mongoose'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+import { randomUUID } from 'node:crypto'
 import { Repository } from 'typeorm'
 import { DEFECTIVE_GOODS_SYNC_QUEUE } from '..'
 import syncDefectiveGoodsSql from '../../persistence/mssql/sql/sync-defective-goods.sql'
@@ -52,12 +53,14 @@ export class SyncDefectiveGoodsConsumer extends WorkerHost {
 
 				if (raws.length === 0) continue
 
+				const payload = raws.map((raw) => ({ ...raw, sync_id: randomUUID() }))
+
 				// Đăng ký marker echo TRƯỚC khi ghi MSSQL, để CDC (poll mỗi giây) không đọc thấy dòng trước khi marker tồn tại.
 				await this.echoRegistry.registerOrigins(
 					DATA_SOURCE_DATA_LAKE,
 					DATABASE_SCHEMA,
 					CDC_SOURCE_NAME,
-					raws.map((raw) => String(raw._id))
+					payload.map((raw) => String(raw.sync_id))
 				)
 
 				await this.mssql.query(syncDefectiveGoodsSql, [JSON.stringify(raws)])

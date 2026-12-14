@@ -3,7 +3,7 @@ import { DATABASE_DATA_LAKE } from '@databases/constants'
 export default /* SQL */ `
 WITH CTE AS (
    SELECT 
-      JSON_VALUE(value, '$._id') AS sync_id, 
+      JSON_VALUE(value, '$.sync_id') AS sync_id, 
       JSON_VALUE(value, '$.epc') AS epc, 
       JSON_VALUE(value, '$.combination_strategy') AS ri_type,
       JSON_VALUE(value, '$.unit') AS unit,

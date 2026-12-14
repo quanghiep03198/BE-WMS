@@ -7,10 +7,14 @@ import { decodeDescription } from '@modules/files/description-codec'
 import { FilesService } from '@modules/files/files.service'
 import { HtmlSanitizerService } from '@modules/files/html-sanitizer.service'
 import { InjectConnection, InjectModel } from '@nestjs/mongoose'
-import { Connection, Types } from 'mongoose'
+import { Connection, LeanDocument, Types } from 'mongoose'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { createHash } from 'node:crypto'
-import { DefectiveGoods, DefectiveGoodsModel } from '../persistence/mongodb/schemas/defective-goods.schema'
+import {
+	DefectiveGoods,
+	DefectiveGoodsDocument,
+	DefectiveGoodsModel
+} from '../persistence/mongodb/schemas/defective-goods.schema'
 
 export const DEFECTIVE_GOODS_TABLE = 'dv_defective_goods'
 
@@ -67,9 +71,14 @@ export class DefectiveGoodsCdcHandler implements ICdcHandler<DefectiveGoodsCdcRo
 		let processed = 0
 
 		for (const change of changes) {
+			const docs = await this.model
+				.find({
+					epc: { $in: change.data.map((row) => row.epc) },
+					deleted: false
+				})
+				.lean<LeanDocument<DefectiveGoodsDocument>[]>(true)
 			for (const row of change.data) {
-				if (!row.sync_id || !Types.ObjectId.isValid(row.sync_id)) continue
-				const _id = new Types.ObjectId(row.sync_id)
+				const _id = docs.find((doc) => doc.epc === row.epc)?._id ?? new Types.ObjectId()
 
 				const isCancelled =
 					row.ri_cancel === true ||
@@ -78,7 +87,10 @@ export class DefectiveGoodsCdcHandler implements ICdcHandler<DefectiveGoodsCdcRo
 
 				if (change.operation === 'delete' || (change.operation === 'update' && isCancelled)) {
 					// Tương đương model.delete({ _id }) của mongoose-delete. Phải khớp tên field mà plugin đang ghi.
-					await this.model.collection.updateOne({ _id }, { $set: { deleted: true, deleted_at: new Date() } })
+					await this.model.collection.updateOne(
+						{ epc: row.epc, deleted: false },
+						{ $set: { deleted: true, deleted_at: new Date() } }
+					)
 					processed++
 					continue
 				}
