@@ -2,7 +2,7 @@ import { CdcHandler } from '@databases/cdc/decorators'
 import { CdcChangeContext, ICdcHandler } from '@databases/cdc/types'
 import { DATA_SOURCE_DATA_LAKE, DATABASE_SCHEMA } from '@databases/constants'
 import {
-	FINISHED_GOODS_RMDBS_REPOSITORY,
+	FINISHED_GOODS_AUDIT_REPOSITORY,
 	IFinishedGoodsAuditRepository
 } from '@modules/finished-goods/application/ports/finished-goods-audit.repository.port'
 import {
@@ -15,7 +15,7 @@ import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-nu
 import { MoSyncOutboxRepository } from '@modules/finished-goods/infrastructure/persistence/mongodb/repositories/mo-sync-outbox.repository'
 import { ORDER_REPOSITORY } from '@modules/order/order.constant'
 import { IOrderRepository } from '@modules/order/order.repository.interface'
-import { Inject } from '@nestjs/common'
+import { Inject, Logger } from '@nestjs/common'
 import { createHash } from 'node:crypto'
 
 @CdcHandler({
@@ -27,10 +27,12 @@ import { createHash } from 'node:crypto'
 	replayableEchoMarkers: true
 })
 export class FinishedGoodsEpcMatchCdcHandler implements ICdcHandler {
+	private readonly logger = new Logger(FinishedGoodsEpcMatchCdcHandler.name)
+
 	constructor(
 		@Inject(ORDER_REPOSITORY) private readonly orderRepository: IOrderRepository,
 		@Inject(FINISHED_GOODS_EPC_REPOSITORY) private readonly finishedGoodsEpcRepository: IFinishedGoodsEpcRepository,
-		@Inject(FINISHED_GOODS_RMDBS_REPOSITORY) private readonly auditRepository: IFinishedGoodsAuditRepository,
+		@Inject(FINISHED_GOODS_AUDIT_REPOSITORY) private readonly auditRepository: IFinishedGoodsAuditRepository,
 		private readonly recovery: MoSyncCdcRecovery,
 		private readonly outbox: MoSyncOutboxRepository
 	) {}
@@ -51,6 +53,8 @@ export class FinishedGoodsEpcMatchCdcHandler implements ICdcHandler {
 		size_numcode: string
 	}>): Promise<void> {
 		for (const change of changes) {
+			this.logger.debug(change)
+
 			const operation = change.operation
 			if (operation === 'delete') continue
 			const sequence = change.sequence
