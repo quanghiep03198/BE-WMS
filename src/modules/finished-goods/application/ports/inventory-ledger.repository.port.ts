@@ -10,7 +10,6 @@ export interface ISizeLedgerFluctuation {
 export interface IPendingInventoryFluctuation {
 	mo_no: string
 	po: string | null | undefined
-	factory_code_produce: string
 	factory_shoes_style: string
 	color_sn: string
 	size_ledger: Record<string, ISizeLedgerFluctuation>

@@ -57,6 +57,7 @@ export class CommitStockBalancesHandler implements ICommandHandler<CommitStockBa
 							])
 
 						return {
+							...stockFlowMapping.get(stockFlow),
 							epc: item.getStockKeepingUnit(),
 							mo_no: item.getManufacturingOrder(),
 							size_numcode: item.getSize(),
@@ -64,8 +65,7 @@ export class CommitStockBalancesHandler implements ICommandHandler<CommitStockBa
 							dept_code: item.getAssemblyLine('code'),
 							dept_name: item.getAssemblyLine('name', 'original'),
 							storage: item.getStorageLocation('name'),
-							station_no: generateStation(item.getFactoryProduce(), 'WH101'),
-							...stockFlowMapping.get(stockFlow)
+							station_no: generateStation(item.getFactoryProduce(), 'WH101')
 						}
 					})
 			})

@@ -122,7 +122,6 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 			.aggregate<{
 				mo_no: string
 				po: string | undefined | null
-				factory_code_produce: string
 				factory_shoes_style: string
 				color_sn: string
 				size_ledger: Record<
@@ -159,6 +158,7 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 		const pendingInventoryFluctuation = (await this.getPendingInventoryFluctuation(
 			pendingStockInEpcs
 		)) as IPendingInventoryFluctuation
+
 		const incrementExpression = this.createInventoryIncrementExpression(pendingInventoryFluctuation)
 		const txSizeLedger = pendingInventoryFluctuation.size_ledger
 		for (const size in txSizeLedger) {
