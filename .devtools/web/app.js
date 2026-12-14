@@ -10,9 +10,7 @@ const state = {
 	resetFlow: 'inbound',
 	device: { inbound: 'GL4_101', outbound: 'GL4_103' },
 	stockStatus: { inbound: 'new', outbound: 'instock' },
-	optionPairs: [],
-	optionVersion: 0,
-	optionsReady: false,
+	orders: [],
 	mos: [],
 	sample: null,
 	rows: [],
@@ -74,7 +72,8 @@ function syncControls() {
 	document.querySelectorAll('[data-lock]').forEach((el) => {
 		el.disabled = locked || !state.token
 	})
-	for (const id of ['factory-style', 'color-sn']) $(id).disabled = locked || !state.token || !state.optionsReady
+	for (const id of ['factory-style', 'color-sn']) $(id).disabled = locked || !state.token || !state.orders.length
+	$('size-numcode').disabled = locked || !state.token || !selectedOrder()
 	$('fetch-epcs').disabled =
 		locked || state.sampling || !state.mos.includes($('mo').value.trim()) || !$('limit').checkValidity()
 	$('fetch-epcs').textContent = state.sampling ? 'Đang lấy EPC...' : 'Lấy EPC'
@@ -134,7 +133,9 @@ function renderContext() {
 	$('epc-source').textContent =
 		state.stockStatus[state.flow] === 'new'
 			? 'finished_goods_epcs_match − finished_goods_epcs'
-			: `finished_goods_epcs · status: ${state.stockStatus[state.flow]} · scannable: true`
+			: state.stockStatus[state.flow] === 'deleted'
+				? 'finished_goods_epcs · deleted: true'
+				: `finished_goods_epcs · status: ${state.stockStatus[state.flow]} · scannable: true`
 	for (const button of document.querySelectorAll('[data-flow]')) {
 		button.classList.toggle('selected', button.dataset.flow === state.flow)
 		button.setAttribute('aria-selected', String(button.dataset.flow === state.flow))
@@ -151,7 +152,7 @@ function renderContext() {
 	$('device').value = state.device[state.flow]
 	$('device-sn').textContent = `SN · ${devices.find((device) => device.key === state.device[state.flow])?.sn || ''}`
 }
-function setOptions(id, values) {
+function setOptions(id, values, selected = '') {
 	const options = ['', ...values].map((value) => {
 		const option = document.createElement('option')
 		option.value = value
@@ -159,84 +160,79 @@ function setOptions(id, values) {
 		return option
 	})
 	$(id).replaceChildren(...options)
-	$(id).value = ''
+	$(id).value = selected
 }
-function updateColors() {
+function selectedOrder() {
+	return state.orders.find((order) => order.moNo === $('mo').value.trim())
+}
+function updateOrderFilters(preferredColor = $('color-sn').value) {
 	const style = $('factory-style').value
-	setOptions(
-		'color-sn',
-		[
-			...new Set(
-				state.optionPairs
-					.filter((pair) => !style || pair.style === style)
-					.map((pair) => pair.color)
-					.filter(Boolean)
-			)
-		].sort()
+	const color = preferredColor
+	const availableColors = [
+		...new Set(
+			state.orders
+				.filter((order) => !style || order.style === style)
+				.map((order) => order.color)
+				.filter(Boolean)
+		)
+	].sort()
+	const selectedColor = availableColors.includes(color) ? color : ''
+	setOptions('color-sn', availableColors, selectedColor)
+	const matches = state.orders.filter(
+		(order) => (!style || order.style === style) && (!selectedColor || order.color === selectedColor)
 	)
-}
-async function loadEpcOptions() {
-	const version = ++state.optionVersion
-	state.optionPairs = []
-	state.optionsReady = false
-	setOptions('factory-style', [])
-	setOptions('color-sn', [])
-	const moNo = $('mo').value.trim()
-	if (!state.mos.includes(moNo)) {
-		$('options-hint').textContent = 'Chọn MO để tải Hình thể và Màu.'
-		syncControls()
-		return
-	}
-	$('options-hint').textContent = 'Đang tải Hình thể và Màu...'
+	$('mo-options').replaceChildren(
+		...matches.map((order) => {
+			const option = document.createElement('option')
+			option.value = order.moNo
+			return option
+		})
+	)
+	const order = selectedOrder()
+	if (order && !matches.includes(order)) $('mo').value = ''
+	const selected = selectedOrder()
+	$('size-options').replaceChildren(
+		...(selected?.sizes || []).map((size) => {
+			const option = document.createElement('option')
+			option.value = size
+			return option
+		})
+	)
+	if (!selected || !selected.sizes.includes($('size-numcode').value.trim())) $('size-numcode').value = ''
+	$('options-hint').textContent =
+		selected && (!selected.style || !selected.color)
+			? 'MO thiếu Hình thể hoặc Màu.'
+			: selected && !selected.sizes.length
+				? 'MO không có danh sách Size.'
+				: 'Chọn MO hoặc Hình thể để lọc.'
 	syncControls()
-	try {
-		const result = await api('options', { flow: state.flow, moNo, stockStatus: state.stockStatus[state.flow] })
-		if (version !== state.optionVersion) return
-		if (!Array.isArray(result.pairs)) throw new Error('Dữ liệu bộ lọc không hợp lệ. Hãy khởi động lại devtool.')
-		state.optionPairs = result.pairs
-		setOptions('factory-style', [...new Set(result.pairs.map((pair) => pair.style).filter(Boolean))].sort())
-		updateColors()
-		state.optionsReady = true
-		$('options-hint').textContent = 'Chọn Hình thể để thu hẹp danh sách Màu.'
-	} catch (error) {
-		if (version === state.optionVersion) {
-			$('options-hint').textContent = 'Không tải được Hình thể và Màu.'
-			message('scan-message', failure(error), 'error')
-		}
-	} finally {
-		if (version === state.optionVersion) {
-			syncControls()
-		}
-	}
 }
 function setStockStatus(status) {
 	state.stockStatus[state.flow] = status
 	invalidateSample()
 	message('scan-message')
 	renderContext()
-	loadEpcOptions()
 }
 async function loadMos() {
 	const version = ++state.moVersion
 	state.mos = []
+	state.orders = []
 	$('mo').value = ''
 	$('mo-options').replaceChildren()
-	loadEpcOptions()
-	$('mo-hint').textContent = 'Đang tải MO tháng hiện tại...'
+	setOptions('factory-style', [])
+	updateOrderFilters()
+	$('mo-hint').textContent = 'Đang tải MO UGG...'
 	invalidateSample()
 	try {
 		const result = await api('mos')
 		if (version !== state.moVersion) return
-		state.mos = result.mos
-		$('mo-options').replaceChildren(
-			...result.mos.map((mo) => {
-				const option = document.createElement('option')
-				option.value = mo
-				return option
-			})
-		)
-		$('mo-hint').textContent = `${result.yearMonth} · ${result.mos.length} MO từ mo_inventory_audit`
-		if (!result.mos.length) message('scan-message', 'Không có MO trong tháng hiện tại.')
+		if (!Array.isArray(result.orders)) throw new Error('Dữ liệu MO không hợp lệ. Hãy khởi động lại devtool.')
+		state.orders = result.orders
+		state.mos = result.orders.map((order) => order.moNo)
+		setOptions('factory-style', [...new Set(result.orders.map((order) => order.style).filter(Boolean))].sort())
+		updateOrderFilters()
+		$('mo-hint').textContent = `${result.orders.length} MO UGG từ manufacturing_orders`
+		if (!result.orders.length) message('scan-message', 'Không có MO UGG.')
 	} catch (error) {
 		if (version !== state.moVersion) return
 		$('mo-hint').textContent = 'Không tải được MO. Kiểm tra Mongo local và data source.'
@@ -253,6 +249,10 @@ async function fetchEpcs(event) {
 		limit = Number($('limit').value)
 	if (!state.mos.includes(moNo) || !Number.isSafeInteger(limit) || limit < 1) {
 		message('scan-message', 'Chọn MO trong danh sách và nhập limit là số nguyên dương.', 'error')
+		return
+	}
+	if (sizeNumcode && !selectedOrder()?.sizes.includes(sizeNumcode)) {
+		message('scan-message', 'Size phải thuộc danh sách của MO đã chọn.', 'error')
 		return
 	}
 	invalidateSample()
@@ -557,7 +557,12 @@ $('device').addEventListener('change', () => {
 $('mo').addEventListener('input', () => {
 	invalidateSample()
 	message('scan-message')
-	loadEpcOptions()
+	const order = selectedOrder()
+	if (order) {
+		$('factory-style').value = order.style
+		$('size-numcode').value = ''
+	}
+	updateOrderFilters(order?.color)
 })
 $('size-numcode').addEventListener('input', () => {
 	invalidateSample()
@@ -571,11 +576,12 @@ document.querySelectorAll('[data-status]').forEach((el) =>
 $('factory-style').addEventListener('change', () => {
 	invalidateSample()
 	message('scan-message')
-	updateColors()
+	updateOrderFilters()
 })
 $('color-sn').addEventListener('change', () => {
 	invalidateSample()
 	message('scan-message')
+	updateOrderFilters()
 })
 $('limit').addEventListener('input', () => {
 	invalidateSample()

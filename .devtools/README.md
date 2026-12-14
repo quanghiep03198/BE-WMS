@@ -39,18 +39,20 @@ do not expose it through a public proxy.
 
 ## Scanning
 
-1. Select inbound/outbound, a matching reader, and a MO from
-   `mo_inventory_audit.year_month` for the server's current local calendar month.
+1. Select inbound/outbound and a matching reader. The MO, Hình thể, Màu and
+   Size filters come from `manufacturing_orders` with `brand_name: UGG`.
 2. Select an EPC status in either tab. **Mới** (inbound) / **Chưa nhập**
    (outbound) samples `finished_goods_epcs_match` EPCs absent from
    `finished_goods_epcs`, regardless of MO or status in that collection.
    **Đã nhập** and **Đã thu hồi** sample `finished_goods_epcs` with
    `scannable: true` and `status: instock` or `recalled`, respectively.
+   **Đã xóa** samples `finished_goods_epcs` with `deleted: true`, regardless
+   of status and scannable.
    Inbound defaults to Mới; outbound defaults to Đã nhập.
-3. Optionally select Hình thể and Màu from values matching the selected MO and
-   status; Màu is narrowed by Hình thể. Leave either at **Tất cả** to include
-   all values. Optionally enter an exact `size_numcode`, then enter a positive
-   integer limit and fetch EPCs.
+3. Selecting a MO fills its Hình thể and Màu. Alternatively select a Hình thể
+   and optionally Màu to narrow the MO list, then select a MO. Size suggestions
+   come from that MO's `size_ledger` keys; leave Size blank for all sizes or
+   choose one of its listed values. Enter a positive integer limit and fetch EPCs.
 4. Distinct nonempty EPCs are randomly sampled without replacement. The list
    displays each EPC's MO, factory shoes style, color and size, plus the actual
    count, which can be below the requested limit, including zero.

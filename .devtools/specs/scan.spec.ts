@@ -8,6 +8,47 @@ const date = new Date(2026, 11, 2)
 
 afterEach(() => jest.restoreAllMocks())
 
+it('lists only UGG manufacturing orders with their style, color and size ledger keys', async () => {
+	const cursor = context.db.collection('fixture').find()
+	jest
+		.spyOn(cursor, 'toArray')
+		.mockResolvedValue([
+			{
+				_id: new mongo.ObjectId(),
+				mo_no: 'MO1',
+				factory_shoes_style: 'STYLE',
+				color_sn: 'RED',
+				size_ledger: { '08': {}, '09': {} }
+			}
+		])
+	const find = jest.spyOn(mongo.Collection.prototype, 'find').mockReturnValue(cursor)
+	expect(await listMos(context, date)).toMatchObject({
+		mos: ['MO1'],
+		orders: [{ moNo: 'MO1', style: 'STYLE', color: 'RED', sizes: ['08', '09'] }]
+	})
+	expect(find).toHaveBeenCalledWith({ brand_name: 'UGG' }, expect.anything())
+})
+
+it.each(['inbound', 'outbound'] as const)(
+	'samples deleted EPCs in %s without status or scannable restrictions',
+	async (flow) => {
+		const distinct = jest.spyOn(mongo.Collection.prototype, 'distinct').mockResolvedValue(['MO1'])
+		const cursor = context.db.collection('fixture').aggregate()
+		jest.spyOn(cursor, 'toArray').mockResolvedValue([])
+		const aggregate = jest.spyOn(mongo.Collection.prototype, 'aggregate').mockReturnValue(cursor)
+		const result = await sampleEpcs(
+			context,
+			sampleSchema.parse({ flow, moNo: 'MO1', limit: 10, stockStatus: 'deleted' }),
+			date
+		)
+		expect(result.source).toBe('finished_goods_epcs')
+		expect(distinct).toHaveBeenCalledWith('mo_no', { brand_name: 'UGG', mo_no: 'MO1' })
+		expect(aggregate.mock.calls.at(-1)?.[0]?.[0]).toEqual({
+			$match: { mo_no: 'MO1', deleted: true, epc: { $type: 'string', $regex: /\S/ } }
+		})
+	}
+)
+
 it.each(['inbound', 'outbound'] as const)('uses the requested EPC status for %s', async (flow) => {
 	jest.spyOn(mongo.Collection.prototype, 'distinct').mockResolvedValue(['MO1'])
 	const cursor = context.db.collection('fixture').aggregate()
@@ -108,12 +149,6 @@ it.each([
 		expect(pipeline[lookupIndex + 1]).toEqual({ $match: { 'existing.0': { $exists: false } } })
 		expect(lookupIndex).toBeLessThan(pipeline.findIndex((stage) => '$sample' in stage))
 	}
-})
-
-it('selects distinct valid MOs only from the current audit month', async () => {
-	const distinct = jest.spyOn(mongo.Collection.prototype, 'distinct').mockResolvedValue(['MO2', '', 'MO1', 'MO2'])
-	expect(await listMos(context, date)).toEqual({ yearMonth: '2026-12', mos: ['MO1', 'MO2'] })
-	expect(distinct).toHaveBeenCalledWith('mo_no', { year_month: '2026-12' })
 })
 
 it.each(['inbound', 'outbound'] as const)(

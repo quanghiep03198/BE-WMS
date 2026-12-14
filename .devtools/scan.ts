@@ -32,7 +32,7 @@ export type EpcSample = {
 export const optionSchema = z.object({
 	flow: flowSchema,
 	moNo: z.string().trim().min(1),
-	stockStatus: z.enum(['new', 'instock', 'recalled']).optional(),
+	stockStatus: z.enum(['new', 'instock', 'recalled', 'deleted']).optional(),
 	received: z.boolean().optional()
 })
 export const sampleSchema = optionSchema.extend({
@@ -50,16 +50,31 @@ export const sendSchema = z.object({
 
 export async function listMos(context: MongoContext, now = new Date()) {
 	const yearMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-	const values = await context.db.collection('manufacturing_orders').distinct('mo_no')
-	const mos = [
-		...new Set(values.filter((value): value is string => typeof value === 'string' && value.trim().length > 0))
-	].sort()
-	return { yearMonth, mos }
+	const rows = await context.db
+		.collection('manufacturing_orders')
+		.find(
+			{ brand_name: 'UGG' },
+			{ projection: { _id: 0, mo_no: 1, factory_shoes_style: 1, color_sn: 1, size_ledger: 1 } }
+		)
+		.toArray()
+	const orders = rows
+		.filter((row) => typeof row.mo_no === 'string' && row.mo_no.trim())
+		.map((row) => ({
+			moNo: typeof row.mo_no === 'string' ? row.mo_no : '',
+			style: typeof row.factory_shoes_style === 'string' ? row.factory_shoes_style : '',
+			color: typeof row.color_sn === 'string' ? row.color_sn : '',
+			sizes:
+				row.size_ledger && typeof row.size_ledger === 'object' && !Array.isArray(row.size_ledger)
+					? Object.keys(row.size_ledger).sort()
+					: []
+		}))
+		.sort((a, b) => a.moNo.localeCompare(b.moNo))
+	return { yearMonth, mos: orders.map((order) => order.moNo), orders }
 }
 
-async function validateMo(context: MongoContext, moNo: string, now: Date) {
-	const { mos } = await listMos(context, now)
-	if (!mos.includes(moNo)) throw new DevtoolError('MO is not present in the current audit month', 409)
+async function validateMo(context: MongoContext, moNo: string, _now: Date) {
+	const mos = await context.db.collection('manufacturing_orders').distinct('mo_no', { brand_name: 'UGG', mo_no: moNo })
+	if (!mos.includes(moNo)) throw new DevtoolError('MO is not present in UGG manufacturing orders', 409)
 }
 
 function matchingEpcs(
@@ -80,7 +95,7 @@ function matchingEpcs(
 					...(request.sizeNumcode ? { size_numcode: request.sizeNumcode } : {}),
 					...(request.factoryShoesStyle ? { factory_shoes_style: request.factoryShoesStyle } : {}),
 					...(request.colorSn ? { color_sn: request.colorSn } : {}),
-					...(!missing ? { status, scannable: true } : {}),
+					...(status === 'deleted' ? { deleted: true } : !missing ? { status, scannable: true } : {}),
 					epc: { $type: 'string', $regex: /\S/ }
 				}
 			},

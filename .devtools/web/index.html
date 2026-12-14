@@ -120,22 +120,6 @@
 										><select id="device" data-lock></select
 										><span id="device-sn" class="hint mono"></span>
 									</div>
-									<div class="field">
-										<label for="mo">Lệnh sản xuất</label
-										><input
-											id="mo"
-											list="mo-options"
-											placeholder="Tìm hoặc chọn MO..."
-											autocomplete="off"
-											required
-											data-lock
-										/><datalist id="mo-options"></datalist
-										><span class="hint" id="mo-hint">Đang tải MO tháng hiện tại...</span>
-									</div>
-									<div class="field">
-										<label for="size-numcode">Size</label
-										><input id="size-numcode" type="text" placeholder="Để trống để lấy mọi size" data-lock />
-									</div>
 									<fieldset class="field status-filter">
 										<legend>Trạng thái EPC</legend>
 										<label class="radio-label"
@@ -150,7 +134,23 @@
 											><input type="radio" name="stock-status" value="recalled" data-status data-lock /> Đã
 											thu hồi</label
 										>
+										<label class="radio-label"
+											><input type="radio" name="stock-status" value="deleted" data-status data-lock /> Đã
+											xóa</label
+										>
 									</fieldset>
+									<div class="field">
+										<label for="mo">Lệnh sản xuất</label
+										><input
+											id="mo"
+											list="mo-options"
+											placeholder="Tìm hoặc chọn MO..."
+											autocomplete="off"
+											required
+											data-lock
+										/><datalist id="mo-options"></datalist
+										><span class="hint" id="mo-hint">Đang tải MO UGG...</span>
+									</div>
 									<div class="field">
 										<label for="factory-style">Hình thể</label>
 										<select id="factory-style" data-lock>
@@ -163,6 +163,18 @@
 											<option value="">Tất cả</option>
 										</select>
 										<span id="options-hint" class="hint">Chọn MO để tải Hình thể và Màu.</span>
+									</div>
+									<div class="field">
+										<label for="size-numcode">Size</label>
+										<input
+											id="size-numcode"
+											type="text"
+											list="size-options"
+											placeholder="Để trống để lấy mọi size"
+											autocomplete="off"
+											data-lock
+										/>
+										<datalist id="size-options"></datalist>
 									</div>
 									<div class="field">
 										<label for="limit">Số EPC muốn lấy</label
