@@ -134,6 +134,7 @@ export class DefectiveGoodsRepository
 		const filterQuery = MongoQueryBuilder.from(filter)
 			.whereEqual('deleted', false)
 			.whereEqual('defective_category')
+			.whereEqual('epc')
 			.whereEqual('brand_name')
 			.whereEqual('factory_shoes_style')
 			.whereEqual('cust_shoes_style')
