@@ -2,7 +2,7 @@ import { ManufacturingOrderDocument } from '@modules/order/schemas/manufacturing
 import type { FilterQuery } from 'mongoose'
 
 export function createManufacturingOrderCapacityFilter(
-	moNo: string,
+	manufacturingOrder: string,
 	deltas: ReadonlyMap<string, { stockedInQty: number; shippedOutQty: number }>
 ): FilterQuery<ManufacturingOrderDocument> {
 	const capacityConditions = [...deltas]
@@ -34,7 +34,7 @@ export function createManufacturingOrderCapacityFilter(
 		})
 
 	return {
-		mo_no: moNo,
+		mo_no: manufacturingOrder,
 		...(capacityConditions.length > 0 && { $expr: { $and: capacityConditions } })
 	}
 }
