@@ -43,9 +43,11 @@ export class MoSwapUnitOfWorkRepository implements IMoSwapUnitOfWork {
 	async loadExchange(input: ExchangeInput): Promise<MoSwapRead> {
 		return this.loadSnapshot(
 			{
+				scannable: true,
+				deleted: false,
+				status: FinishedGoodsEpcStatus.SCANNING,
 				inbound_device_sn: input.deviceSerialNumber,
 				mo_no: { $in: input.sourceMos },
-				scannable: true,
 				epc: { $regex: VALID_EPC_PATTERN }
 			},
 			input.targetMo
