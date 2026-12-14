@@ -571,8 +571,9 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 		const epcs = await this.finishedGoodsEpcModel
 			.find(
 				{
+					scannable: true,
+					deleted: false,
 					epc: { $in: [...targets.keys()] },
-					status: FinishedGoodsEpcStatus.SCANNING,
 					previous_status: FinishedGoodsEpcStatus.IN_STOCK
 				},
 				{ epc: 1, mo_no: 1, size_numcode: 1 }
