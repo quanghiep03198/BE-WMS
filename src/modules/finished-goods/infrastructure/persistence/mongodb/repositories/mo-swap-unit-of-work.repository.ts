@@ -11,12 +11,12 @@ import {
 } from '@modules/finished-goods/application/ports/mo-swap-unit-of-work.port'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import type { MoSwapCandidate, MoSwapPlan, MoSwapSnapshot } from '@modules/finished-goods/domain/models/mo-swap-plan'
+import { guardInventoryAuditWrites } from '@modules/inventory/infrastructure/persistence/mongodb/repositories/inventory-audit-write-guard'
 import {
 	MoInventoryAudit,
 	type MoInventoryAuditModel
 } from '@modules/inventory/infrastructure/persistence/mongodb/schemas/inventory-audit.schema'
 import { ManufacturingOrder, type ManufacturingOrderModel } from '@modules/order/schemas/manufacturing-order.schema'
-import { guardInventoryAuditWrites } from '@modules/inventory/infrastructure/persistence/mongodb/repositories/inventory-audit-write-guard'
 import { InjectTransactionHost, Propagation, Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterMongoose } from '@nestjs-cls/transactional-adapter-mongoose'
 import { Injectable } from '@nestjs/common'
@@ -179,7 +179,12 @@ export class MoSwapUnitOfWorkRepository implements IMoSwapUnitOfWork {
 	private async commitInTransaction(plan: MoSwapPlan, intent: MoSyncIntent): Promise<void> {
 		const session = this.txHost.tx
 		const months = [...new Set(plan.audit.map((change) => change.year_month))]
-		await guardInventoryAuditWrites(this.audit.db, session, months, plan.audit.map((change) => change.mo_no))
+		await guardInventoryAuditWrites(
+			this.audit.db,
+			session,
+			months,
+			plan.audit.map((change) => change.mo_no)
+		)
 		for (const change of plan.epc_changes) {
 			const result = await this.epc.updateOne(
 				{ epc: change.epc, ...this.revisionFilter(change.expected_revision) },
