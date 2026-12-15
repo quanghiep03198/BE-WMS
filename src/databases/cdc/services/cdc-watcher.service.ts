@@ -32,26 +32,54 @@ const NET_CHANGES_CACHE_TTL_MS = 60_000
  */
 const WINDOW_ROWS = 20_000
 
-/** Chỉ xóa lock nếu mình vẫn là chủ sở hữu. */
+/**
+ * @description Chỉ xóa lock nếu mình vẫn là chủ sở hữu.
+ *
+ * **Vì sao cần đoạn Lua script này:**
+ * - Đảm bảo rằng chỉ xóa lock nếu mình vẫn là chủ sở hữu.
+ * - Tránh việc xóa nhầm lock của instance khác.
+ */
 const RELEASE_LOCK_SCRIPT = /* lua */ `if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0`
-const SAVE_CHECKPOINT_SCRIPT = /* lua */ `
-if redis.call('get', KEYS[1]) ~= ARGV[1] then return 0 end
-redis.call('set', KEYS[2], ARGV[2])
-return 1`
 
 /**
- * Gia hạn lock nếu mình vẫn là chủ sở hữu. Nếu lock đã hết hạn và chưa ai lấy (query đọc lâu hơn TTL)
- * thì lấy lại luôn thay vì bỏ lượt poll, tránh vòng lặp "đọc xong -> mất lock -> bỏ -> đọc lại".
- * Lock đang do instance khác giữ thì trả về 0.
+ * @description Lua script để lưu checkpoint nếu mình vẫn là chủ sở hữu lock.
+ *
+ * **Vì sao cần đoạn Lua script này:**
+ * - Đảm bảo rằng chỉ lưu checkpoint nếu mình vẫn là chủ sở hữu lock.
+ * - Tránh việc ghi đè checkpoint của instance khác.
+ */
+const SAVE_CHECKPOINT_SCRIPT = /* lua */ `
+	if redis.call('get', KEYS[1]) ~= ARGV[1] then return 0 end
+	redis.call('set', KEYS[2], ARGV[2])
+	return 1
+`
+
+/**
+ * @description Lua script để gia hạn lock nếu mình vẫn là chủ sở hữu.
+ *
+ * **Vì sao cần đoạn Lua script này:**
+ * - Đảm bảo rằng chỉ gia hạn lock nếu mình vẫn là chủ sở hữu.
+ * - Nếu lock đã hết hạn và chưa ai lấy, có thể lấy lại lock luôn.
+ * - Tránh việc gia hạn lock của instance khác.
  */
 const RENEW_LOCK_SCRIPT = /* lua */ `
-local current = redis.call('get', KEYS[1])
-if current == ARGV[1] then return redis.call('pexpire', KEYS[1], ARGV[2]) end
-if not current then redis.call('set', KEYS[1], ARGV[1], 'PX', ARGV[2]) return 1 end
-return 0`
-const RENEW_OWNED_LOCK_SCRIPT = `
-if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('pexpire', KEYS[1], ARGV[2]) end
-return 0`
+	local current = redis.call('get', KEYS[1])
+	if current == ARGV[1] then return redis.call('pexpire', KEYS[1], ARGV[2]) end
+	if not current then redis.call('set', KEYS[1], ARGV[1], 'PX', ARGV[2]) return 1 end
+	return 0
+`
+
+/**
+ * @description Lua script để gia hạn lock nếu mình vẫn là chủ sở hữu.
+ *
+ * **Vì sao cần đoạn Lua script này:**
+ * - Đảm bảo rằng chỉ gia hạn lock nếu mình vẫn là chủ sở hữu.
+ * - Tránh việc gia hạn lock của instance khác.
+ */
+const RENEW_OWNED_LOCK_SCRIPT = /* lua */ `
+	if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('pexpire', KEYS[1], ARGV[2]) end
+	return 0
+`
 
 interface FilteredRecord {
 	operation: CdcOperation

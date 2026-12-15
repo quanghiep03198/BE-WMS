@@ -21,6 +21,14 @@ import {
 	REQUIRED_HEALTHY_PROBES
 } from './constants'
 
+/**
+ * @description Lua script để mở circuit (tạm dừng MSSQL) khi gặp sự cố kết nối.
+ *
+ * **Vì sao cần đoạn Lua script này:**
+ * - Đảm bảo rằng circuit được mở đúng thời điểm dựa trên generation và trạng thái của các job.
+ * - Quản lý thời hạn mở tối thiểu của circuit để tránh việc mở lại quá sớm.
+ * - Cập nhật trạng thái Redis một cách nhất quán khi circuit mở.
+ */
 const OPEN_SCRIPT = /* lua */ `
 local created = redis.call('EXISTS', KEYS[2]) == 0
 if created then
@@ -42,6 +50,14 @@ end
 return created and 1 or 0
 `
 
+/**
+ * @description Lua script để resume circuit (hủy trạng thái tạm dừng) của MSSQL khi điều kiện cho phép.
+ *
+ * **Vì sao cần đoạn Lua script này:**
+ * - Đảm bảo rằng circuit được resume đúng thời điểm dựa trên generation và trạng thái của các job.
+ * - Quản lý các job đang chờ và các job đã được pause một cách nhất quán.
+ * - Cập nhật trạng thái Redis một cách nhất quán khi circuit resume.
+ */
 const RESUME_SCRIPT = /* lua */ `
 if redis.call('HGET', KEYS[1], 'generation') ~= ARGV[1] then return 0 end
 if redis.call('SISMEMBER', KEYS[2], ARGV[2]) == 0 then return 1 end
@@ -59,6 +75,14 @@ redis.call('SREM', KEYS[2], ARGV[2])
 return 1
 `
 
+/**
+ * @description Lua script để đóng circuit (kết thúc trạng thái tạm dừng) của MSSQL khi điều kiện cho phép.
+ *
+ * **Vì sao cần đoạn Lua script này:**
+ * - Đảm bảo rằng circuit được đóng đúng thời điểm dựa trên generation và trạng thái của các job.
+ * - Quản lý thời hạn mở tối thiểu của circuit để tránh việc mở lại quá sớm.
+ * - Cập nhật trạng thái Redis một cách nhất quán khi circuit đóng.
+ */
 const CLOSE_SCRIPT = /* lua */ `
 if redis.call('HGET', KEYS[2], 'generation') ~= ARGV[1] or redis.call('SCARD', KEYS[3]) ~= 0 then return 0 end
 local min = redis.call('HGET', KEYS[2], 'minOpenMs')
