@@ -1,5 +1,6 @@
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { ManufacturingOrderCapacityExceededError } from '@modules/finished-goods/application/exceptions/manufacturing-order-capacity-exceeded.exception'
+import { guardInventoryAuditWrites } from '@modules/inventory/infrastructure/persistence/mongodb/repositories/inventory-audit-write-guard'
 import {
 	MoInventoryAudit,
 	MoInventoryAuditModel
@@ -41,6 +42,7 @@ export class ManufacturingOrderExchangeLedgerRepository {
 			.lean()
 		const ordersByMo = new Map(orders.map((order) => [order.mo_no, order]))
 		const yearMonth = format(new Date(), 'yyyy-MM')
+		await guardInventoryAuditWrites(this.moInventoryAuditModel.db, session, [yearMonth], [...changes.keys()])
 
 		for (const [mo, sizes] of changes) {
 			const order = ordersByMo.get(mo)

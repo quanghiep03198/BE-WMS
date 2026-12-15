@@ -2,6 +2,9 @@ import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
 
 export type StockHistoryDirection = 'inbound' | 'outbound'
 
+/**
+ * @description Dùng để lưu trữ thông tin lịch sử tồn kho ra ngoài hệ thống, bao gồm các hướng inbound và outbound.
+ */
 @Schema({ collection: 'stock_history_outbox' })
 export class StockHistoryOutbox {
 	@Prop({ type: String, required: true })

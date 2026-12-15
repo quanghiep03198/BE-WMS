@@ -1,6 +1,6 @@
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { NoStockTransactionRolledbackException } from '@modules/finished-goods/application/exceptions/no-stock-transaction-rolledback.exception'
-import { NoFinishedGoodsEpcUpdatedException } from '@modules/finished-goods/application/exceptions/no-update-finished-goods-epc.exception'
+import { UpdateFinishedGoodsEpcsConflictException } from '@modules/finished-goods/application/exceptions/update-finished-goods-epcs-conflict.exception'
 import { INVENTORY_LEDGER_REPOSITORY } from '@modules/finished-goods/application/ports/inventory-ledger.repository.port'
 import { SHIPPING_PROGRESS_REPOSITORY } from '@modules/finished-goods/application/ports/shipping-progress.repository.port'
 import { IStockTransactionRepository } from '@modules/finished-goods/application/ports/stock-transaction.repository.port'
@@ -139,10 +139,9 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 			timestamps: true
 		}
 
-		// const epcUpdate =
-		await this.finishedGoodsEpcModel.bulkWrite(bulkUpdateEpcOperators, bulkWriteConcernSettings)
-		// if (epcUpdate.matchedCount !== pendingStockInEpcs.length)
-		// 	throw new ExcessInboundOrderException('One or more EPCs are no longer eligible for stock-in')
+		const epcUpdate = await this.finishedGoodsEpcModel.bulkWrite(bulkUpdateEpcOperators, bulkWriteConcernSettings)
+		if (epcUpdate.matchedCount !== pendingStockInEpcs.length)
+			throw new UpdateFinishedGoodsEpcsConflictException('One or more EPCs are no longer eligible for stock-in')
 
 		const balances = await this.inventoryLedgerMongoRepository.commitInventoryLedgerOnStockIn(
 			transactionId,
@@ -203,7 +202,7 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 			timestamps: true
 		})
 		if (epcUpdate.matchedCount !== pendingShipOutEpcs.length)
-			throw new NoFinishedGoodsEpcUpdatedException('One or more EPCs are no longer eligible for stock-out')
+			throw new UpdateFinishedGoodsEpcsConflictException('One or more EPCs are no longer eligible for stock-out')
 
 		const balances = await this.inventoryLedgerMongoRepository.commitInventoryLedgerOnStockOut(pendingShipOutEpcs)
 		await this.shippingProgressMongoRepository.applyShippingProgressForStockOut(transactionId, balances)
@@ -259,7 +258,7 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 			{ session: this.txHost.tx }
 		)
 		if (epcUpdate.matchedCount !== pendingRecallEpcs.length)
-			throw new NoFinishedGoodsEpcUpdatedException('One or more EPCs are no longer eligible for recall')
+			throw new UpdateFinishedGoodsEpcsConflictException('One or more EPCs are no longer eligible for recall')
 
 		const balances = await this.inventoryLedgerMongoRepository.commitInventoryLedgerOnRecall(
 			transactionId,

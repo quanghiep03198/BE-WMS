@@ -1,6 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
 import { Schema as MongooseSchema } from 'mongoose'
 
+/**
+ * @description Dùng để lưu trữ thông tin đồng bộ MO (Manufacturing Order) ra ngoài hệ thống, bao gồm các loại counter, intent và cdc_receipt.
+ */
 @Schema({ collection: 'mo_sync_outbox', versionKey: false, strict: false })
 export class MoSyncOutbox {
 	@Prop({ type: String, required: true })

@@ -6,13 +6,17 @@ import { InventoryAuditCheckoutPipelineBuilder } from '@modules/inventory/infras
 import { InventoryAuditRepository } from '@modules/inventory/infrastructure/persistence/mongodb/repositories/inventory-audit.repository'
 import { OrderTask } from '@modules/order/order.task'
 import { TransactionHost } from '@nestjs-cls/transactional'
+import { format, subMonths } from 'date-fns'
 import { FinishedGoodsEpcRepository } from '../finished-goods-epc.repository'
 import { InventoryLedgerRepository } from '../inventory-ledger.repository'
 import { ManufacturingOrderExchangeLedgerRepository } from '../manufacturing-order-exchange-ledger.repository'
 import { StockTransactionMongoRepository } from '../stock-transaction-mongo.repository'
 
 describe('MO revision during inventory writes', () => {
-	afterEach(() => jest.restoreAllMocks())
+	afterEach(() => {
+		jest.restoreAllMocks()
+		jest.useRealTimers()
+	})
 
 	it.each(['EPC', 'MO'] as const)('increments EPC revision when deleting a scanning %s', async (kind) => {
 		const updateMany = jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(undefined) })
@@ -316,47 +320,67 @@ describe('MO revision during inventory writes', () => {
 		jest.spyOn(TransactionHost, 'getInstance').mockReturnValue({
 			withTransaction: (_propagation: unknown, _options: unknown, callback: () => unknown) => callback()
 		} as never)
-		const updateOne = jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(undefined) })
+		const updateOne = jest.fn().mockReturnValue({
+			session: () => ({ exec: jest.fn().mockResolvedValue({ matchedCount: 1, upsertedCount: 0 }) })
+		})
+		const db = { collection: () => ({ bulkWrite: jest.fn(), findOne: jest.fn().mockResolvedValue(null) }) }
 		const repository = new InventoryAuditRepository(
-			{} as never,
-			{} as never,
-			{ updateOne } as never,
+			{ tx: {} } as never,
+			{ updateOne, db } as never,
 			{} as never,
 			{} as never,
 			{} as never
 		)
 
 		await repository.saveSupplementalQty(
-			{ mo_no: 'MO-1', year_month: '2026-01' },
+			{ mo_no: 'MO-1', year_month: format(new Date(), 'yyyy-MM') },
 			{ 'size_ledger.8.supplemental_stocked_in_qty': 1 },
 			'user' as never
 		)
 
 		expect(updateOne).toHaveBeenCalledWith(
 			expect.objectContaining({ mo_no: 'MO-1', inventory_closure_status: 'pending' }),
-			expect.objectContaining({ $inc: { revision: 1 } })
+			expect.objectContaining({ $inc: { revision: 1 } }),
+			{ upsert: false }
 		)
 	})
 
 	it('increments audit revision when closing the month', async () => {
+		const closingDay = new Date()
+		closingDay.setDate(3)
+		jest.useFakeTimers().setSystemTime(closingDay)
 		jest.spyOn(TransactionHost, 'getInstance').mockReturnValue({
 			withTransaction: (_propagation: unknown, _options: unknown, callback: () => unknown) => callback()
 		} as never)
-		const updateMany = jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(undefined) })
+		const updateMany = jest.fn().mockResolvedValue({ matchedCount: 1 })
+		const control = {
+			bulkWrite: jest.fn(),
+			updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+			findOne: jest.fn().mockResolvedValue(null)
+		}
+		const collection = {
+			find: () => ({ toArray: jest.fn().mockResolvedValue([{ inventory_closure_status: 'pending' }]) }),
+			updateMany
+		}
 		const repository = new InventoryAuditRepository(
 			{} as never,
-			{} as never,
-			{ updateMany, aggregate: jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue([]) }) } as never,
+			{
+				db: { collection: () => control },
+				collection,
+				aggregate: jest.fn().mockReturnValue({ session: () => ({ exec: jest.fn().mockResolvedValue([]) }) })
+			} as never,
 			{} as never,
 			{} as never,
 			{} as never
 		)
 
-		await repository.checkoutInventoryAudit('2026-01')
+		const month = format(subMonths(new Date(), 1), 'yyyy-MM')
+		await repository.checkoutInventoryAudit(month, 'automatic')
 
 		expect(updateMany).toHaveBeenCalledWith(
-			expect.objectContaining({ inventory_closure_status: 'pending' }),
-			expect.objectContaining({ $inc: { revision: 1 } })
+			expect.objectContaining({ year_month: month, inventory_closure_status: 'pending' }),
+			expect.objectContaining({ $inc: { revision: 1 } }),
+			expect.anything()
 		)
 	})
 
@@ -364,9 +388,8 @@ describe('MO revision during inventory writes', () => {
 		const session = {}
 		const bulkWrite = jest.fn().mockResolvedValue(undefined)
 		const repository = new InventoryAuditRepository(
-			{} as never,
 			{ tx: session } as never,
-			{ bulkWrite } as never,
+			{ bulkWrite, db: { collection: () => ({ bulkWrite: jest.fn() }) } } as never,
 			{
 				find: jest.fn().mockReturnValue({
 					session: () => ({
@@ -410,6 +433,7 @@ describe('MO revision during inventory writes', () => {
 				updateOne: orderUpdate
 			} as never,
 			{
+				db: { collection: () => ({ bulkWrite: jest.fn() }) },
 				findOne: jest.fn().mockReturnValue(result(null)),
 				updateOne: auditUpdate
 			} as never

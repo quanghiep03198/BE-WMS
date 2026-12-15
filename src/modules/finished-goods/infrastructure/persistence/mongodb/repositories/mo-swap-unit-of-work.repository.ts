@@ -16,10 +16,13 @@ import {
 	type MoInventoryAuditModel
 } from '@modules/inventory/infrastructure/persistence/mongodb/schemas/inventory-audit.schema'
 import { ManufacturingOrder, type ManufacturingOrderModel } from '@modules/order/schemas/manufacturing-order.schema'
+import { guardInventoryAuditWrites } from '@modules/inventory/infrastructure/persistence/mongodb/repositories/inventory-audit-write-guard'
+import { InjectTransactionHost, Propagation, Transactional, TransactionHost } from '@nestjs-cls/transactional'
+import { TransactionalAdapterMongoose } from '@nestjs-cls/transactional-adapter-mongoose'
 import { Injectable } from '@nestjs/common'
-import { InjectConnection, InjectModel } from '@nestjs/mongoose'
+import { InjectModel } from '@nestjs/mongoose'
 import { format } from 'date-fns'
-import { mongo, type ClientSession, type Connection, type FilterQuery, type Model } from 'mongoose'
+import { mongo, type FilterQuery, type Model } from 'mongoose'
 import { FinishedGoodsEpcMatch, type FinishedGoodsEpcMatchModel } from '../schemas/epc-match.schema'
 import {
 	FinishedGoodsEpc,
@@ -31,15 +34,25 @@ import { MoSyncOutbox } from '../schemas/mo-sync-outbox.schema'
 @Injectable()
 export class MoSwapUnitOfWorkRepository implements IMoSwapUnitOfWork {
 	constructor(
-		@InjectConnection(DATA_WAREHOUSE_CONNECTION) private readonly connection: Connection,
-		@InjectModel(FinishedGoodsEpc.name, DATA_WAREHOUSE_CONNECTION) private readonly epc: FinishedGoodsEpcModel,
+		@InjectTransactionHost(DATA_WAREHOUSE_CONNECTION)
+		private readonly txHost: TransactionHost<TransactionalAdapterMongoose>,
+		@InjectModel(FinishedGoodsEpc.name, DATA_WAREHOUSE_CONNECTION)
+		private readonly epc: FinishedGoodsEpcModel,
 		@InjectModel(FinishedGoodsEpcMatch.name, DATA_WAREHOUSE_CONNECTION)
 		private readonly match: FinishedGoodsEpcMatchModel,
-		@InjectModel(ManufacturingOrder.name, DATA_WAREHOUSE_CONNECTION) private readonly order: ManufacturingOrderModel,
-		@InjectModel(MoInventoryAudit.name, DATA_WAREHOUSE_CONNECTION) private readonly audit: MoInventoryAuditModel,
-		@InjectModel(MoSyncOutbox.name, DATA_WAREHOUSE_CONNECTION) private readonly outbox: Model<MoSyncOutbox>
+		@InjectModel(ManufacturingOrder.name, DATA_WAREHOUSE_CONNECTION)
+		private readonly order: ManufacturingOrderModel,
+		@InjectModel(MoInventoryAudit.name, DATA_WAREHOUSE_CONNECTION)
+		private readonly audit: MoInventoryAuditModel,
+		@InjectModel(MoSyncOutbox.name, DATA_WAREHOUSE_CONNECTION)
+		private readonly outbox: Model<MoSyncOutbox>
 	) {}
 
+	/**
+	 * @description Đọc snapshot các EPC đang quét thuộc những MO nguồn để chuẩn bị đổi MO.
+	 * @param input
+	 * @returns
+	 */
 	async loadExchange(input: ExchangeInput): Promise<MoSwapRead> {
 		return this.loadSnapshot(
 			{
@@ -54,6 +67,11 @@ export class MoSwapUnitOfWorkRepository implements IMoSwapUnitOfWork {
 		)
 	}
 
+	/**
+	 * @description Đọc tối đa số EPC phù hợp tiêu chí quét để chuẩn bị cập nhật thông tin match.
+	 * @param input
+	 * @returns
+	 */
 	async loadUpsert(input: UpsertInput): Promise<MoSwapRead> {
 		const filter = MongoQueryBuilder.from({
 			scannable: true,
@@ -74,61 +92,65 @@ export class MoSwapUnitOfWorkRepository implements IMoSwapUnitOfWork {
 		return this.loadSnapshot(filter, input.targetMo, input.quantity)
 	}
 
+	/**
+	 * @description Đọc EPC, match, MO và audit tháng từ cùng snapshot trên Mongo primary.
+	 * @param filter
+	 * @param targetMo
+	 * @param limit
+	 * @returns
+	 */
+	@Transactional<TransactionalAdapterMongoose>(DATA_WAREHOUSE_CONNECTION, Propagation.RequiresNew, {
+		readConcern: { level: 'snapshot' },
+		readPreference: 'primary'
+	})
 	private async loadSnapshot(
 		filter: FilterQuery<FinishedGoodsEpcDocument>,
 		targetMo: string,
 		limit?: number
 	): Promise<MoSwapRead> {
-		const session = await this.connection.startSession()
-		try {
-			let snapshot: MoSwapRead | undefined
-			await session.withTransaction(
-				async () => {
-					const query = this.epc
-						.find(filter)
-						.select('epc mo_no factory_shoes_style color_sn size_numcode status previous_status revision -_id')
-						.read('primary')
-						.session(session)
-					if (limit !== undefined && limit > 0) query.limit(limit)
-					const candidates = limit === 0 ? [] : await query.lean<MoSwapCandidate[]>().exec()
-					const epcs = candidates.map(({ epc }) => epc)
-					const mos = [...new Set([targetMo, ...candidates.map(({ mo_no }) => mo_no)])]
-					const yearMonth = format(new Date(), 'yyyy-MM')
-					const matches = await this.match
-						.find({ epc: { $in: epcs } })
-						.select('epc mo_no revision -_id')
-						.read('primary')
-						.session(session)
-						.lean<MoSwapSnapshot['matches']>()
-						.exec()
-					const orders = await this.order
-						.find({ mo_no: { $in: mos } })
-						.select('mo_no revision size_ledger -_id')
-						.read('primary')
-						.session(session)
-						.lean<MoSwapSnapshot['orders']>()
-						.exec()
-					const audits = await this.audit
-						.find({ mo_no: { $in: mos }, year_month: yearMonth })
-						.select('mo_no year_month revision size_ledger -_id')
-						.read('primary')
-						.session(session)
-						.lean<MoSwapSnapshot['audit']['records']>()
-						.exec()
-					snapshot = {
-						candidates,
-						snapshot: { epcs: candidates, matches, orders, audit: { year_month: yearMonth, records: audits } }
-					}
-				},
-				{ readConcern: { level: 'snapshot' }, readPreference: 'primary' }
-			)
-			if (!snapshot) throw new Error('Failed to load MO exchange snapshot')
-			return snapshot
-		} finally {
-			await session.endSession()
+		const session = this.txHost.tx
+		const query = this.epc
+			.find(filter)
+			.select('epc mo_no factory_shoes_style color_sn size_numcode status previous_status revision -_id')
+			.read('primary')
+			.session(session)
+		if (limit !== undefined && limit > 0) query.limit(limit)
+		const candidates = limit === 0 ? [] : await query.lean<MoSwapCandidate[]>().exec()
+		const epcs = candidates.map(({ epc }) => epc)
+		const mos = [...new Set([targetMo, ...candidates.map(({ mo_no }) => mo_no)])]
+		const yearMonth = format(new Date(), 'yyyy-MM')
+		const matches = await this.match
+			.find({ epc: { $in: epcs } })
+			.select('epc mo_no revision -_id')
+			.read('primary')
+			.session(session)
+			.lean<MoSwapSnapshot['matches']>()
+			.exec()
+		const orders = await this.order
+			.find({ mo_no: { $in: mos } })
+			.select('mo_no revision size_ledger -_id')
+			.read('primary')
+			.session(session)
+			.lean<MoSwapSnapshot['orders']>()
+			.exec()
+		const audits = await this.audit
+			.find({ mo_no: { $in: mos }, year_month: yearMonth })
+			.select('mo_no year_month revision size_ledger -_id')
+			.read('primary')
+			.session(session)
+			.lean<MoSwapSnapshot['audit']['records']>()
+			.exec()
+		return {
+			candidates,
+			snapshot: { epcs: candidates, matches, orders, audit: { year_month: yearMonth, records: audits } }
 		}
 	}
 
+	/**
+	 * @description Kiểm tra plan và ghi dữ liệu cùng outbox; chuyển xung đột ghi thành lỗi có thể retry.
+	 * @param plan
+	 * @param intent
+	 */
 	async commit(plan: MoSwapPlan, intent: MoSyncIntent): Promise<void> {
 		if (!plan.orders.some(({ mo_no }) => mo_no === plan.target_mo))
 			throw new Error('MO swap plan is missing the target order')
@@ -140,95 +162,106 @@ export class MoSwapUnitOfWorkRepository implements IMoSwapUnitOfWork {
 		)
 			throw new Error('Invalid MO swap ledger size')
 
-		const session = await this.connection.startSession()
 		try {
-			await session.withTransaction(async () => {
-				for (const change of plan.epc_changes) {
-					const result = await this.epc.updateOne(
-						{ epc: change.epc, ...this.revisionFilter(change.expected_revision) },
-						{ $set: change.set, $inc: { revision: 1 } },
-						{ session }
-					)
-					if (result.matchedCount !== 1) throw new MoSwapConcurrencyException()
-				}
-
-				for (const change of plan.match_changes) {
-					if (!change.set) continue
-					if (change.expected_revision === null) {
-						try {
-							await this.match.create([{ epc: change.epc, ...change.set, revision: 1 }], { session })
-						} catch (error) {
-							if (this.isDuplicateKey(error, ['epc'])) throw new MoSwapConcurrencyException()
-							throw error
-						}
-						continue
-					}
-					const result = await this.match.updateOne(
-						{ epc: change.epc, ...this.revisionFilter(change.expected_revision) },
-						{ $set: change.set, $inc: { revision: 1 } },
-						{ session }
-					)
-					if (result.matchedCount !== 1) throw new MoSwapConcurrencyException()
-				}
-
-				for (const order of plan.orders) {
-					const increments: Record<string, number> = { revision: 1 }
-					for (const delta of plan.ledger.filter(({ mo_no }) => mo_no === order.mo_no)) {
-						if (delta.stocked_in_qty)
-							increments[`size_ledger.${delta.size_numcode}.stocked_in_qty`] = delta.stocked_in_qty
-						if (delta.shipped_out_qty)
-							increments[`size_ledger.${delta.size_numcode}.shipped_out_qty`] = delta.shipped_out_qty
-					}
-					const result = await this.order.updateOne(
-						{ mo_no: order.mo_no, ...this.revisionFilter(order.revision ?? 0) },
-						{ $inc: increments },
-						{ session }
-					)
-					if (result.matchedCount !== 1) throw new MoSwapConcurrencyException()
-				}
-
-				for (const change of plan.audit) await this.writeAudit(change, session)
-
-				let counter: { sequence: unknown } | null
-				try {
-					counter = await this.outbox
-						.findOneAndUpdate(
-							{ _id: 'counter' },
-							{ $inc: { sequence: mongo.Long.ONE }, $setOnInsert: { type: 'counter' } },
-							{ session, upsert: true, new: true, setDefaultsOnInsert: false }
-						)
-						.lean()
-						.exec()
-				} catch (error) {
-					if (this.isDuplicateKey(error, ['_id'])) throw new MoSwapConcurrencyException()
-					throw error
-				}
-				if (!counter) throw new Error('Failed to allocate MO sync sequence')
-				await this.outbox.create(
-					[{ _id: intent.operation_id, type: 'intent', sequence: counter.sequence, ...intent }],
-					{ session }
-				)
-			})
+			await this.commitInTransaction(plan, intent)
 		} catch (error) {
 			if (error instanceof mongo.MongoServerError && error.code === 112) throw new MoSwapConcurrencyException()
 			throw error
-		} finally {
-			await session.endSession()
 		}
 	}
 
+	/**
+	 * @description Ghi các thay đổi và intent đồng bộ nguyên tử, có kiểm tra revision của snapshot.
+	 * @param plan
+	 * @param intent
+	 */
+	@Transactional<TransactionalAdapterMongoose>(DATA_WAREHOUSE_CONNECTION, Propagation.RequiresNew)
+	private async commitInTransaction(plan: MoSwapPlan, intent: MoSyncIntent): Promise<void> {
+		const session = this.txHost.tx
+		const months = [...new Set(plan.audit.map((change) => change.year_month))]
+		await guardInventoryAuditWrites(this.audit.db, session, months, plan.audit.map((change) => change.mo_no))
+		for (const change of plan.epc_changes) {
+			const result = await this.epc.updateOne(
+				{ epc: change.epc, ...this.revisionFilter(change.expected_revision) },
+				{ $set: change.set, $inc: { revision: 1 } },
+				{ session }
+			)
+			if (result.matchedCount !== 1) throw new MoSwapConcurrencyException()
+		}
+
+		for (const change of plan.match_changes) {
+			if (!change.set) continue
+			if (change.expected_revision === null) {
+				try {
+					await this.match.create([{ epc: change.epc, ...change.set, revision: 1 }], { session })
+				} catch (error) {
+					if (this.isDuplicateKey(error, ['epc'])) throw new MoSwapConcurrencyException()
+					throw error
+				}
+				continue
+			}
+			const result = await this.match.updateOne(
+				{ epc: change.epc, ...this.revisionFilter(change.expected_revision) },
+				{ $set: change.set, $inc: { revision: 1 } },
+				{ session }
+			)
+			if (result.matchedCount !== 1) throw new MoSwapConcurrencyException()
+		}
+
+		for (const order of plan.orders) {
+			const increments: Record<string, number> = { revision: 1 }
+			for (const delta of plan.ledger.filter(({ mo_no }) => mo_no === order.mo_no)) {
+				if (delta.stocked_in_qty)
+					increments[`size_ledger.${delta.size_numcode}.stocked_in_qty`] = delta.stocked_in_qty
+				if (delta.shipped_out_qty)
+					increments[`size_ledger.${delta.size_numcode}.shipped_out_qty`] = delta.shipped_out_qty
+			}
+			const result = await this.order.updateOne(
+				{ mo_no: order.mo_no, ...this.revisionFilter(order.revision ?? 0) },
+				{ $inc: increments },
+				{ session }
+			)
+			if (result.matchedCount !== 1) throw new MoSwapConcurrencyException()
+		}
+
+		for (const change of plan.audit) await this.writeAudit(change)
+
+		let counter: { sequence: unknown } | null
+		try {
+			counter = await this.outbox
+				.findOneAndUpdate(
+					{ _id: 'counter' },
+					{ $inc: { sequence: mongo.Long.ONE }, $setOnInsert: { type: 'counter' } },
+					{ session, upsert: true, new: true, setDefaultsOnInsert: false }
+				)
+				.lean()
+				.exec()
+		} catch (error) {
+			if (this.isDuplicateKey(error, ['_id'])) throw new MoSwapConcurrencyException()
+			throw error
+		}
+		if (!counter) throw new Error('Failed to allocate MO sync sequence')
+		await this.outbox.create([{ _id: intent.operation_id, type: 'intent', sequence: counter.sequence, ...intent }], {
+			session
+		})
+	}
+
+	/** Tạo điều kiện CAS, coi revision chưa tồn tại tương đương revision ban đầu bằng không. */
 	private revisionFilter(revision: number): { revision: number } | { $or: Array<Record<string, unknown>> } {
 		if (!Number.isSafeInteger(revision) || revision < 0) throw new Error('Invalid MO swap revision')
 		return revision === 0 ? { $or: [{ revision: 0 }, { revision: { $exists: false } }] } : { revision }
 	}
 
+	/** Chỉ nhận diện lỗi trùng khóa trên đúng tập trường dự kiến. */
 	private isDuplicateKey(error: unknown, keys: string[]): boolean {
 		if (!(error instanceof mongo.MongoServerError) || error.code !== 11000) return false
 		const pattern = error.keyPattern
 		return !!pattern && Object.keys(pattern).length === keys.length && keys.every((key) => pattern[key] === 1)
 	}
 
-	private async writeAudit(change: MoSwapPlan['audit'][number], session: ClientSession): Promise<void> {
+	/** Tạo hoặc cập nhật audit tháng trong transaction đang ghi SwapPlan. */
+	private async writeAudit(change: MoSwapPlan['audit'][number]): Promise<void> {
+		const session = this.txHost.tx
 		const increments: Record<string, number> = { revision: 1 }
 		for (const delta of change.ledger) {
 			if (delta.stocked_in_qty) increments[`size_ledger.${delta.size_numcode}.stocked_in_qty`] = delta.stocked_in_qty

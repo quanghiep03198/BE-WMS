@@ -11,7 +11,14 @@ import { randomUUID } from 'node:crypto'
 import { StockHistoryDirection, StockHistoryOutbox } from '../schemas/stock-history-outbox.schema'
 
 /**
- * @description Operate on the current list by transaction ID, not on an index from an earlier read.
+ * @description
+ * Chạy các thao tác trên danh sách hiện tại theo transaction ID, không dựa trên chỉ số từ lần đọc trước.
+ * Sử dụng Redis để quản lý danh sách các thao tác cần thực hiện theo transaction ID.
+ *
+ * **Vì sao cần đoạn Lua script này:**
+ * - Đảm bảo rằng các thao tác trên danh sách Redis được thực hiện theo transaction ID.
+ * - Tránh việc bỏ sót hoặc thực hiện trùng lặp các thao tác khi có nhiều worker cùng xử lý.
+ * - Quản lý thời hạn sống của các mục trong danh sách Redis để tránh lưu trữ lâu dài không cần thiết.
  */
 const PROJECT_HISTORY = /* lua */ `
 local deadline = tonumber(ARGV[4])

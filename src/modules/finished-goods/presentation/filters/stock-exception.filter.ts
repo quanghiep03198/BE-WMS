@@ -2,7 +2,7 @@ import { IResponseBody } from '@common/helpers'
 import { I18nTranslations } from '@generated/i18n.generated'
 import { NoManfacturingOrderLedgerUpdatedException } from '@modules/finished-goods/application/exceptions/no-manufacturing-order-ledger-updated.exception'
 import { NoStockTransactionRolledbackException } from '@modules/finished-goods/application/exceptions/no-stock-transaction-rolledback.exception'
-import { NoFinishedGoodsEpcUpdatedException } from '@modules/finished-goods/application/exceptions/no-update-finished-goods-epc.exception'
+import { UpdateFinishedGoodsEpcsConflictException } from '@modules/finished-goods/application/exceptions/update-finished-goods-epcs-conflict.exception'
 import {
 	ExcessInboundOrderException,
 	ExcessOutboundOrderException
@@ -97,7 +97,7 @@ export class StockExceptionFilter implements ExceptionFilter {
 				cause = exception.cause
 				break
 			}
-			case exception instanceof NoFinishedGoodsEpcUpdatedException: {
+			case exception instanceof UpdateFinishedGoodsEpcsConflictException: {
 				message = i18n.t('inoutbound.notification.no_finished_goods_epc_updated', { lang: i18n.lang })
 				statusCode = HttpStatus.UNPROCESSABLE_ENTITY
 				cause = exception.cause

@@ -1,10 +1,13 @@
 import { MoSwapConcurrencyException } from '@modules/finished-goods/application/ports/mo-swap-unit-of-work.port'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import type { MoSwapPlan } from '@modules/finished-goods/domain/models/mo-swap-plan'
+import { Propagation, TransactionHost } from '@nestjs-cls/transactional'
 import { mongo } from 'mongoose'
 import { MoSwapUnitOfWorkRepository } from '../mo-swap-unit-of-work.repository'
 
 describe('MO swap unit of work', () => {
+	afterEach(() => jest.restoreAllMocks())
+
 	const plan: MoSwapPlan = {
 		epcs: [],
 		epc_changes: [{ epc: 'EPC-1', expected_revision: 0, set: { mo_no: 'TARGET' } }],
@@ -30,34 +33,41 @@ describe('MO swap unit of work', () => {
 	}
 
 	function setup() {
-		const session = {
-			withTransaction: jest.fn(async (callback: () => Promise<void>) => callback()),
-			endSession: jest.fn().mockResolvedValue(undefined)
-		}
+		const session = {}
 		const epc = { updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }) }
 		const match = { updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }), create: jest.fn() }
 		const order = { updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }) }
-		const audit = { updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }), create: jest.fn() }
+		const audit = {
+			updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+			create: jest.fn(),
+			db: { collection: () => ({ bulkWrite: jest.fn().mockResolvedValue(undefined) }) }
+		}
 		const outbox = {
 			findOneAndUpdate: jest.fn().mockReturnValue({
 				lean: () => ({ exec: jest.fn().mockResolvedValue({ sequence: 1 }) })
 			}),
 			create: jest.fn().mockResolvedValue(undefined)
 		}
-		const connection = { startSession: jest.fn().mockResolvedValue(session) }
+		const txHost = {
+			tx: session,
+			withTransaction: jest.fn(async (_propagation: unknown, _options: unknown, callback: () => Promise<unknown>) =>
+				callback()
+			)
+		}
+		jest.spyOn(TransactionHost, 'getInstance').mockReturnValue(txHost as never)
 		const repository = new MoSwapUnitOfWorkRepository(
-			connection as never,
+			txHost as never,
 			epc as never,
 			match as never,
 			order as never,
 			audit as never,
 			outbox as never
 		)
-		return { repository, session, epc, match, order, audit, outbox }
+		return { repository, session, txHost, epc, match, order, audit, outbox }
 	}
 
 	it('writes the selected EPC, match, zero-delta target and intent in one transaction', async () => {
-		const { repository, session, epc, match, order, outbox } = setup()
+		const { repository, session, txHost, epc, match, order, outbox } = setup()
 
 		await repository.commit(plan, intent)
 
@@ -81,7 +91,18 @@ describe('MO swap unit of work', () => {
 			[expect.objectContaining({ _id: 'operation-1', sequence: 1, type: 'intent', ...intent })],
 			{ session }
 		)
-		expect(session.endSession).toHaveBeenCalledTimes(1)
+		expect(txHost.withTransaction).toHaveBeenCalledWith(Propagation.RequiresNew, undefined, expect.any(Function))
+	})
+
+	it('converts a write conflict raised when the transaction commits into a concurrency exception', async () => {
+		const { repository, txHost } = setup()
+		const conflict = new mongo.MongoServerError({ message: 'write conflict', code: 112 })
+		txHost.withTransaction.mockImplementationOnce(async (_propagation, _options, callback) => {
+			await callback()
+			throw conflict
+		})
+
+		await expect(repository.commit(plan, intent)).rejects.toBeInstanceOf(MoSwapConcurrencyException)
 	})
 
 	it('rejects a stale target even when its net ledger delta is zero', async () => {
@@ -133,13 +154,12 @@ describe('MO swap unit of work', () => {
 	})
 
 	it('propagates unrelated database errors without changing their meaning', async () => {
-		const { repository, epc, session, outbox } = setup()
+		const { repository, epc, outbox } = setup()
 		const error = new Error('database unavailable')
 		epc.updateOne.mockRejectedValue(error)
 
 		await expect(repository.commit(plan, intent)).rejects.toBe(error)
 		expect(outbox.create).not.toHaveBeenCalled()
-		expect(session.endSession).toHaveBeenCalledTimes(1)
 	})
 
 	it('writes order and existing audit deltas with the same session and expected revisions', async () => {
@@ -264,7 +284,7 @@ describe('MO swap unit of work', () => {
 	})
 
 	it('retries planning when concurrent transactions create the outbox counter', async () => {
-		const { repository, outbox, session } = setup()
+		const { repository, outbox } = setup()
 		const duplicate = new mongo.MongoServerError({
 			message: 'duplicate key',
 			code: 11000,
@@ -276,7 +296,6 @@ describe('MO swap unit of work', () => {
 
 		await expect(repository.commit(plan, intent)).rejects.toBeInstanceOf(MoSwapConcurrencyException)
 		expect(outbox.create).not.toHaveBeenCalled()
-		expect(session.endSession).toHaveBeenCalledTimes(1)
 	})
 
 	it('preserves an unrelated duplicate key error while allocating the outbox counter', async () => {
@@ -297,7 +316,7 @@ describe('MO swap unit of work', () => {
 	it('loads selected EPCs, matches, orders and monthly audits from one primary snapshot', async () => {
 		jest.useFakeTimers().setSystemTime(new Date('2026-01-15T12:00:00Z'))
 		try {
-			const { repository, session, epc, match, order, audit } = setup()
+			const { repository, session, txHost, epc, match, order, audit } = setup()
 			const candidate = {
 				epc: 'EPC-1',
 				mo_no: 'SOURCE',
@@ -348,9 +367,10 @@ describe('MO swap unit of work', () => {
 				expect(item.read).toHaveBeenCalledWith('primary')
 				expect(item.session).toHaveBeenCalledWith(session)
 			}
-			expect(session.withTransaction).toHaveBeenCalledWith(
-				expect.any(Function),
-				expect.objectContaining({ readConcern: { level: 'snapshot' }, readPreference: 'primary' })
+			expect(txHost.withTransaction).toHaveBeenCalledWith(
+				Propagation.RequiresNew,
+				expect.objectContaining({ readConcern: { level: 'snapshot' }, readPreference: 'primary' }),
+				expect.any(Function)
 			)
 		} finally {
 			jest.useRealTimers()
