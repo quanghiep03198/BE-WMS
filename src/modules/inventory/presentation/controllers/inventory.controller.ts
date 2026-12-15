@@ -30,6 +30,7 @@ import { format } from 'date-fns'
 import { FastifyReply } from 'fastify'
 // import { SYNC_INVENTORY_AUDIT_QUEUE } from '../../domain/constants'
 import { CheckoutInventoryAuditCommand } from '@modules/inventory/application/commands/checkout-inventory-audit/checkout-inventory-audit.command'
+import { RollbackCheckoutInventoryAuditCommand } from '@modules/inventory/application/commands/rollback-checkout-inventory-audit/rollback-checkout-inventory-audit.command'
 import { UpdateInventorySupplementalQtyCommand } from '@modules/inventory/application/commands/update-inventory-supplemental-qty/update-inventory-supplemental-qty.command'
 import { ExportMonthlyInventoryAuditQuery } from '@modules/inventory/application/queries/export-monthly-inventory-audit/export-monthly-inventory-audit.query'
 import { ExportProductionInventoryQuery } from '@modules/inventory/application/queries/export-production-inventory/export-production-inventory.query'
@@ -108,6 +109,13 @@ export class InventoryController {
 		@Param('month', new DefaultValuePipe(format(new Date(), 'yyyy-MM'))) month: string
 	) {
 		await this.commandBus.execute(new CheckoutInventoryAuditCommand(month))
+	}
+
+	@Put('audit/checkout/:month/rollback')
+	@UseFilters(InventoryAuditExceptionFilter)
+	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF)
+	async rollbackInventoryAuditCheckout(@Param('month') month: string) {
+		await this.commandBus.execute(new RollbackCheckoutInventoryAuditCommand(month))
 	}
 
 	// #endregion

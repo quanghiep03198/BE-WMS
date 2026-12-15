@@ -66,6 +66,15 @@ export class MoInventoryAudit {
 	@Prop({ type: String, required: true })
 	inventory_closure_status: 'completed' | 'pending'
 
+	@Prop({ type: Date })
+	checked_out_at?: Date
+
+	@Prop({ type: Object })
+	supplemental_edit_fields?: Record<
+		string,
+		Partial<Record<'supplemental_stocked_in_qty' | 'supplemental_shipped_out_qty', boolean>>
+	>
+
 	@Prop({
 		type: [{ type: Types.ObjectId, ref: 'StorageLocation', autopopulate: true }],
 		default: [],

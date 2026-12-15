@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { OrderModule } from '../order/order.module'
 import { InventoryAuditCommandHandlers } from './application/commands'
+import { InventoryAuditClosureScheduler } from './application/inventory-audit-closure.scheduler'
 import { INVENTORY_AUDIT_REPOSITORY } from './application/ports/inventory-audit.repository.port'
 import { INVENTORY_RECONCILIATION_AUDIT_REPOSITORY } from './application/ports/inventory-reconciliation-audit.repository.port'
 import { PRODUCTION_INVENTORY_REPOSITORY } from './application/ports/production-inventory.repository.port'
@@ -57,6 +58,7 @@ import { InventoryController } from './presentation/controllers/inventory.contro
 		{ provide: INVENTORY_AUDIT_REPOSITORY, useClass: InventoryAuditRepository },
 		{ provide: INVENTORY_RECONCILIATION_AUDIT_REPOSITORY, useClass: InventoryReconciliationAuditRepository },
 		{ provide: PRODUCTION_INVENTORY_REPOSITORY, useClass: ProductInventoryRepository },
+		InventoryAuditClosureScheduler,
 		...InventoryAuditQueryHandlers,
 		...InventoryAuditCommandHandlers,
 		...InventoryAuditEventHandlers

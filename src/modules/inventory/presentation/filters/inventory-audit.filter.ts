@@ -5,7 +5,7 @@ import {
 	CheckoutTimeNotElapsedException,
 	SupplementalQtyExcessException
 } from '@modules/inventory/domain/exceptions'
-import { ArgumentsHost, Catch, ExceptionFilter, HttpStatus } from '@nestjs/common'
+import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common'
 import { HttpAdapterHost } from '@nestjs/core'
 import { TokenExpiredError } from '@nestjs/jwt'
 import { I18nContext } from 'nestjs-i18n'
@@ -31,6 +31,12 @@ export class InventoryAuditExceptionFilter implements ExceptionFilter {
 			cause: unknown = undefined
 
 		switch (true) {
+			case exception instanceof HttpException: {
+				message = exception.message
+				statusCode = exception.getStatus()
+				cause = exception.cause
+				break
+			}
 			case exception instanceof CheckoutTimeNotElapsedException: {
 				message = i18n.t('inventory.exceptions.time_not_elapsed', { lang: i18n.lang })
 				statusCode = HttpStatus.BAD_REQUEST

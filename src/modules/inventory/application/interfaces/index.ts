@@ -25,4 +25,5 @@ export interface IInventoryReportResponse {
 		}>
 	}>
 	isPlaceholder: boolean
+	canRollback: boolean
 }

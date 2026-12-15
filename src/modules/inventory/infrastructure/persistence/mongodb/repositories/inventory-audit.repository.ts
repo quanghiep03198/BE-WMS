@@ -9,25 +9,53 @@ import {
 } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
 import { IInventoryAuditRepository } from '@modules/inventory/application/ports/inventory-audit.repository.port'
 import { InventoryClosureStatus } from '@modules/inventory/domain/constants'
+import {
+	getInventoryClosureSchedule,
+	inventoryClosureNow
+} from '@modules/inventory/domain/models/inventory-closure-schedule'
 import { ManufacturingOrder, ManufacturingOrderModel } from '@modules/order/schemas/manufacturing-order.schema'
-import { InjectTransactionHost, Transactional, TransactionHost } from '@nestjs-cls/transactional'
+import { InjectTransactionHost, Propagation, Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterMongoose } from '@nestjs-cls/transactional-adapter-mongoose'
-import { Injectable } from '@nestjs/common'
+import { ConflictException, Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
-import { addMonths, format } from 'date-fns'
+import { addMonths, format, subMonths } from 'date-fns'
 import { Workbook } from 'exceljs'
-import { AnyBulkWriteOperation, Types } from 'mongoose'
+import omit from 'lodash/omit'
+import { AnyBulkWriteOperation, type ClientSession, mongo, Types } from 'mongoose'
 import { I18nContext, I18nService } from 'nestjs-i18n'
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+import { randomUUID } from 'node:crypto'
 import { IInventoryReportResponse } from '../../../../application/interfaces'
 import { InventoryAuditCheckoutPipelineBuilder } from '../builders/inventory-audit-checkout-pipeline.builder'
 import { MoInventoryAudit, MoInventoryAuditDocument, MoInventoryAuditModel } from '../schemas/inventory-audit.schema'
+import { InventoryAuditSize, mergeRollbackInventory } from './inventory-audit-rollback-merge'
+import { guardInventoryAuditWrites } from './inventory-audit-write-guard'
+
+interface RollbackAuditRecord {
+	_id?: Types.ObjectId
+	mo_no: string
+	year_month: string
+	inventory_closure_status: 'pending' | 'completed'
+	size_ledger: Record<string, InventoryAuditSize>
+	storage_locations?: Types.ObjectId[]
+	supplemental_edit_fields?: Record<
+		string,
+		Partial<Record<'supplemental_stocked_in_qty' | 'supplemental_shipped_out_qty', boolean>>
+	>
+	rollback_month?: string
+	checked_out_at?: Date
+	revision?: number
+}
+
+interface InventoryClosureLock {
+	_id: string
+	owner?: string
+	expires_at?: Date
+	fenced_at?: Date
+}
 
 @Injectable()
 export class InventoryAuditRepository implements IInventoryAuditRepository {
 	constructor(
-		@InjectPinoLogger(InventoryAuditRepository.name)
-		private readonly logger: PinoLogger,
 		@InjectTransactionHost(DATA_WAREHOUSE_CONNECTION)
 		private readonly txHost: TransactionHost<TransactionalAdapterMongoose>,
 		@InjectModel(MoInventoryAudit.name, DATA_WAREHOUSE_CONNECTION)
@@ -44,7 +72,7 @@ export class InventoryAuditRepository implements IInventoryAuditRepository {
 		manufacturingOrders: Array<string> = []
 	): Promise<IInventoryReportResponse> {
 		let isPlaceholder = false
-		const currentYearMonth = format(new Date(), 'yyyy-MM')
+		const currentYearMonth = format(inventoryClosureNow(), 'yyyy-MM')
 		const allYearMonths = await this.moInventoryAuditModel.findOne(
 			{},
 			{ _id: 0, year_month: 1 },
@@ -69,6 +97,59 @@ export class InventoryAuditRepository implements IInventoryAuditRepository {
 			])
 			.exec()
 
+		if (month === currentYearMonth) {
+			const state = await this.moInventoryAuditModel.db
+				.collection<{ _id: string; rollback_month?: string }>('inventory_audit_control')
+				.findOne({ _id: 'checkout' })
+			if (state?.rollback_month) {
+				const snapshots = await this.moInventoryAuditModel.db
+					.collection('inventory_audit_rollback_snapshot')
+					.find<(typeof data)[number]>({
+						rollback_month: state.rollback_month,
+						...(manufacturingOrders.length > 0 && { mo_no: { $in: manufacturingOrders } })
+					})
+					.toArray()
+				await this.moInventoryAuditModel.populate(snapshots, [
+					{
+						path: 'mo_specification',
+						select: 'brand_name factory_code_produce factory_shoes_style cust_shoes_style color_sn order_qty',
+						options: { lean: true }
+					},
+					{ path: 'storage_locations', options: { lean: true } }
+				])
+				const liveByMo = new Map(data.map((item) => [item.mo_no, item]))
+				const combined = snapshots.map((snapshot) => {
+					const live = liveByMo.get(snapshot.mo_no)
+					liveByMo.delete(snapshot.mo_no)
+					const sizeLedger = { ...snapshot.size_ledger }
+					for (const [size, changed] of Object.entries(live?.size_ledger ?? {})) {
+						const saved = snapshot.size_ledger[size]
+						if (!saved) {
+							sizeLedger[size] = changed
+							continue
+						}
+						const merged = mergeRollbackInventory(
+							saved,
+							saved,
+							changed,
+							live?.supplemental_edit_fields?.[size] ?? {}
+						)
+						sizeLedger[size] = {
+							...merged,
+							final_inventory_qty:
+								merged.beginning_inventory_qty +
+								merged.stocked_in_qty -
+								merged.shipped_out_qty +
+								merged.supplemental_stocked_in_qty -
+								merged.supplemental_shipped_out_qty
+						}
+					}
+					return { ...snapshot, ...live, size_ledger: sizeLedger }
+				})
+				data = [...combined, ...liveByMo.values()]
+			}
+		}
+
 		if (data.length === 0 && month === currentYearMonth) {
 			isPlaceholder = true
 			data = await this.moInventoryAuditModel
@@ -89,50 +170,87 @@ export class InventoryAuditRepository implements IInventoryAuditRepository {
 				.exec()
 		}
 
-		const mappedData = data.map((item) => {
-			const sizeLedger = Object.entries(item.size_ledger)
-				.sort(([size1], [size2]) => size1.localeCompare(size2, undefined, { numeric: true }))
-				.map(([size, fluctuation]) => {
-					return {
-						size_numcode: size,
-						order_qty: fluctuation.order_qty,
-						beginning_inventory_qty: fluctuation.beginning_inventory_qty,
-						stocked_in_qty: fluctuation.stocked_in_qty,
-						shipped_out_qty: fluctuation.shipped_out_qty,
-						supplemental_stocked_in_qty: fluctuation.supplemental_stocked_in_qty,
-						supplemental_shipped_out_qty: fluctuation.supplemental_shipped_out_qty,
-						final_inventory_qty: fluctuation.final_inventory_qty
-					}
-				})
+		const mappedData = data
+			.map((item) => {
+				const sizeLedger = Object.entries(item.size_ledger)
+					.sort(([size1], [size2]) => size1.localeCompare(size2, undefined, { numeric: true }))
+					.map(([size, fluctuation]) => {
+						return {
+							size_numcode: size,
+							order_qty: fluctuation.order_qty,
+							beginning_inventory_qty: fluctuation.beginning_inventory_qty,
+							stocked_in_qty: fluctuation.stocked_in_qty,
+							shipped_out_qty: fluctuation.shipped_out_qty,
+							supplemental_stocked_in_qty: fluctuation.supplemental_stocked_in_qty,
+							supplemental_shipped_out_qty: fluctuation.supplemental_shipped_out_qty,
+							final_inventory_qty:
+								fluctuation.beginning_inventory_qty +
+								fluctuation.stocked_in_qty -
+								fluctuation.shipped_out_qty +
+								fluctuation.supplemental_stocked_in_qty -
+								fluctuation.supplemental_shipped_out_qty
+						}
+					})
 
-			const totalBeginningInventoryQty = sizeLedger.reduce((acc, curr) => acc + curr.beginning_inventory_qty, 0)
-			const totalStockedInQty = sizeLedger.reduce((acc, curr) => acc + curr.stocked_in_qty, 0)
-			const totalShippedOutQty = sizeLedger.reduce((acc, curr) => acc + curr.shipped_out_qty, 0)
-			const totalSupplementalStockedInQty = sizeLedger.reduce(
-				(acc, curr) => acc + curr.supplemental_stocked_in_qty - curr.supplemental_shipped_out_qty,
-				0
+				const totalBeginningInventoryQty = sizeLedger.reduce((acc, curr) => acc + curr.beginning_inventory_qty, 0)
+				const totalStockedInQty = sizeLedger.reduce((acc, curr) => acc + curr.stocked_in_qty, 0)
+				const totalShippedOutQty = sizeLedger.reduce((acc, curr) => acc + curr.shipped_out_qty, 0)
+				const totalSupplementalStockedInQty = sizeLedger.reduce(
+					(acc, curr) => acc + curr.supplemental_stocked_in_qty - curr.supplemental_shipped_out_qty,
+					0
+				)
+
+				return {
+					mo_no: item.mo_no,
+					order_qty: item.mo_specification?.order_qty,
+					brand_name: item.mo_specification?.brand_name,
+					factory_shoes_style: item.mo_specification?.factory_shoes_style,
+					cust_shoes_style: item.mo_specification?.cust_shoes_style,
+					color_sn: item.mo_specification?.color_sn,
+					inventory_closure_status: item.inventory_closure_status,
+					beginning_inventory_qty: totalBeginningInventoryQty,
+					total_stocked_in_qty: totalStockedInQty,
+					total_shipped_out_qty: totalShippedOutQty,
+					total_supplemental_qty: totalSupplementalStockedInQty,
+					storage_locations: item.storage_locations,
+					final_inventory_qty:
+						totalBeginningInventoryQty + totalStockedInQty - totalShippedOutQty + totalSupplementalStockedInQty,
+					size_ledger: sizeLedger
+				}
+			})
+			.filter(
+				(item) =>
+					item.beginning_inventory_qty !== 0 ||
+					item.total_stocked_in_qty !== 0 ||
+					item.total_stocked_in_qty !== 0 ||
+					item.total_supplemental_qty !== 0 ||
+					item.final_inventory_qty !== 0
 			)
 
-			return {
-				mo_no: item.mo_no,
-				order_qty: item.mo_specification?.order_qty,
-				brand_name: item.mo_specification?.brand_name,
-				factory_shoes_style: item.mo_specification?.factory_shoes_style,
-				cust_shoes_style: item.mo_specification?.cust_shoes_style,
-				color_sn: item.mo_specification?.color_sn,
-				inventory_closure_status: item.inventory_closure_status,
-				beginning_inventory_qty: totalBeginningInventoryQty,
-				total_stocked_in_qty: totalStockedInQty,
-				total_shipped_out_qty: totalShippedOutQty,
-				total_supplemental_qty: totalSupplementalStockedInQty,
-				storage_locations: item.storage_locations,
-				final_inventory_qty:
-					totalBeginningInventoryQty + totalStockedInQty - totalShippedOutQty + totalSupplementalStockedInQty,
-				size_ledger: sizeLedger
-			}
-		})
+		let canRollback = !isPlaceholder && (await this.canRollbackCheckout(month, inventoryClosureNow()))
+		if (canRollback) {
+			const activeLock = await this.moInventoryAuditModel.db
+				.collection<InventoryClosureLock>('inventory_audit_operation_lock')
+				.findOne({ _id: 'checkout', owner: { $exists: true }, expires_at: { $gt: new Date() } })
+			canRollback = activeLock === null
+		}
+		return { values: mappedData, isPlaceholder, canRollback }
+	}
 
-		return { values: mappedData, isPlaceholder }
+	private async canRollbackCheckout(month: string, now: Date, session?: ClientSession): Promise<boolean> {
+		if (!getInventoryClosureSchedule(month, now).rollback) return false
+		const audit = await this.moInventoryAuditModel.collection.findOne({ year_month: month }, { session })
+		const checkedOutAt = audit?.checked_out_at
+		if (audit?.inventory_closure_status !== 'completed' || !(checkedOutAt instanceof Date)) return false
+		return (
+			(await this.moInventoryAuditModel.collection.countDocuments(
+				{
+					year_month: month,
+					$or: [{ inventory_closure_status: { $ne: 'completed' } }, { checked_out_at: { $ne: checkedOutAt } }]
+				},
+				{ session }
+			)) === 0
+		)
 	}
 
 	public async getInventoryAuditClosureStatus(month: string): Promise<InventoryClosureStatus[]> {
@@ -140,6 +258,93 @@ export class InventoryAuditRepository implements IInventoryAuditRepository {
 			.distinct('inventory_closure_status', { year_month: month })
 			.exec()
 		return statuses as InventoryClosureStatus[]
+	}
+
+	public async runScheduledCheckout(): Promise<void> {
+		const now = inventoryClosureNow()
+		const month = format(subMonths(now, 1), 'yyyy-MM')
+		const schedule = getInventoryClosureSchedule(month, now)
+		if (!schedule.automaticCheckout) return
+		const state = await this.moInventoryAuditModel.db
+			.collection<{ _id: string; rollback_month?: string }>('inventory_audit_control')
+			.findOne({ _id: 'checkout' })
+		if (schedule.rollback && state?.rollback_month === month) return
+		const statuses = await this.getInventoryAuditClosureStatus(month)
+		if (!statuses.includes(InventoryClosureStatus.PENDING)) return
+		await this.checkoutInventoryAudit(month, 'automatic')
+	}
+
+	private async withClosureLock<T>(callback: (owner: string) => Promise<T>): Promise<T> {
+		const locks = this.moInventoryAuditModel.db.collection<InventoryClosureLock>('inventory_audit_operation_lock')
+		const owner = randomUUID()
+		const now = new Date()
+		try {
+			await locks.updateOne(
+				{ _id: 'checkout', $or: [{ owner: { $exists: false } }, { expires_at: { $lte: now } }] },
+				{ $set: { owner, expires_at: new Date(now.getTime() + 300_000) } },
+				{ upsert: true }
+			)
+		} catch (error) {
+			if (error instanceof mongo.MongoServerError && error.code === 11000)
+				throw new ConflictException('Another checkout or rollback is in progress')
+			throw error
+		}
+		try {
+			return await callback(owner)
+		} finally {
+			await locks.updateOne({ _id: 'checkout', owner }, { $unset: { owner: '', expires_at: '' } })
+		}
+	}
+
+	private async fenceClosureLock(owner: string, session: ClientSession): Promise<void> {
+		const locks = this.moInventoryAuditModel.db.collection<InventoryClosureLock>('inventory_audit_operation_lock')
+		const now = new Date()
+		const result = await locks.updateOne(
+			{ _id: 'checkout', owner, expires_at: { $gt: now } },
+			{ $set: { fenced_at: now } },
+			{ session }
+		)
+		if (result.matchedCount !== 1) throw new ConflictException('Checkout or rollback lock expired')
+	}
+
+	public async rollbackCheckoutInventoryAudit(month: string): Promise<void> {
+		await this.withClosureLock((owner) => this.rollbackCheckoutInTransaction(month, owner))
+	}
+
+	@Transactional<TransactionalAdapterMongoose>(DATA_WAREHOUSE_CONNECTION, Propagation.RequiresNew)
+	private async rollbackCheckoutInTransaction(month: string, owner: string): Promise<void> {
+		const now = inventoryClosureNow()
+		if (!getInventoryClosureSchedule(month, now).rollback) throw new ConflictException('Rollback is not available')
+
+		const session = this.txHost.tx
+		const control = this.moInventoryAuditModel.db.collection<{
+			_id: string
+			revision: number
+			rollback_month?: string
+		}>('inventory_audit_control')
+		await control.updateOne({ _id: 'checkout' }, { $inc: { revision: 1 } }, { upsert: true, session })
+		await guardInventoryAuditWrites(this.moInventoryAuditModel.db, session, [month, format(now, 'yyyy-MM')])
+
+		if (!(await this.canRollbackCheckout(month, inventoryClosureNow(), session)))
+			throw new ConflictException('Checkout is not eligible for rollback')
+
+		const currentMonth = format(now, 'yyyy-MM')
+		const snapshot = await this.moInventoryAuditModel.collection
+			.find({ year_month: currentMonth }, { session })
+			.toArray()
+		if (snapshot.length > 0)
+			await this.moInventoryAuditModel.db.collection('inventory_audit_rollback_snapshot').insertMany(
+				snapshot.map((record) => ({ ...record, rollback_month: month })),
+				{ session }
+			)
+		await this.moInventoryAuditModel.collection.deleteMany({ year_month: currentMonth }, { session })
+		await this.moInventoryAuditModel.collection.updateMany(
+			{ year_month: month, inventory_closure_status: 'completed' },
+			{ $set: { inventory_closure_status: 'pending' }, $unset: { checked_out_at: '' }, $inc: { revision: 1 } },
+			{ session }
+		)
+		await control.updateOne({ _id: 'checkout' }, { $set: { rollback_month: month } }, { session })
+		await this.fenceClosureLock(owner, session)
 	}
 
 	public async updateInventoryAuditFluctuation(
@@ -150,6 +355,13 @@ export class InventoryAuditRepository implements IInventoryAuditRepository {
 		// storageLocation?: string
 	) {
 		const fluctuation = Array.isArray(pendingFluctuation) ? pendingFluctuation : [pendingFluctuation]
+		const yearMonth = format(new Date(), 'yyyy-MM')
+		await guardInventoryAuditWrites(
+			this.moInventoryAuditModel.db,
+			this.txHost.tx,
+			[yearMonth],
+			fluctuation.map((item) => item.mo_no)
+		)
 
 		const manufacturingOrders = await this.manufacturingOrderModel
 			.find({ mo_no: { $in: fluctuation.map(({ mo_no }) => mo_no) } })
@@ -177,7 +389,6 @@ export class InventoryAuditRepository implements IInventoryAuditRepository {
 		)
 
 		const manufacturingOrdersMap = new Map(manufacturingOrders.map((mo) => [mo.mo_no, mo]))
-		const yearMonth = format(new Date(), 'yyyy-MM')
 
 		// * Cập nhật lại tồn kho trong tháng
 		const monthlyInventoryBulkWriteOperator = fluctuation.reduce((acc, curr) => {
@@ -256,38 +467,210 @@ export class InventoryAuditRepository implements IInventoryAuditRepository {
 		>,
 		updatedBy: Types.ObjectId
 	): Promise<void> {
-		await this.moInventoryAuditModel
+		await guardInventoryAuditWrites(
+			this.moInventoryAuditModel.db,
+			this.txHost.tx,
+			[filterQuery.year_month],
+			[filterQuery.mo_no]
+		)
+		const session = this.txHost.tx
+		const now = inventoryClosureNow()
+		if (
+			filterQuery.year_month < format(now, 'yyyy-MM') &&
+			!getInventoryClosureSchedule(filterQuery.year_month, now).manualCheckout
+		)
+			throw new ConflictException('Inventory audit is no longer editable')
+		const state = await this.moInventoryAuditModel.db
+			.collection<{ _id: string; rollback_month?: string }>('inventory_audit_control')
+			.findOne({ _id: 'checkout' }, { session })
+		const inRollback =
+			state?.rollback_month &&
+			filterQuery.year_month === format(addMonths(new Date(`${state.rollback_month}-01T00:00:00`), 1), 'yyyy-MM')
+		const set: Record<string, number | boolean | Types.ObjectId> = { ...update, updated_by: updatedBy }
+		const setOnInsert: Record<string, unknown> = {
+			mo_no: filterQuery.mo_no,
+			year_month: filterQuery.year_month,
+			inventory_closure_status: 'pending'
+		}
+		let upsert = false
+		if (inRollback) {
+			for (const key of Object.keys(update)) {
+				const [, size, field] = key.split('.')
+				set[`supplemental_edit_fields.${size}.${field}`] = true
+			}
+			const snapshot = await this.moInventoryAuditModel.db
+				.collection<RollbackAuditRecord>('inventory_audit_rollback_snapshot')
+				.findOne({ rollback_month: state.rollback_month, mo_no: filterQuery.mo_no }, { session })
+			if (snapshot) {
+				upsert = true
+				setOnInsert.storage_locations = snapshot.storage_locations ?? []
+				for (const [size, ledger] of Object.entries(snapshot.size_ledger)) {
+					const defaults = {
+						...ledger,
+						beginning_inventory_qty: 0,
+						stocked_in_qty: 0,
+						shipped_out_qty: 0,
+						supplemental_stocked_in_qty: 0,
+						supplemental_shipped_out_qty: 0
+					}
+					for (const [field, value] of Object.entries(defaults)) {
+						const key = `size_ledger.${size}.${field}`
+						if (!(key in update)) setOnInsert[key] = value
+					}
+				}
+			}
+		}
+		const result = await this.moInventoryAuditModel
 			.updateOne(
 				{ ...filterQuery, inventory_closure_status: 'pending' },
-				{ $set: { ...update, updated_by: updatedBy }, $inc: { revision: 1 } }
+				{ $set: set, ...(upsert && { $setOnInsert: setOnInsert }), $inc: { revision: 1 } },
+				{ upsert }
 			)
+			.session(session)
 			.exec()
+		if (result.matchedCount + result.upsertedCount !== 1)
+			throw new ConflictException('Inventory audit is not editable')
 	}
 
-	@Transactional<TransactionalAdapterMongoose>(DATA_WAREHOUSE_CONNECTION)
-	public async checkoutInventoryAudit(month: string): Promise<any[]> {
-		const checkoutMonth = format(new Date(month), 'yyyy-MM')
-		const nextMonth = format(addMonths(new Date(month), 1), 'yyyy-MM')
-		const currentMonth = format(new Date(), 'yyyy-MM')
+	public async checkoutInventoryAudit(month: string, mode: 'manual' | 'automatic' = 'manual'): Promise<any[]> {
+		return await this.withClosureLock((owner) => this.checkoutInTransaction(month, mode, owner))
+	}
 
-		await this.moInventoryAuditModel
-			.updateMany(
-				{ year_month: currentMonth, inventory_closure_status: 'pending' },
-				{
-					$set: {
-						inventory_closure_status: 'completed'
-					},
-					$inc: { revision: 1 }
-				}
-			)
-			.exec()
+	@Transactional<TransactionalAdapterMongoose>(DATA_WAREHOUSE_CONNECTION, Propagation.RequiresNew)
+	private async checkoutInTransaction(month: string, mode: 'manual' | 'automatic', owner: string): Promise<any[]> {
+		const now = inventoryClosureNow()
+		if (!getInventoryClosureSchedule(month, now)[mode === 'manual' ? 'manualCheckout' : 'automaticCheckout'])
+			throw new ConflictException('Checkout is not available')
+		const session = this.txHost.tx
+		const control = this.moInventoryAuditModel.db.collection<{
+			_id: string
+			revision: number
+			rollback_month?: string
+		}>('inventory_audit_control')
+		await control.updateOne({ _id: 'checkout' }, { $inc: { revision: 1 } }, { upsert: true, session })
+		await guardInventoryAuditWrites(this.moInventoryAuditModel.db, session, [month, format(now, 'yyyy-MM')])
+		const state = await control.findOne({ _id: 'checkout' }, { session })
+		const effectiveNow = inventoryClosureNow()
+		const schedule = getInventoryClosureSchedule(month, effectiveNow)
+		if (!schedule[mode === 'manual' ? 'manualCheckout' : 'automaticCheckout'])
+			throw new ConflictException('Checkout is not available')
+		if (state?.rollback_month && state.rollback_month !== month)
+			throw new ConflictException('An earlier inventory rollback must be resolved')
+		if (mode === 'manual' && schedule.rollback && state?.rollback_month !== month)
+			throw new ConflictException('Manual checkout is only available after rollback on day two')
+		if (mode === 'automatic' && schedule.rollback && state?.rollback_month === month) return []
+		const previous = await this.moInventoryAuditModel.collection.find({ year_month: month }, { session }).toArray()
+		if (
+			mode === 'automatic' &&
+			(previous.length === 0 || previous.every((record) => record.inventory_closure_status === 'completed'))
+		)
+			return []
+		if (previous.length === 0 || previous.some((record) => record.inventory_closure_status !== 'pending'))
+			throw new ConflictException('Inventory is not eligible for checkout')
 
+		const nextMonth = format(addMonths(new Date(`${month}-01T00:00:00`), 1), 'yyyy-MM')
 		const pipeline = InventoryAuditCheckoutPipelineBuilder.build({
-			checkoutMonth,
-			nextMonth
+			checkoutMonth: month,
+			nextMonth,
+			mergeOutput: false
 		})
+		const generated = await this.moInventoryAuditModel
+			.aggregate<RollbackAuditRecord>(pipeline)
+			.session(session)
+			.exec()
+		let records = generated
+		const snapshots = this.moInventoryAuditModel.db.collection<RollbackAuditRecord>(
+			'inventory_audit_rollback_snapshot'
+		)
+		if (state?.rollback_month === month) {
+			const saved = await snapshots.find({ rollback_month: month }, { session }).toArray()
+			const live = await this.moInventoryAuditModel.collection
+				.find<RollbackAuditRecord>({ year_month: nextMonth }, { session })
+				.toArray()
+			const generatedByMo = new Map(generated.map((item) => [item.mo_no, item]))
+			const savedByMo = new Map(saved.map((item) => [item.mo_no, item]))
+			const liveByMo = new Map(live.map((item) => [item.mo_no, item]))
+			const mos = new Set([...generatedByMo.keys(), ...savedByMo.keys(), ...liveByMo.keys()])
+			records = [...mos].map((mo) => {
+				const base = generatedByMo.get(mo)
+				const old = savedByMo.get(mo)
+				const current = liveByMo.get(mo)
+				const reference = base ?? current ?? old
+				if (!reference) throw new Error('Missing inventory audit record')
+				const sizes = new Set([
+					...Object.keys(base?.size_ledger ?? {}),
+					...Object.keys(old?.size_ledger ?? {}),
+					...Object.keys(current?.size_ledger ?? {})
+				])
+				const sizeLedger: Record<string, InventoryAuditSize> = {}
+				for (const size of sizes) {
+					const calculated = base?.size_ledger[size]
+					const savedSize = old?.size_ledger[size]
+					const currentSize = current?.size_ledger[size]
+					const example = calculated ?? savedSize ?? currentSize
+					if (!example) throw new Error('Missing inventory audit size')
+					if (!savedSize && !currentSize) {
+						sizeLedger[size] = example
+						continue
+					}
+					const zero = {
+						...example,
+						stocked_in_qty: 0,
+						shipped_out_qty: 0,
+						supplemental_stocked_in_qty: 0,
+						supplemental_shipped_out_qty: 0
+					}
+					sizeLedger[size] = mergeRollbackInventory(
+						calculated ?? savedSize ?? example,
+						savedSize ?? zero,
+						currentSize ?? zero,
+						current?.supplemental_edit_fields?.[size] ?? {}
+					)
+				}
+				return {
+					...reference,
+					...base,
+					...old,
+					...current,
+					year_month: nextMonth,
+					inventory_closure_status: 'pending',
+					size_ledger: sizeLedger
+				}
+			})
+		}
 
-		return await this.moInventoryAuditModel.aggregate(pipeline).exec()
+		for (const record of records) {
+			const fields = omit(record, [
+				'_id',
+				'rollback_month',
+				'checked_out_at',
+				'revision',
+				'supplemental_edit_fields'
+			])
+			await this.moInventoryAuditModel.collection.updateOne(
+				{ mo_no: fields.mo_no, year_month: nextMonth },
+				{
+					$set: { ...fields, year_month: nextMonth, inventory_closure_status: 'pending' },
+					$unset: { supplemental_edit_fields: '' },
+					$inc: { revision: 1 }
+				},
+				{ session, upsert: true }
+			)
+		}
+		await this.moInventoryAuditModel.collection.updateMany(
+			{ year_month: month, inventory_closure_status: 'pending' },
+			{
+				$set: { inventory_closure_status: 'completed', checked_out_at: inventoryClosureNow() },
+				$inc: { revision: 1 }
+			},
+			{ session }
+		)
+		if (state?.rollback_month === month) {
+			await snapshots.deleteMany({ rollback_month: month }, { session })
+			await control.updateOne({ _id: 'checkout' }, { $unset: { rollback_month: '' } }, { session })
+		}
+		await this.fenceClosureLock(owner, session)
+		return []
 	}
 
 	// #region Inventory report Excel

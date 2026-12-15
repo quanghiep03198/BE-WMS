@@ -13,7 +13,7 @@ export class UpdateInventorySupplementalQtyHandler implements ICommandHandler<Up
 
 	public async execute({ filter, update, updatedBy }: UpdateInventorySupplementalQtyCommand) {
 		const data = await this.inventoryAuditRepository.getMonthlyInventoryAudit(filter.year_month, [filter.mo_no])
-		if (Array.isArray(data?.values) || data?.values?.length === 0) return
+		if (!Array.isArray(data?.values) || data.values.length === 0) return
 		const tx = new UpdateSupplementalQtyModel(filter.year_month, filter.mo_no, data.values[0].size_ledger, update, {
 			username: updatedBy.username,
 			display_name: updatedBy.display_name

@@ -5,6 +5,7 @@ type ShippingFluctuationAlias = 'previous_shipping_fluctuation' | 'current_shipp
 interface BuildCheckoutPipelineParams {
 	checkoutMonth: string
 	nextMonth: string
+	mergeOutput?: boolean
 }
 
 export class InventoryAuditCheckoutPipelineBuilder {
@@ -16,7 +17,7 @@ export class InventoryAuditCheckoutPipelineBuilder {
 	) {}
 
 	public static build(params: BuildCheckoutPipelineParams): PipelineStage[] {
-		return new InventoryAuditCheckoutPipelineBuilder(params.checkoutMonth, params.nextMonth)
+		const builder = new InventoryAuditCheckoutPipelineBuilder(params.checkoutMonth, params.nextMonth)
 			.matchCheckoutMonth()
 			.lookupMoInventory()
 			.setFirstMoInventory()
@@ -29,8 +30,8 @@ export class InventoryAuditCheckoutPipelineBuilder {
 			.normalizeAggregatedFluctuation()
 			.setNextMonthInventoryFluctuation()
 			.unsetTemporaryFields()
-			.mergeToInventoryAudit()
-			.toPipeline()
+		if (params.mergeOutput !== false) builder.mergeToInventoryAudit()
+		return builder.toPipeline()
 	}
 
 	private matchCheckoutMonth(): this {

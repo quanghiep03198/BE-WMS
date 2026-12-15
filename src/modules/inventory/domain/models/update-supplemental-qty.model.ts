@@ -60,15 +60,17 @@ export class UpdateSupplementalQtyModel extends AggregateRoot {
 				number
 			>
 		>({
-			size_ledger: updateExpression.reduce((acc, curr) => {
-				return {
-					...acc,
-					[curr.size_numcode]: {
-						supplemental_stocked_in_qty: curr.supplemental_stocked_in_qty,
-						supplemental_shipped_out_qty: curr.supplemental_shipped_out_qty
+			size_ledger: updateExpression
+				.filter((item) => updateMap.has(item.size_numcode))
+				.reduce((acc, curr) => {
+					return {
+						...acc,
+						[curr.size_numcode]: {
+							supplemental_stocked_in_qty: curr.supplemental_stocked_in_qty,
+							supplemental_shipped_out_qty: curr.supplemental_shipped_out_qty
+						}
 					}
-				}
-			}, {})
+				}, {})
 		})
 
 		this.apply(

@@ -8,9 +8,9 @@ import { Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { format } from 'date-fns'
 import isEmpty from 'lodash/isEmpty'
-import omit from 'lodash/omit'
-import pick from 'lodash/pick'
 import type { FilterQuery } from 'mongoose'
+import { instockManufacturingOrderPipeline } from '../pipelines/instock-manufacturing-order.pipeline'
+import { stagingPurchaseOrdersPipeline } from '../pipelines/staging-purchase-orders.pipeline'
 import type { MoInventoryAuditDocument } from '../schemas/inventory-audit.schema'
 import { MoInventoryAudit, MoInventoryAuditModel } from '../schemas/inventory-audit.schema'
 
@@ -85,124 +85,7 @@ export class ProductInventoryRepository implements IProductionInventoryRepositor
 			order_qty: number
 			instock_qty: number
 			size_ledger: Array<{ size_numcode: string; qty: number }>
-		}>([
-			{ $match: pick(filterQueries, 'year_month') },
-
-			{
-				$lookup: {
-					from: 'daily_mo_inventory_ledger',
-					let: { mo: { $toString: '$mo_no' } },
-					pipeline: [
-						{
-							$match: {
-								$expr: {
-									$eq: [{ $toString: '$mo_no' }, '$$mo']
-								}
-							}
-						},
-						{ $sort: { date: -1 } },
-						{ $limit: 1 },
-						{
-							$project: {
-								_id: 0,
-								last_inbound_date: '$date'
-							}
-						}
-					],
-					as: 'last_inbound'
-				}
-			},
-
-			{
-				$lookup: {
-					from: 'manufacturing_orders',
-					localField: 'mo_no',
-					foreignField: 'mo_no',
-					as: 'mo_info'
-				}
-			},
-
-			{
-				$set: {
-					last_inbound_date: { $first: '$last_inbound.last_inbound_date' },
-
-					brand_name: { $first: '$mo_info.brand_name' },
-					factory_shoes_style: { $first: '$mo_info.factory_shoes_style' },
-					color_sn: { $first: '$mo_info.color_sn' },
-					order_qty: { $first: '$mo_info.order_qty' },
-
-					instock_qty: {
-						$sum: {
-							$map: {
-								input: {
-									$objectToArray: { $ifNull: ['$size_ledger', {}] }
-								},
-								as: 'item',
-								in: {
-									$let: {
-										vars: {
-											v: '$$item.v'
-										},
-										in: {
-											$add: [
-												{ $ifNull: ['$$v.beginning_inventory_qty', 0] },
-												{ $ifNull: ['$$v.stocked_in_qty', 0] },
-												{ $multiply: [{ $ifNull: ['$$v.shipped_out_qty', 0] }, -1] },
-												{ $ifNull: ['$$v.supplemental_stocked_in_qty', 0] },
-												{ $multiply: [{ $ifNull: ['$$v.supplemental_shipped_out_qty', 0] }, -1] }
-											]
-										}
-									}
-								}
-							}
-						}
-					},
-
-					size_ledger: {
-						$map: {
-							input: {
-								$objectToArray: { $ifNull: ['$size_ledger', {}] }
-							},
-							as: 'item',
-							in: {
-								size_numcode: '$$item.k',
-								qty: {
-									$let: {
-										vars: {
-											v: '$$item.v'
-										},
-										in: {
-											$add: [
-												{ $ifNull: ['$$v.beginning_inventory_qty', 0] },
-												{ $ifNull: ['$$v.stocked_in_qty', 0] },
-												{ $multiply: [{ $ifNull: ['$$v.shipped_out_qty', 0] }, -1] },
-												{ $ifNull: ['$$v.supplemental_stocked_in_qty', 0] },
-												{ $multiply: [{ $ifNull: ['$$v.supplemental_shipped_out_qty', 0] }, -1] }
-											]
-										}
-									}
-								}
-							}
-						}
-					}
-				}
-			},
-
-			{ $match: { instock_qty: { $gt: 0 }, ...omit(filterQueries, 'year_month') } },
-
-			{
-				$project: {
-					_id: 0,
-					mo_no: 1,
-					last_inbound_date: 1,
-					order_qty: 1,
-					instock_qty: 1,
-					size_ledger: 1
-				}
-			},
-
-			{ $sort: { mo_no: -1, last_inbound_date: -1 } }
-		])
+		}>(instockManufacturingOrderPipeline(filterQueries))
 	}
 
 	private async getOutboundPurchaseOrders(filterQueries: FilterQuery<MoInventoryAuditDocument>) {
@@ -212,61 +95,6 @@ export class ProductInventoryRepository implements IProductionInventoryRepositor
 			shipped_out_qty: number
 			last_outbound_date: string | null
 			size_ledger: Array<{ size_numcode: string; qty: number }>
-		}>([
-			{
-				$match: omit(filterQueries, 'year_month')
-			},
-			{
-				$set: {
-					shipping_items: { $objectToArray: { $ifNull: ['$shipping_progress', {}] } }
-				}
-			},
-			{
-				$set: {
-					size_ledger: {
-						$map: {
-							input: '$shipping_items',
-							as: 'item',
-							in: {
-								size_numcode: '$$item.k',
-								qty: { $ifNull: ['$$item.v.shipped_out_qty', 0] }
-							}
-						}
-					}
-				}
-			},
-			{
-				$lookup: {
-					from: 'daily_po_shipping_progress',
-					localField: 'po',
-					foreignField: 'po',
-					pipeline: [
-						{ $match: { date: { $gte: format(new Date(), 'yyyy-MM-dd') } } },
-						{ $sort: { date: -1 } },
-						{ $limit: 1 },
-						{ $project: { _id: 0, date: 1 } }
-					],
-					as: 'last_outbound_doc'
-				}
-			},
-			{
-				$set: {
-					last_outbound_date: { $ifNull: [{ $first: '$last_outbound_doc.date' }, null] },
-					shipped_out_qty: { $sum: '$size_ledger.qty' }
-				}
-			},
-			{ $match: { $or: [{ 'last_outbound_doc.0': { $exists: true } }, { shipped_out_qty: 0 }] } },
-			{
-				$project: {
-					_id: 0,
-					po: 1,
-					last_outbound_date: 1,
-					order_qty: 1,
-					xf_date: 1,
-					shipped_out_qty: 1,
-					size_ledger: 1
-				}
-			}
-		])
+		}>(stagingPurchaseOrdersPipeline(filterQueries))
 	}
 }

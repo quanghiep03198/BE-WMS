@@ -24,7 +24,8 @@ it('exports nonempty inventory records from the report response', async () => {
 	const repository: Pick<IInventoryAuditRepository, 'getMonthlyInventoryAudit'> = {
 		getMonthlyInventoryAudit: async () => ({
 			values: [{ ...record, mo_no: 'EMPTY', beginning_inventory_qty: 0, final_inventory_qty: 0 }, record],
-			isPlaceholder: false
+			isPlaceholder: false,
+			canRollback: false
 		})
 	}
 	const handler = new ExportMonthlyInventoryAuditHandler(
