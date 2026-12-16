@@ -9,7 +9,7 @@ export function getInventoryClosureSchedule(month: string, now: Date) {
 	const isPreviousMonth = month === previousMonth
 	return {
 		manualCheckout: isPreviousMonth && now.getDate() <= 2,
-		automaticCheckout: isPreviousMonth && now.getDate() >= 2,
+		automaticCheckout: month < previousMonth || (isPreviousMonth && now.getDate() >= 2),
 		rollback: isPreviousMonth && now.getDate() === 2
 	}
 }

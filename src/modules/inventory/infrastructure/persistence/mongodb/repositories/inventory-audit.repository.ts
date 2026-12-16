@@ -261,17 +261,23 @@ export class InventoryAuditRepository implements IInventoryAuditRepository {
 	}
 
 	public async runScheduledCheckout(): Promise<void> {
-		const now = inventoryClosureNow()
-		const month = format(subMonths(now, 1), 'yyyy-MM')
-		const schedule = getInventoryClosureSchedule(month, now)
-		if (!schedule.automaticCheckout) return
-		const state = await this.moInventoryAuditModel.db
-			.collection<{ _id: string; rollback_month?: string }>('inventory_audit_control')
-			.findOne({ _id: 'checkout' })
-		if (schedule.rollback && state?.rollback_month === month) return
-		const statuses = await this.getInventoryAuditClosureStatus(month)
-		if (!statuses.includes(InventoryClosureStatus.PENDING)) return
-		await this.checkoutInventoryAudit(month, 'automatic')
+		while (true) {
+			const now = inventoryClosureNow()
+			const previousMonth = format(subMonths(now, 1), 'yyyy-MM')
+			const oldest = await this.moInventoryAuditModel.collection.findOne(
+				{ inventory_closure_status: InventoryClosureStatus.PENDING, year_month: { $lte: previousMonth } },
+				{ sort: { year_month: 1 }, projection: { year_month: 1 } }
+			)
+			if (!oldest) return
+			const month = oldest.year_month
+			const schedule = getInventoryClosureSchedule(month, now)
+			if (!schedule.automaticCheckout) return
+			const state = await this.moInventoryAuditModel.db
+				.collection<{ _id: string; rollback_month?: string }>('inventory_audit_control')
+				.findOne({ _id: 'checkout' })
+			if (schedule.rollback && state?.rollback_month === month) return
+			await this.checkoutInventoryAudit(month, 'automatic')
+		}
 	}
 
 	private async withClosureLock<T>(callback: (owner: string) => Promise<T>): Promise<T> {
@@ -541,6 +547,7 @@ export class InventoryAuditRepository implements IInventoryAuditRepository {
 		const now = inventoryClosureNow()
 		if (!getInventoryClosureSchedule(month, now)[mode === 'manual' ? 'manualCheckout' : 'automaticCheckout'])
 			throw new ConflictException('Checkout is not available')
+		const nextMonth = format(addMonths(new Date(`${month}-01T00:00:00`), 1), 'yyyy-MM')
 		const session = this.txHost.tx
 		const control = this.moInventoryAuditModel.db.collection<{
 			_id: string
@@ -548,17 +555,28 @@ export class InventoryAuditRepository implements IInventoryAuditRepository {
 			rollback_month?: string
 		}>('inventory_audit_control')
 		await control.updateOne({ _id: 'checkout' }, { $inc: { revision: 1 } }, { upsert: true, session })
-		await guardInventoryAuditWrites(this.moInventoryAuditModel.db, session, [month, format(now, 'yyyy-MM')])
+		await guardInventoryAuditWrites(this.moInventoryAuditModel.db, session, [month, nextMonth])
 		const state = await control.findOne({ _id: 'checkout' }, { session })
 		const effectiveNow = inventoryClosureNow()
 		const schedule = getInventoryClosureSchedule(month, effectiveNow)
 		if (!schedule[mode === 'manual' ? 'manualCheckout' : 'automaticCheckout'])
 			throw new ConflictException('Checkout is not available')
-		if (state?.rollback_month && state.rollback_month !== month)
+		if (
+			state?.rollback_month &&
+			state.rollback_month !== month &&
+			!(mode === 'automatic' && month < state.rollback_month)
+		)
 			throw new ConflictException('An earlier inventory rollback must be resolved')
 		if (mode === 'manual' && schedule.rollback && state?.rollback_month !== month)
 			throw new ConflictException('Manual checkout is only available after rollback on day two')
 		if (mode === 'automatic' && schedule.rollback && state?.rollback_month === month) return []
+		if (
+			await this.moInventoryAuditModel.collection.findOne(
+				{ year_month: { $lt: month }, inventory_closure_status: InventoryClosureStatus.PENDING },
+				{ session, projection: { _id: 1 } }
+			)
+		)
+			throw new ConflictException('An earlier inventory month must be checked out first')
 		const previous = await this.moInventoryAuditModel.collection.find({ year_month: month }, { session }).toArray()
 		if (
 			mode === 'automatic' &&
@@ -568,28 +586,30 @@ export class InventoryAuditRepository implements IInventoryAuditRepository {
 		if (previous.length === 0 || previous.some((record) => record.inventory_closure_status !== 'pending'))
 			throw new ConflictException('Inventory is not eligible for checkout')
 
-		const nextMonth = format(addMonths(new Date(`${month}-01T00:00:00`), 1), 'yyyy-MM')
+		const nextRecords = await this.moInventoryAuditModel.collection
+			.find<RollbackAuditRecord>({ year_month: nextMonth }, { session })
+			.toArray()
+		if (nextRecords.some((record) => record.inventory_closure_status === 'completed'))
+			throw new ConflictException(`Cannot checkout ${month}: ${nextMonth} is already completed`)
 		const pipeline = InventoryAuditCheckoutPipelineBuilder.build({
 			checkoutMonth: month,
 			nextMonth,
-			mergeOutput: false
+			mergeOutput: false,
+			includeCompletedOrders: mode === 'automatic' || state?.rollback_month === month
 		})
 		const generated = await this.moInventoryAuditModel
 			.aggregate<RollbackAuditRecord>(pipeline)
 			.session(session)
 			.exec()
-		let records = generated
+		let records: RollbackAuditRecord[]
 		const snapshots = this.moInventoryAuditModel.db.collection<RollbackAuditRecord>(
 			'inventory_audit_rollback_snapshot'
 		)
 		if (state?.rollback_month === month) {
 			const saved = await snapshots.find({ rollback_month: month }, { session }).toArray()
-			const live = await this.moInventoryAuditModel.collection
-				.find<RollbackAuditRecord>({ year_month: nextMonth }, { session })
-				.toArray()
 			const generatedByMo = new Map(generated.map((item) => [item.mo_no, item]))
 			const savedByMo = new Map(saved.map((item) => [item.mo_no, item]))
-			const liveByMo = new Map(live.map((item) => [item.mo_no, item]))
+			const liveByMo = new Map(nextRecords.map((item) => [item.mo_no, item]))
 			const mos = new Set([...generatedByMo.keys(), ...savedByMo.keys(), ...liveByMo.keys()])
 			records = [...mos].map((mo) => {
 				const base = generatedByMo.get(mo)
@@ -636,6 +656,19 @@ export class InventoryAuditRepository implements IInventoryAuditRepository {
 					inventory_closure_status: 'pending',
 					size_ledger: sizeLedger
 				}
+			})
+		} else {
+			const liveByMo = new Map(nextRecords.map((item) => [item.mo_no, item]))
+			records = generated.map((base) => {
+				const live = liveByMo.get(base.mo_no)
+				if (!live) return base
+				const sizeLedger = { ...base.size_ledger, ...live.size_ledger }
+				for (const [size, calculated] of Object.entries(base.size_ledger)) {
+					const existing = live.size_ledger[size]
+					if (existing)
+						sizeLedger[size] = { ...existing, beginning_inventory_qty: calculated.beginning_inventory_qty }
+				}
+				return { ...base, ...live, size_ledger: sizeLedger }
 			})
 		}
 

@@ -1,7 +1,10 @@
 import { Inject, Injectable, OnApplicationBootstrap } from '@nestjs/common'
 import { Cron, CronExpression } from '@nestjs/schedule'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
-import { IInventoryAuditRepository, INVENTORY_AUDIT_REPOSITORY } from './ports/inventory-audit.repository.port'
+import {
+	IInventoryAuditRepository,
+	INVENTORY_AUDIT_REPOSITORY
+} from '../../application/ports/inventory-audit.repository.port'
 
 @Injectable()
 export class InventoryAuditClosureScheduler implements OnApplicationBootstrap {

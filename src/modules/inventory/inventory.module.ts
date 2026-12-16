@@ -6,7 +6,6 @@ import { TypeOrmModule } from '@nestjs/typeorm'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { OrderModule } from '../order/order.module'
 import { InventoryAuditCommandHandlers } from './application/commands'
-import { InventoryAuditClosureScheduler } from './application/inventory-audit-closure.scheduler'
 import { INVENTORY_AUDIT_REPOSITORY } from './application/ports/inventory-audit.repository.port'
 import { INVENTORY_RECONCILIATION_AUDIT_REPOSITORY } from './application/ports/inventory-reconciliation-audit.repository.port'
 import { PRODUCTION_INVENTORY_REPOSITORY } from './application/ports/production-inventory.repository.port'
@@ -26,6 +25,7 @@ import { OutboundEstimationEntity } from './infrastructure/persistence/mssql/ent
 import { ProductInventoryReportEntity } from './infrastructure/persistence/mssql/entities/product-inventory.view.entity'
 import { SizeInventoryEntity } from './infrastructure/persistence/mssql/entities/size-inventory.view.entity'
 import { InventoryReconciliationAuditRepository } from './infrastructure/persistence/mssql/repositories/inventory-reconciliation-audit.repository'
+import { InventoryAuditClosureScheduler } from './infrastructure/tasks/inventory-audit-closure.scheduler'
 import { InventoryController } from './presentation/controllers/inventory.controller'
 
 @Module({

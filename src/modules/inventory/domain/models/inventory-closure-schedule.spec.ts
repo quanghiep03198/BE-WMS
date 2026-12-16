@@ -15,10 +15,10 @@ describe('monthly inventory closure schedule', () => {
 		})
 	})
 
-	it('never permits checkout or rollback for months before the previous month', () => {
+	it('only permits automatic catch-up for months before the previous month', () => {
 		expect(getInventoryClosureSchedule('2026-10', new Date('2026-12-02T12:00:00'))).toEqual({
 			manualCheckout: false,
-			automaticCheckout: false,
+			automaticCheckout: true,
 			rollback: false
 		})
 	})

@@ -6,6 +6,7 @@ interface BuildCheckoutPipelineParams {
 	checkoutMonth: string
 	nextMonth: string
 	mergeOutput?: boolean
+	includeCompletedOrders?: boolean
 }
 
 export class InventoryAuditCheckoutPipelineBuilder {
@@ -22,7 +23,8 @@ export class InventoryAuditCheckoutPipelineBuilder {
 			.lookupMoInventory()
 			.setFirstMoInventory()
 			.setRemainingOrderQty()
-			.matchRemainingOrderQty()
+		if (!params.includeCompletedOrders) builder.matchRemainingOrderQty()
+		builder
 			.setBaseInventoryFluctuationArray()
 			.lookupDailyFluctuation()
 			.lookupShippingFluctuation('previous_shipping_fluctuation')
