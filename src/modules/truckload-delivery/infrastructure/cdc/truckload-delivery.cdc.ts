@@ -3,10 +3,14 @@ import { CdcEchoRegistryService } from '@databases/cdc/services/cdc-echo-registe
 import { CdcChangeContext, ICdcHandler } from '@databases/cdc/types'
 import { DATA_SOURCE_DATA_LAKE, DATA_WAREHOUSE_CONNECTION, DATABASE_SCHEMA, RecordStatus } from '@databases/constants'
 import { InjectModel } from '@nestjs/mongoose'
+import { InjectRepository } from '@nestjs/typeorm'
 import { isUndefined, omitBy, uniq } from 'lodash'
+import omit from 'lodash/omit'
 import { Types } from 'mongoose'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+import { Equal, Not, QueryDeepPartialEntity, Repository } from 'typeorm'
 import { TruckloadDelivery, TruckloadDeliveryModel } from '../persistence/mongodb/schemas/truckload-delivery.schema'
+import { TruckloadDeliveryEntity } from '../persistence/mssql/entities/truckload-delivery.entity'
 
 export const TRUCKLOAD_DELIVERY_TABLE = 'dv_truckload_delivery'
 
@@ -15,6 +19,7 @@ export const getDeletedRowEchoKey = (dispatchOrder: string, po: string) => `dele
 
 type TruckloadDeliveryCdcRow = {
 	sync_id?: string | null
+	keyid: number
 	isactive?: string
 	dispatch_order: string
 	po: string
@@ -57,9 +62,13 @@ const getPackingId = (dispatchOrder: string, syncId: string | null | undefined):
 })
 export class TruckloadDeliveryCdcHandler implements ICdcHandler<TruckloadDeliveryCdcRow> {
 	constructor(
-		@InjectModel(TruckloadDelivery.name, DATA_WAREHOUSE_CONNECTION) private readonly model: TruckloadDeliveryModel,
 		private readonly echoRegistry: CdcEchoRegistryService,
-		@InjectPinoLogger(TruckloadDeliveryCdcHandler.name) private readonly logger: PinoLogger
+		@InjectModel(TruckloadDelivery.name, DATA_WAREHOUSE_CONNECTION)
+		private readonly model: TruckloadDeliveryModel,
+		@InjectRepository(TruckloadDeliveryEntity, DATA_SOURCE_DATA_LAKE)
+		private readonly repository: Repository<TruckloadDeliveryEntity>,
+		@InjectPinoLogger(TruckloadDeliveryCdcHandler.name)
+		private readonly logger: PinoLogger
 	) {}
 
 	async handle({ changes }: CdcChangeContext<TruckloadDeliveryCdcRow>): Promise<void> {
@@ -163,6 +172,11 @@ export class TruckloadDeliveryCdcHandler implements ICdcHandler<TruckloadDeliver
 					}
 				}
 			}
+		)
+
+		await this.repository.update(
+			{ dispatch_order: Equal(row.dispatch_order), id: Not(Equal(row.keyid)) },
+			omit(row, ['dispatch_order', 'po', 'outbound_qty', 'keyid']) as QueryDeepPartialEntity<TruckloadDeliveryEntity>
 		)
 	}
 
