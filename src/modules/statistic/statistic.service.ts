@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common'
+import { InjectModel } from '@nestjs/mongoose'
+import { InjectDataSource } from '@nestjs/typeorm'
+import { format, getDaysInMonth, subMonths } from 'date-fns'
 import { DataSource, IsNull, Not } from 'typeorm'
+
 // import { RFIDInventoryBackupEntity } from '../rfid/infrastructure/entities/rifd-inventory.entity'
 import { DATA_SOURCE_DATA_LAKE, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { DefectiveCategory } from '@modules/defective-goods/domain/constants'
@@ -12,9 +16,6 @@ import {
 	MoInventoryAudit,
 	MoInventoryAuditModel
 } from '@modules/inventory/infrastructure/persistence/mongodb/schemas/inventory-audit.schema'
-import { InjectModel } from '@nestjs/mongoose'
-import { InjectDataSource } from '@nestjs/typeorm'
-import { format, getDaysInMonth, subMonths } from 'date-fns'
 import { IMonthlyInventoryComparison } from './statistic.interface'
 
 @Injectable()

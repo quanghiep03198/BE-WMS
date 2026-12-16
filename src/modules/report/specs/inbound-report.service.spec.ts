@@ -1,5 +1,6 @@
 import mongoose from 'mongoose'
 import { randomUUID } from 'node:crypto'
+
 import { InboundReportService } from '../services/inbound-report.service'
 
 function createService() {

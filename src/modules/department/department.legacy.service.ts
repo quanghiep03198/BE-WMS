@@ -1,8 +1,9 @@
-import { DATA_SOURCE_SYSCLOUD } from '@databases/constants'
 import { Injectable } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { InjectRepository } from '@nestjs/typeorm'
 import { Like, Or, Repository } from 'typeorm'
+
+import { DATA_SOURCE_SYSCLOUD } from '@databases/constants'
 import { DepartmentEntity } from './entities/department.entity'
 
 @Injectable()

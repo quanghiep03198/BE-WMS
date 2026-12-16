@@ -1,5 +1,6 @@
 import { EventsHandler, IEventHandler } from '@nestjs/cqrs'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
 import { UpsertedEpcsMatchEvent } from './upserted-epcs-match.event'
 
 @EventsHandler(UpsertedEpcsMatchEvent)

@@ -1,5 +1,6 @@
-import { FinishedGoodsEpcDocument } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
 import type { FilterQuery, PipelineStage } from 'mongoose'
+
+import { FinishedGoodsEpcDocument } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
 
 export function createStockOutFacetPipeline(
 	baseFilter: FilterQuery<FinishedGoodsEpcDocument>,

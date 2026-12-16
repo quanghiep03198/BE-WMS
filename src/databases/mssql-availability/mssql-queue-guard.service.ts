@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { Job, UnrecoverableError, WaitingError } from 'bullmq'
+
 import { MssqlCircuitService } from './mssql-circuit.service'
 import { classifyMssqlError } from './mssql-error.classifier'
 

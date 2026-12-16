@@ -1,7 +1,8 @@
-import type { MoSyncIntent } from '@modules/finished-goods/application/ports/mo-swap-unit-of-work.port'
 import { Logger } from '@nestjs/common'
 import type { QueryRunner } from 'typeorm'
 import { SqlServerQueryRunner } from 'typeorm/driver/sqlserver/SqlServerQueryRunner.js'
+
+import type { MoSyncIntent } from '@modules/finished-goods/application/ports/mo-swap-unit-of-work.port'
 import { MO_SYNC_LOCK_RESOURCE } from '../../persistence/mssql/mo-sync-lock'
 import { FinishedGoodsAuditRepository } from '../../persistence/mssql/repositories/finished-goods-audit.repository'
 import { MoSyncOutboxWorker } from '../mo-sync-outbox.worker'

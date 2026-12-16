@@ -1,10 +1,7 @@
-jest.mock('./presentation/gateways/finished-goods.gateway', () => ({
-	FinishedGoodsGateway: class FinishedGoodsGateway {}
-}))
-
-import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { MODULE_METADATA } from '@nestjs/common/constants'
 import { getModelToken } from '@nestjs/mongoose'
+
+import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { MO_SWAP_UNIT_OF_WORK } from './application/ports/mo-swap-unit-of-work.port'
 import { MO_SYNC_CDC_RECEIPTS } from './application/ports/mo-sync-cdc-receipt.port'
 import { FinishedGoodsSagas } from './application/sagas'
@@ -17,6 +14,10 @@ import { MoSwapUnitOfWorkRepository } from './infrastructure/persistence/mongodb
 import { MoSyncCdcReceiptRepository } from './infrastructure/persistence/mongodb/repositories/mo-sync-cdc-receipt.repository'
 import { MoSyncOutboxRepository } from './infrastructure/persistence/mongodb/repositories/mo-sync-outbox.repository'
 import { MoSyncOutboxWorker } from './infrastructure/queues/mo-sync-outbox.worker'
+
+jest.mock('./presentation/gateways/finished-goods.gateway', () => ({
+	FinishedGoodsGateway: class FinishedGoodsGateway {}
+}))
 
 describe('FinishedGoodsModule MO sync composition', () => {
 	it('registers the unit of work, receipt recovery, outbox repository, and worker', () => {

@@ -1,9 +1,10 @@
+import { Inject } from '@nestjs/common'
+import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
+
 import {
 	FINISHED_GOODS_EPC_REPOSITORY,
 	IFinishedGoodsEpcRepository
 } from '@modules/finished-goods/application/ports/finished-goods-epc.repository.port'
-import { Inject } from '@nestjs/common'
-import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
 import { GetScanningEpcsBySizeQuery } from './get-scanning-epcs-by-size.query'
 
 @QueryHandler(GetScanningEpcsBySizeQuery)

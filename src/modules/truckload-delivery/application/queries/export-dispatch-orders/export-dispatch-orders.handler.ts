@@ -1,10 +1,11 @@
-import { ExcelColorPalette } from '@common/constants/excel-color-palette'
-import { type AutoFitColumnOptions, autoFitColumns } from '@common/helpers'
 import { Inject } from '@nestjs/common'
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
 import { format } from 'date-fns'
 import { ImageRange, Workbook } from 'exceljs'
 import { I18nContext, I18nService } from 'nestjs-i18n'
+
+import { ExcelColorPalette } from '@common/constants/excel-color-palette'
+import { autoFitColumns, type AutoFitColumnOptions } from '@common/helpers'
 import { DISPATCH_ORDER_SIGNATURE_FIELDS } from '../../../domain/constants'
 import { ISignatureStorage, SIGNATURE_STORAGE, StoredSignature } from '../../ports/signature-storage.port'
 import {

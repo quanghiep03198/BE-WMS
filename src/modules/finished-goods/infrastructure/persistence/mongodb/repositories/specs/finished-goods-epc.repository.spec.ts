@@ -1,7 +1,8 @@
-import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
-import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { createConnection } from 'mongoose'
+
+import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
+import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
 import { FinishedGoodsEpcMatchSchema } from '../../schemas/epc-match.schema'
 import { FinishedGoodsEpcRepository } from '../finished-goods-epc.repository'
 

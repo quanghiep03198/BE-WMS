@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
 import mongoose, { HydratedDocument, Model } from 'mongoose'
+
 import { ProductVariant } from '../types'
 
 export const PRODUCT_SPECIFICATION_COLLECTION = 'product_specifications'

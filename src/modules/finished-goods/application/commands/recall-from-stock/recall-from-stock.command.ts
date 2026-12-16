@@ -1,5 +1,6 @@
-import { StockAction, StockTransactionPurpose } from '@modules/finished-goods/domain/constants'
 import { Command } from '@nestjs/cqrs'
+
+import { StockAction, StockTransactionPurpose } from '@modules/finished-goods/domain/constants'
 
 export class RecallFromStockCommand extends Command<void> {
 	constructor(

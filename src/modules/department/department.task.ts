@@ -1,5 +1,3 @@
-import { Languages } from '@common/constants'
-import { DATA_SOURCE_SYSCLOUD, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { Injectable } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { InjectModel } from '@nestjs/mongoose'
@@ -9,6 +7,9 @@ import { LeanDocument } from 'mongoose'
 import { I18nService } from 'nestjs-i18n'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { DataSource } from 'typeorm'
+
+import { Languages } from '@common/constants'
+import { DATA_SOURCE_SYSCLOUD, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { DepartmentGroup } from './constants'
 import { Department, DepartmentDocument, DepartmentModel } from './schemas/department.schema'
 

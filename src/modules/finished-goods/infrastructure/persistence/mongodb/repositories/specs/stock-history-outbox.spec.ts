@@ -1,5 +1,6 @@
 import Redis from 'ioredis'
 import { Mongoose } from 'mongoose'
+
 import { StockHistoryOutbox, StockHistoryOutboxSchema } from '../../schemas/stock-history-outbox.schema'
 import { StockHistoryOutboxWorker } from '../stock-history-outbox.repository'
 

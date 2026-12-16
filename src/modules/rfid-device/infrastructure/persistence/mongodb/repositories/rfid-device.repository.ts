@@ -1,3 +1,8 @@
+import { ConflictException, Injectable } from '@nestjs/common'
+import { InjectModel } from '@nestjs/mongoose'
+import type { Types } from 'mongoose'
+import { I18nContext, I18nService } from 'nestjs-i18n'
+
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { BaseMongoRepository } from '@modules/_base/repositories/base-mongo.abstract.repository'
 import { IRFIDDeviceRepository } from '@modules/rfid-device/application/ports/rfid-device.repository.port'
@@ -7,10 +12,6 @@ import {
 	type RFIDDeviceDocument,
 	type RFIDDeviceModel
 } from '@modules/rfid-device/infrastructure/persistence/mongodb/schemas/rfid-device.schema'
-import { ConflictException, Injectable } from '@nestjs/common'
-import { InjectModel } from '@nestjs/mongoose'
-import type { Types } from 'mongoose'
-import { I18nContext, I18nService } from 'nestjs-i18n'
 
 @Injectable()
 export class RFIDDeviceRepository extends BaseMongoRepository<RFIDDeviceDocument> implements IRFIDDeviceRepository {

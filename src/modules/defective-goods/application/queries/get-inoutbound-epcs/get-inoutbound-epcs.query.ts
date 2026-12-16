@@ -1,5 +1,6 @@
-import { IDefectiveGoods } from '@modules/defective-goods/domain/interfaces'
 import { Query } from '@nestjs/cqrs'
+
+import { IDefectiveGoods } from '@modules/defective-goods/domain/interfaces'
 import { InoutboundEpcQueryDTO } from '../../dto/filter-query.dto'
 import { IKeysetPagination } from '../../ports/defective-goods.repository.port'
 

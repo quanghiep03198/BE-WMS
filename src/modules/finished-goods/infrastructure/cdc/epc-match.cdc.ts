@@ -1,3 +1,6 @@
+import { Inject, Logger } from '@nestjs/common'
+import { createHash } from 'node:crypto'
+
 import { CdcHandler } from '@databases/cdc/decorators'
 import { CdcChangeContext, ICdcHandler } from '@databases/cdc/types'
 import { DATA_SOURCE_DATA_LAKE, DATABASE_SCHEMA } from '@databases/constants'
@@ -15,8 +18,6 @@ import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-nu
 import { MoSyncOutboxRepository } from '@modules/finished-goods/infrastructure/persistence/mongodb/repositories/mo-sync-outbox.repository'
 import { ORDER_REPOSITORY } from '@modules/order/order.constant'
 import { IOrderRepository } from '@modules/order/order.repository.interface'
-import { Inject, Logger } from '@nestjs/common'
-import { createHash } from 'node:crypto'
 
 @CdcHandler({
 	schema: DATABASE_SCHEMA,

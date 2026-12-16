@@ -1,14 +1,14 @@
-import {
-	IRFIDDeviceRepository,
-	RFID_DEVICE_REPOSITORY
-} from '@modules/rfid-device/application/ports/rfid-device.repository.port'
 import { InjectQueue } from '@nestjs/bullmq'
 import { BadRequestException, Inject } from '@nestjs/common'
+import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
 import { Queue } from 'bullmq'
 
 import { StockFlow } from '@modules/finished-goods/domain/types'
 import { IMPORT_INOUTBOUND_EPCS_QUEUE } from '@modules/finished-goods/infrastructure/queues'
-import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
+import {
+	IRFIDDeviceRepository,
+	RFID_DEVICE_REPOSITORY
+} from '@modules/rfid-device/application/ports/rfid-device.repository.port'
 import { parseCsvImport } from './csv-import-parser'
 import { ImportCsvDataCommand } from './import-csv-data.command'
 

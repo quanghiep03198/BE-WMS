@@ -8,12 +8,17 @@ import { ConfigModule, ConfigService } from '@nestjs/config'
 import { APP_FILTER } from '@nestjs/core'
 import { CqrsModule } from '@nestjs/cqrs'
 import { EventEmitterModule } from '@nestjs/event-emitter'
+import { getConnectionToken } from '@nestjs/mongoose'
 import { ScheduleModule } from '@nestjs/schedule'
 import { ThrottlerModule } from '@nestjs/throttler'
 import { getDataSourceToken } from '@nestjs/typeorm'
 import { ClsModule } from 'nestjs-cls'
 import { AcceptLanguageResolver, HeaderResolver, I18nModule, QueryResolver } from 'nestjs-i18n'
 import { LoggerModule, Params } from 'nestjs-pino'
+
+// Schedule Tasks
+import { AllExceptionsFilter } from '@common/filters'
+import { BULLMQ_CONFIG_TOKEN, LOGGER_CONFIG_TOKEN } from '@configs/index'
 import { AppController } from './app.controller'
 import {
 	AppConfig,
@@ -23,26 +28,6 @@ import {
 	IApplicationConfigFactory,
 	THROTTLER_CONFIG_TOKEN
 } from './configs/index'
-// Feature modules
-import { AuthModule } from './modules/auth/auth.module'
-import { DefectiveGoodsModule } from './modules/defective-goods/defective-goods.module'
-import { DepartmentModule } from './modules/department/department.module'
-import { FinishedGoodsModule } from './modules/finished-goods/finished-goods.module'
-import { InventoryModule } from './modules/inventory/inventory.module'
-import { OrderModule } from './modules/order/order.module'
-import { PackingModule } from './modules/packing/packing.module'
-import { ProductSpecificationModule } from './modules/product-specification/product-specification.module'
-import { ReportModule } from './modules/report/report.module'
-import { StatisticModule } from './modules/statistic/statistic.module'
-import { ThirdPartyApiModule } from './modules/third-party-api/third-party-api.module'
-import { TruckloadDeliveryModule } from './modules/truckload-delivery/truckload-delivery.module'
-import { UserModule } from './modules/user/user.module'
-import { WarehouseModule } from './modules/warehouse/warehouse.module'
-import { RedisModule } from './redis/redis.module'
-// Schedule Tasks
-import { AllExceptionsFilter } from '@common/filters'
-import { BULLMQ_CONFIG_TOKEN, LOGGER_CONFIG_TOKEN } from '@configs/index'
-import { getConnectionToken } from '@nestjs/mongoose'
 import { CdcModule, DatabaseModule, MssqlAvailabilityModule } from './databases'
 import {
 	DATA_SOURCE_DATA_LAKE,
@@ -51,8 +36,24 @@ import {
 	DATA_WAREHOUSE_CONNECTION
 } from './databases/constants'
 import { MetricsModule } from './metrics/metrics.module'
+// Feature modules
+import { AuthModule } from './modules/auth/auth.module'
+import { DefectiveGoodsModule } from './modules/defective-goods/defective-goods.module'
+import { DepartmentModule } from './modules/department/department.module'
 import { FilesModule } from './modules/files/files.module'
+import { FinishedGoodsModule } from './modules/finished-goods/finished-goods.module'
+import { InventoryModule } from './modules/inventory/inventory.module'
+import { OrderModule } from './modules/order/order.module'
+import { PackingModule } from './modules/packing/packing.module'
+import { ProductSpecificationModule } from './modules/product-specification/product-specification.module'
+import { ReportModule } from './modules/report/report.module'
 import { RFIDDeviceModule } from './modules/rfid-device/rfid-device.module'
+import { StatisticModule } from './modules/statistic/statistic.module'
+import { ThirdPartyApiModule } from './modules/third-party-api/third-party-api.module'
+import { TruckloadDeliveryModule } from './modules/truckload-delivery/truckload-delivery.module'
+import { UserModule } from './modules/user/user.module'
+import { WarehouseModule } from './modules/warehouse/warehouse.module'
+import { RedisModule } from './redis/redis.module'
 import { ScheduleTasks } from './tasks'
 
 @Module({

@@ -1,11 +1,12 @@
+import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
+import { InjectModel } from '@nestjs/mongoose'
+
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import {
 	FinishedGoodsEpc,
 	FinishedGoodsEpcModel
 } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
-import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
-import { InjectModel } from '@nestjs/mongoose'
 import { RestoreDeletedEpcsCommand } from './restore-deleted-epcs.command'
 
 @CommandHandler(RestoreDeletedEpcsCommand)

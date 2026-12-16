@@ -1,8 +1,9 @@
-import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import type { MoSyncIntent } from '@modules/finished-goods/application/ports/mo-swap-unit-of-work.port'
 import { Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import type { Model } from 'mongoose'
+
+import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import type { MoSyncIntent } from '@modules/finished-goods/application/ports/mo-swap-unit-of-work.port'
 import { MoSyncOutbox } from '../schemas/mo-sync-outbox.schema'
 
 export type MoSyncOutboxEntry = MoSyncIntent & {

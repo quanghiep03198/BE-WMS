@@ -1,3 +1,5 @@
+import { InjectModel } from '@nestjs/mongoose'
+
 import { EventListener } from '@common/decorators'
 import { IEventListener } from '@common/interfaces/listener.interface'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
@@ -5,7 +7,6 @@ import {
 	SCANNED_INBOUND_EPCS_EVENT,
 	ScannedInboundEpcsEvent
 } from '@modules/finished-goods/domain/events/scanned-inbound-epcs/scanned-inbound-epcs.event'
-import { InjectModel } from '@nestjs/mongoose'
 import {
 	FinishedGoodsEpc,
 	FinishedGoodsEpcModel

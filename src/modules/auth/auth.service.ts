@@ -1,7 +1,3 @@
-import { TRequestUser } from '@common/decorators'
-import { ZodValidationPipe } from '@common/pipes'
-import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import { IUserRepository, USER_REPOSITORY } from '@modules/user/application/ports/user.repository.port'
 import { Cache, CACHE_MANAGER } from '@nestjs/cache-manager'
 import {
 	BadRequestException,
@@ -17,6 +13,11 @@ import { addDays } from 'date-fns'
 import { I18nContext, I18nService } from 'nestjs-i18n'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { createHash, randomBytes } from 'node:crypto'
+
+import { TRequestUser } from '@common/decorators'
+import { ZodValidationPipe } from '@common/pipes'
+import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { IUserRepository, USER_REPOSITORY } from '@modules/user/application/ports/user.repository.port'
 import { LoginDTO, loginValidator } from './dto/auth.dto'
 import { RefreshToken, RefreshTokenModel } from './schemas/refresh-token.schema'
 

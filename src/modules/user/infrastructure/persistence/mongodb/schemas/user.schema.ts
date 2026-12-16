@@ -4,6 +4,7 @@ import { PaginateModel, Types, type HydratedDocument, type ObjectId } from 'mong
 import MongooseDelete, { SoftDeleteModel } from 'mongoose-delete'
 import MongooseLeanVirtuals from 'mongoose-lean-virtuals'
 import MongoosePaginate from 'mongoose-paginate-v2'
+
 import { UserRole } from '../../../../domain/constants'
 
 export const USER_COLLECTION = 'users'

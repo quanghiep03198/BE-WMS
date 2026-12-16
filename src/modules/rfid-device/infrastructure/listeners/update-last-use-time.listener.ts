@@ -1,3 +1,6 @@
+import { Inject } from '@nestjs/common'
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
 import { EventListener } from '@common/decorators'
 import { IEventListener } from '@common/interfaces/listener.interface'
 import {
@@ -8,8 +11,6 @@ import {
 	UPDATE_LAST_USE_TIME_EVENT,
 	UpdateLastUseTimeEvent
 } from '@modules/rfid-device/domain/events/update-last-use-time.event'
-import { Inject } from '@nestjs/common'
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 
 @EventListener(UPDATE_LAST_USE_TIME_EVENT, { async: true })
 export class UpdateLastUseTimeListener implements IEventListener<UpdateLastUseTimeEvent, void> {

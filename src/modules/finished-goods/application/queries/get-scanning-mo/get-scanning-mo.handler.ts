@@ -1,3 +1,8 @@
+import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
+import { InjectModel } from '@nestjs/mongoose'
+import { mongo } from 'mongoose'
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
 import { MongoQueryBuilder } from '@common/helpers/mongo-query-builder'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
@@ -6,10 +11,6 @@ import {
 	FinishedGoodsEpc,
 	FinishedGoodsEpcModel
 } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
-import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
-import { InjectModel } from '@nestjs/mongoose'
-import { mongo } from 'mongoose'
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { GetScanningMosQuery } from './get-scanning-mo.query'
 
 @QueryHandler(GetScanningMosQuery)

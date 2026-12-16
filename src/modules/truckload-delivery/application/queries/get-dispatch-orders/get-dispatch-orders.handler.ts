@@ -2,6 +2,7 @@ import { Inject } from '@nestjs/common'
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
 import { format } from 'date-fns'
 import orderBy from 'lodash/orderBy'
+
 import { DispatchOrderListItem } from '../../interfaces'
 import {
 	ITruckloadDeliveryRepository,

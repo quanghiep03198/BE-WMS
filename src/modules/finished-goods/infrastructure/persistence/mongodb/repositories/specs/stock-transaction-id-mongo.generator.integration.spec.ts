@@ -1,6 +1,7 @@
-import { stockTransactionIdKey } from '@modules/finished-goods/domain/value-objects/stock-transaction-id'
 import mongoose from 'mongoose'
 import { randomUUID } from 'node:crypto'
+
+import { stockTransactionIdKey } from '@modules/finished-goods/domain/value-objects/stock-transaction-id'
 import { assertIsolatedRuntime } from '../../../../../../../../test/finished-goods/support/isolated-runtime'
 import {
 	StockTransactionSequence,

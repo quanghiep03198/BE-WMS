@@ -1,5 +1,5 @@
-import crypto from 'crypto'
 import { flatten } from 'flat'
+import crypto from 'crypto'
 
 export function generateCacheKey(filter: AnyObject): string {
 	const flat = flatten<AnyObject, AnyObject>(filter)

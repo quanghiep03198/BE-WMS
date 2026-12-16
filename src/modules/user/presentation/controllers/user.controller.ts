@@ -1,3 +1,10 @@
+import { Body, Controller, HttpStatus, Inject, Param } from '@nestjs/common'
+import { EventEmitter2 } from '@nestjs/event-emitter'
+import { ParseObjectIdPipe } from '@nestjs/mongoose'
+import { Types } from 'mongoose'
+import { customAlphabet } from 'nanoid'
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
 import {
 	HttpMethod,
 	RequestUser,
@@ -11,12 +18,6 @@ import { IUserRepository, USER_REPOSITORY } from '@modules/user/application/port
 import { UserRole } from '@modules/user/domain/constants'
 import { CREATED_USER_EVENT, CreatedUserEvent } from '@modules/user/domain/events/created-user.event'
 import { UPDATED_USER_EVENT, UpdatedUserEvent } from '@modules/user/domain/events/updated-user.event'
-import { Body, Controller, HttpStatus, Inject, Param } from '@nestjs/common'
-import { EventEmitter2 } from '@nestjs/event-emitter'
-import { ParseObjectIdPipe } from '@nestjs/mongoose'
-import { Types } from 'mongoose'
-import { customAlphabet } from 'nanoid'
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import {
 	ChangePasswordDTO,
 	changePasswordValidator,

@@ -1,3 +1,7 @@
+import { Processor, WorkerHost } from '@nestjs/bullmq'
+import { Inject } from '@nestjs/common'
+import { Job } from 'bullmq'
+
 import { CdcEchoRegistryService } from '@databases/cdc/services/cdc-echo-registery.service'
 import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
 import { MssqlQueueGuard } from '@databases/mssql-availability/mssql-queue-guard.service'
@@ -6,9 +10,6 @@ import {
 	IFinishedGoodsAuditRepository
 } from '@modules/finished-goods/application/ports/finished-goods-audit.repository.port'
 import { UpsertEpcsMatchData } from '@modules/finished-goods/domain/types'
-import { Processor, WorkerHost } from '@nestjs/bullmq'
-import { Inject } from '@nestjs/common'
-import { Job } from 'bullmq'
 import { COMMIT_UPSERT_EPC_MATCH_QUEUE as COMMIT_UPSERT_EPCS_MATCH_QUEUE } from '..'
 
 @Processor(COMMIT_UPSERT_EPCS_MATCH_QUEUE)

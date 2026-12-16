@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { Repository } from 'typeorm'
+
 import { BaseAbstractEntity } from '../base.abstract.entity'
 import { BaseTypeOrmRepository } from '../repositories/base-typeorm.abstract.repository'
 

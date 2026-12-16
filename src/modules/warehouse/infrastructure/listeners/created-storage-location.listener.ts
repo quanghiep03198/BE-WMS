@@ -1,3 +1,5 @@
+import { ConfigService } from '@nestjs/config'
+
 import { EventListener } from '@common/decorators'
 import { IEventListener } from '@common/interfaces/listener.interface'
 import { StorageLocationType } from '@modules/warehouse/domain/constants'
@@ -5,7 +7,6 @@ import {
 	CREATED_STORAGE_LOCATIONS,
 	CreatedStorageLocationsEvent
 } from '@modules/warehouse/domain/events/created-storage-locations.event'
-import { ConfigService } from '@nestjs/config'
 import { RmdbsStorageLocationRepository } from '../persistence/mssql/repositories/rmdbs-storage-location.repository'
 import { RmdbsWarehouseRepository } from '../persistence/mssql/repositories/rmdbs-warehouse.repository'
 

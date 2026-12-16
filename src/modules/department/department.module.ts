@@ -1,7 +1,8 @@
-import { DATA_SOURCE_SYSCLOUD, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { Module, OnModuleInit } from '@nestjs/common'
 import { InjectModel, MongooseModule } from '@nestjs/mongoose'
 import { TypeOrmModule } from '@nestjs/typeorm'
+
+import { DATA_SOURCE_SYSCLOUD, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { DepartmentController } from './department.controller'
 import { DepartmentService } from './department.repository'
 import { DEPARTMENT_REPOSITORY } from './department.repository.interface'

@@ -1,7 +1,8 @@
+import { BeforeInsert, BeforeUpdate, Column, Entity, Index } from 'typeorm'
+
 import { DATABASE_DATA_LAKE, DATABASE_SCHEMA } from '@databases/constants'
 import { BoolBitTransformer } from '@databases/transformers/bool.transformer'
 import { BaseAbstractEntity } from '@modules/_base/base.abstract.entity'
-import { BeforeInsert, BeforeUpdate, Column, Entity, Index } from 'typeorm'
 import { TruckloadDeliveryStatus } from '../../../../domain/constants'
 
 @Index('UQ_dv_truckload_delivery_dispatch_po', ['dispatch_order', 'po'], { unique: true })

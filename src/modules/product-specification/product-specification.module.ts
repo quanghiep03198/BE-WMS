@@ -1,6 +1,7 @@
-import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { Module } from '@nestjs/common'
 import { MongooseModule } from '@nestjs/mongoose'
+
+import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { ProductSpecificationController } from './product-specification.controller'
 import { ProductSpecificationService } from './product-specification.service'
 import {

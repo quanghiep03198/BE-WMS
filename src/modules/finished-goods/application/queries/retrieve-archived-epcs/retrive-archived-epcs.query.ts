@@ -1,5 +1,6 @@
-import { StockFlow } from '@modules/finished-goods/domain/types'
 import { Query } from '@nestjs/cqrs'
+
+import { StockFlow } from '@modules/finished-goods/domain/types'
 
 export class RetriveArchivedEpcsQuery extends Query<any> {
 	constructor(

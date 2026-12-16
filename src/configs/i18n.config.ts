@@ -1,7 +1,8 @@
-import { env } from '@common/utils'
 import { registerAs } from '@nestjs/config'
 import { AcceptLanguageResolver, HeaderResolver, type I18nOptions } from 'nestjs-i18n'
 import path from 'node:path'
+
+import { env } from '@common/utils'
 
 export const I18N_CONFIG_TOKEN = Symbol('i18n')
 

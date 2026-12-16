@@ -1,5 +1,6 @@
 import { Logger, PinoLogger } from 'nestjs-pino'
 import { runSeeders } from 'typeorm-extension'
+
 import dataSource from './data-source'
 import { DefectiveGoodsSeeder } from './seeds/defective-goods.seeder'
 

@@ -1,6 +1,7 @@
 import { DynamicModule, Module, OnApplicationShutdown } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import Redis from 'ioredis'
+
 import { CacheService } from './cache.service'
 import { REDIS_CLIENT, REDIS_PUBLISHER, REDIS_SUBSCRIBER } from './constants'
 import { InjectRedisClient } from './decorators'

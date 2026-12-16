@@ -1,3 +1,7 @@
+import { Injectable } from '@nestjs/common'
+import { InjectModel } from '@nestjs/mongoose'
+import mongoose, { type mongo } from 'mongoose'
+
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { IStockTransactionIdGenerator } from '@modules/finished-goods/application/ports/stock-transaction-id-generator.port'
 import {
@@ -5,13 +9,10 @@ import {
 	stockTransactionIdKey,
 	StockTransactionType
 } from '@modules/finished-goods/domain/value-objects/stock-transaction-id'
-import { Injectable } from '@nestjs/common'
-import { InjectModel } from '@nestjs/mongoose'
-import mongoose, { type mongo } from 'mongoose'
 import {
 	StockTransactionSequence,
-	type StockTransactionSequenceModel,
-	StockTransactionSequenceSchema
+	StockTransactionSequenceSchema,
+	type StockTransactionSequenceModel
 } from '../schemas/stock-transaction-sequence.schema'
 
 @Injectable()

@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing'
 import { getLoggerToken } from 'nestjs-pino'
+
 import { InventoryAuditClosureScheduler } from './inventory-audit-closure.scheduler'
 import { INVENTORY_AUDIT_REPOSITORY } from './ports/inventory-audit.repository.port'
 

@@ -1,5 +1,6 @@
 import childProcess from 'node:child_process'
 import os from 'node:os'
+
 import { validateIsolatedNetwork } from './isolated-network'
 
 const project = 'finished-goods-test-contract'

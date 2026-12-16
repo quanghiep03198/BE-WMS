@@ -1,5 +1,6 @@
 import { AggregateRoot } from '@nestjs/cqrs'
 import { entries, groupBy } from 'lodash'
+
 import { StockedOutEvent } from '../events/stocked-out/stocked-out.event'
 import { ExcessOutboundOrderException } from '../exceptions/excess-order.exception'
 import { InsufficientInventoryException } from '../exceptions/insufficient-inventory.exception'

@@ -1,9 +1,10 @@
-import { COMMIT_EXCHANGE_MO_QUEUE } from '@modules/finished-goods/infrastructure/queues'
 import { InjectQueue } from '@nestjs/bullmq'
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
 import { Queue } from 'bullmq'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { randomUUID } from 'node:crypto'
+
+import { COMMIT_EXCHANGE_MO_QUEUE } from '@modules/finished-goods/infrastructure/queues'
 import { ExchangeMoWmCommand } from '../impl/exchange-mo-wm.command'
 
 @CommandHandler(ExchangeMoWmCommand)

@@ -1,9 +1,10 @@
-import { type DepartmentDocument } from '@modules/department/schemas/department.schema'
-import { type StorageLocationDocument } from '@modules/warehouse/infrastructure/persistence/mongodb/schemas/storage-location.schema'
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
 import { HydratedDocument, LeanDocument, Model, Types } from 'mongoose'
 import MongooseAutoPopulate from 'mongoose-autopopulate'
 import MongooseLeanVirtuals from 'mongoose-lean-virtuals'
+
+import { type DepartmentDocument } from '@modules/department/schemas/department.schema'
+import { type StorageLocationDocument } from '@modules/warehouse/infrastructure/persistence/mongodb/schemas/storage-location.schema'
 
 export const DAILY_MO_INVENTORY_LEDGER_COLLECTION = 'daily_mo_inventory_ledger'
 

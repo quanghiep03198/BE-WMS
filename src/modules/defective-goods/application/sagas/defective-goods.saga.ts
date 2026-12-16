@@ -1,7 +1,8 @@
-import { DefectiveGoodsChangedEvent } from '@modules/defective-goods/domain/events/defective-goods.events'
 import { Injectable } from '@nestjs/common'
 import { ICommand, ofType, Saga } from '@nestjs/cqrs'
 import { bufferTime, filter, map, Observable } from 'rxjs'
+
+import { DefectiveGoodsChangedEvent } from '@modules/defective-goods/domain/events/defective-goods.events'
 import { SyncDefectiveGoodsCommand } from '../commands/sync-defective-goods/sync-defective-goods.command'
 
 @Injectable()

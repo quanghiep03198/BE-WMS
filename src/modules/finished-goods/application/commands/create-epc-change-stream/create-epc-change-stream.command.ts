@@ -1,8 +1,9 @@
+import { Command } from '@nestjs/cqrs'
+
 import {
 	EpcChangeStreamFilterQuery,
 	IEpcChangeStream
 } from '@modules/finished-goods/domain/interfaces/epc-change-stream.interface'
-import { Command } from '@nestjs/cqrs'
 
 export class CreateEpcChangeStreamCommand extends Command<IEpcChangeStream> {
 	constructor(

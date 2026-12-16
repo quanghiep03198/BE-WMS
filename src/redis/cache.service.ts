@@ -1,6 +1,7 @@
-import { SuperJson } from '@common/utils/json.util'
 import { Injectable } from '@nestjs/common'
 import Redis from 'ioredis'
+
+import { SuperJson } from '@common/utils/json.util'
 import { InjectRedisClient } from './decorators'
 
 type CacheSchema = Record<string, unknown>

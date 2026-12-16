@@ -1,12 +1,13 @@
-import { env } from '@common/utils'
-import { PurchaseOrder } from '@modules/order/schemas/purchase-order.schema'
-import { UserDocument } from '@modules/user/infrastructure/persistence/mongodb/schemas/user.schema'
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
 import { HydratedDocument, PaginateModel, Types } from 'mongoose'
 import MongooseAutoPopulate from 'mongoose-autopopulate'
 import MongooseDelete, { SoftDeleteModel } from 'mongoose-delete'
 import MongooseLeanVirtuals from 'mongoose-lean-virtuals'
 import MongoosePaginate from 'mongoose-paginate-v2'
+
+import { env } from '@common/utils'
+import { PurchaseOrder } from '@modules/order/schemas/purchase-order.schema'
+import { UserDocument } from '@modules/user/infrastructure/persistence/mongodb/schemas/user.schema'
 import { TruckloadDeliveryStatus } from '../../../../domain/constants'
 
 export const TRUCKLOAD_DELIVERY_COLLECTION = 'truckload_delivery'

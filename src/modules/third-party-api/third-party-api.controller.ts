@@ -1,7 +1,3 @@
-import { CommonRequestHeader, FALLBACK_VALUE } from '@common/constants'
-import { HttpMethod, Public, RequireAuthorized, RouteHandler } from '@common/decorators'
-import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import { UserRole } from '@modules/user/domain/constants'
 import { InjectQueue } from '@nestjs/bullmq'
 import { Controller, Headers, HttpStatus, Param, Req } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
@@ -9,6 +5,11 @@ import { Queue } from 'bullmq'
 import { FastifyRequest } from 'fastify'
 import { uniqBy } from 'lodash'
 import { PaginateModel } from 'mongoose'
+
+import { CommonRequestHeader, FALLBACK_VALUE } from '@common/constants'
+import { HttpMethod, Public, RequireAuthorized, RouteHandler } from '@common/decorators'
+import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { UserRole } from '@modules/user/domain/constants'
 import {
 	FinishedGoodsEpc,
 	FinishedGoodsEpcDocument

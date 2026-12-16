@@ -1,8 +1,9 @@
-import { CdcEchoRegistryService } from '@databases/cdc/services/cdc-echo-registery.service'
-import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
 import { Inject, Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { In, Repository } from 'typeorm'
+
+import { CdcEchoRegistryService } from '@databases/cdc/services/cdc-echo-registery.service'
+import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
 import { ISignatureStorage, SIGNATURE_STORAGE } from '../../../../application/ports/signature-storage.port'
 import { ITruckloadDeliveryAuditRepository } from '../../../../application/ports/truckload-delivery.rmdbs.repository.port'
 import { DISPATCH_ORDER_SIGNATURE_FIELDS } from '../../../../domain/constants'

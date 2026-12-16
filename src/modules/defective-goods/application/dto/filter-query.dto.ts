@@ -1,5 +1,6 @@
-import { DefectiveCategory, DefectiveGoodsUnit } from '@modules/defective-goods/domain/constants'
 import { z } from 'zod'
+
+import { DefectiveCategory, DefectiveGoodsUnit } from '@modules/defective-goods/domain/constants'
 
 export const keysetPaginationDTO = z.object({
 	cursor: z.string().max(100).optional(),

@@ -1,11 +1,11 @@
 import { OnWorkerEvent, Processor, WorkerHost } from '@nestjs/bullmq'
+import { CommandBus } from '@nestjs/cqrs'
 import { Job } from 'bullmq'
 import { PinoLogger } from 'nestjs-pino'
-import { BULK_WRITE_OUTBOUND_EPCS_QUEUE } from '..'
 
 import { BulkWriteInventoryCommand } from '@modules/finished-goods/application/commands/bulk-write-inventory/bulk-write-inventory.command'
 import { PostReaderDataDTO } from '@modules/finished-goods/presentation/dto/rfid-shared.dto'
-import { CommandBus } from '@nestjs/cqrs'
+import { BULK_WRITE_OUTBOUND_EPCS_QUEUE } from '..'
 
 @Processor(BULK_WRITE_OUTBOUND_EPCS_QUEUE, { concurrency: 2 })
 export class BulkWriteOutboundEpcsConsumer extends WorkerHost {

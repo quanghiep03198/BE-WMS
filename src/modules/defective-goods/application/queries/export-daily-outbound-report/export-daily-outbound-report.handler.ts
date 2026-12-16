@@ -1,10 +1,11 @@
-import { ExcelColorPalette } from '@common/constants/excel-color-palette'
-import { applyCommonStyles, AutoFitColumnOptions, autoFitColumns } from '@common/helpers'
 import { Inject } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
 import { Workbook } from 'exceljs'
 import { I18nContext, I18nService } from 'nestjs-i18n'
+
+import { ExcelColorPalette } from '@common/constants/excel-color-palette'
+import { applyCommonStyles, AutoFitColumnOptions, autoFitColumns } from '@common/helpers'
 import { formatReportDate } from '../../helpers/format-report-date'
 import {
 	DEFECTIVE_GOODS_REPORT_REPOSITORY,

@@ -1,13 +1,14 @@
-import { env } from '@common/utils'
-import { CdcHandler } from '@databases/cdc/decorators'
-import { CdcChangeContext, ICdcHandler } from '@databases/cdc/types'
-import { DATA_SOURCE_SYSCLOUD, DATA_WAREHOUSE_CONNECTION, DATABASE_SCHEMA, RecordStatus } from '@databases/constants'
 import { InjectTransactionHost, Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterMongoose } from '@nestjs-cls/transactional-adapter-mongoose'
 import { InjectModel } from '@nestjs/mongoose'
 import { hashSync } from 'bcrypt'
 import type { AnyBulkWriteOperation } from 'mongoose'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
+import { env } from '@common/utils'
+import { CdcHandler } from '@databases/cdc/decorators'
+import { CdcChangeContext, ICdcHandler } from '@databases/cdc/types'
+import { DATA_SOURCE_SYSCLOUD, DATA_WAREHOUSE_CONNECTION, DATABASE_SCHEMA, RecordStatus } from '@databases/constants'
 import { User, UserDocument, UserModel } from '../persistence/mongodb/schemas/user.schema'
 
 @CdcHandler({

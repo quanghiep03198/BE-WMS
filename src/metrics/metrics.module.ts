@@ -1,8 +1,9 @@
-import { BULLMQ_JOBS_COUNTER, BULLMQ_JOBS_GAUGE } from '@configs/bullmq.config'
 import { Global, Module } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { DiscoveryModule } from '@nestjs/core'
 import { getToken, makeCounterProvider, makeGaugeProvider, PrometheusModule } from '@willsoto/nestjs-prometheus'
+
+import { BULLMQ_JOBS_COUNTER, BULLMQ_JOBS_GAUGE } from '@configs/bullmq.config'
 import { BullmqGaugeDiscoveryService } from './bull-gauge-discovery.service'
 
 @Global()

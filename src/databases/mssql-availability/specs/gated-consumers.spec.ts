@@ -1,3 +1,5 @@
+import { WorkerHost } from '@nestjs/bullmq'
+
 import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
 import { SyncDefectiveGoodsConsumer } from '@modules/defective-goods/infrastructure/queues/consumers/sync-defective-goods.consumer'
 import { CommitExchangeMoConsumer } from '@modules/finished-goods/infrastructure/queues/consumers/commit-exchange-mo.consumer'
@@ -6,7 +8,6 @@ import { CommitStockBalancesConsumer } from '@modules/finished-goods/infrastruct
 import { CommitStockOutConsumer } from '@modules/finished-goods/infrastructure/queues/consumers/commit-stock-out.consumer'
 import { CommitUpsertEpcsMatchConsumer } from '@modules/finished-goods/infrastructure/queues/consumers/commit-upsert-epcs-match.consumer'
 import { SyncDispatchOrderConsumer } from '@modules/truckload-delivery/infrastructure/queues/consumers/sync-dispatch-order.consumer'
-import { WorkerHost } from '@nestjs/bullmq'
 
 describe('MSSQL queue consumers', () => {
 	const guard = { run: jest.fn().mockResolvedValue(undefined) }

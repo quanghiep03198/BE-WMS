@@ -1,10 +1,11 @@
-import { Bit } from '@databases/transformers/bool.transformer'
 import { Injectable, Logger } from '@nestjs/common'
 import { ModuleRef } from '@nestjs/core'
 import { getDataSourceToken } from '@nestjs/typeorm'
-import { InjectRedisClient } from '@redis/decorators'
 import Redis from 'ioredis'
 import { DataSource } from 'typeorm'
+
+import { Bit } from '@databases/transformers/bool.transformer'
+import { InjectRedisClient } from '@redis/decorators'
 import { CDC_CHECKPOINT_REGISTRY_KEY } from '../constants'
 import { CdcProvisionConfig } from '../types'
 import { buildCaptureInstanceName, buildTableLabel, getCdcCheckpointKey } from '../utils'

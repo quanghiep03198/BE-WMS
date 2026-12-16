@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common'
 import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
+
 import {
 	ITruckloadDeliveryRepository,
 	TRUCKLOAD_DELIVERY_REPOSITORY

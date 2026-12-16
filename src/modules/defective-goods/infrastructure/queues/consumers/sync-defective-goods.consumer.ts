@@ -1,3 +1,12 @@
+import { Processor, WorkerHost } from '@nestjs/bullmq'
+import { InjectModel } from '@nestjs/mongoose'
+import { InjectRepository } from '@nestjs/typeorm'
+import { Job } from 'bullmq'
+import { LeanDocument, Types } from 'mongoose'
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+import { Repository } from 'typeorm'
+import { randomUUID } from 'node:crypto'
+
 import { CdcEchoRegistryService } from '@databases/cdc/services/cdc-echo-registery.service'
 import { DATA_SOURCE_DATA_LAKE, DATA_WAREHOUSE_CONNECTION, DATABASE_SCHEMA } from '@databases/constants'
 import { MssqlQueueGuard } from '@databases/mssql-availability/mssql-queue-guard.service'
@@ -8,14 +17,6 @@ import {
 	DefectiveGoodsModel
 } from '@modules/defective-goods/infrastructure/persistence/mongodb/schemas/defective-goods.schema'
 import { DefectiveGoodsEntity } from '@modules/defective-goods/infrastructure/persistence/mssql/entities/defective-goods.entity'
-import { Processor, WorkerHost } from '@nestjs/bullmq'
-import { InjectModel } from '@nestjs/mongoose'
-import { InjectRepository } from '@nestjs/typeorm'
-import { Job } from 'bullmq'
-import { LeanDocument, Types } from 'mongoose'
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
-import { randomUUID } from 'node:crypto'
-import { Repository } from 'typeorm'
 import { DEFECTIVE_GOODS_SYNC_QUEUE } from '..'
 import syncDefectiveGoodsSql from '../../persistence/mssql/sql/sync-defective-goods.sql'
 

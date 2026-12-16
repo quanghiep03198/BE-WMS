@@ -1,9 +1,10 @@
-import { IApplicationConfigFactory } from '@configs/index'
-import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { Module, OnModuleInit } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { JwtModule } from '@nestjs/jwt'
 import { InjectModel, MongooseModule } from '@nestjs/mongoose'
+
+import { IApplicationConfigFactory } from '@configs/index'
+import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { UserModule } from '../user/user.module'
 import { AuthController } from './auth.controller'
 import { AuthService } from './auth.service'

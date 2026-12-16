@@ -1,8 +1,9 @@
-import { DATA_SOURCE_DATA_LAKE, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import { UserModule } from '@modules/user/user.module'
 import { Module, OnModuleInit } from '@nestjs/common'
 import { InjectModel, MongooseModule } from '@nestjs/mongoose'
 import { TypeOrmModule } from '@nestjs/typeorm'
+
+import { DATA_SOURCE_DATA_LAKE, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { UserModule } from '@modules/user/user.module'
 import { STORAGE_LOCATION_REPOSITORY } from './application/ports/storage-location.repository.port'
 import { WAREHOUSE_REPOSITORY } from './application/ports/warehouse.repository.port'
 import { StorageLocationCdcHandler } from './infrastructure/cdc/storage-location.cdc'

@@ -1,8 +1,4 @@
 // import { IIoMongoRepository as IIoMssqlRepository } from '@modules/finished-goods/application/ports/io-mongo.repository.port'
-import { BULLMQ_JOBS_GAUGE } from '@configs/bullmq.config'
-import { StockAction, StockTransactionPurpose } from '@modules/finished-goods/domain/constants'
-import { generateStation, StationNO } from '@modules/finished-goods/domain/utils'
-import { COMMIT_STOCK_OUT_QUEUE } from '@modules/finished-goods/infrastructure/queues'
 import { InjectQueue } from '@nestjs/bullmq'
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
 import { InjectMetric } from '@willsoto/nestjs-prometheus'
@@ -10,6 +6,11 @@ import { Queue } from 'bullmq'
 import { chunk } from 'lodash'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { Gauge } from 'prom-client'
+
+import { BULLMQ_JOBS_GAUGE } from '@configs/bullmq.config'
+import { StockAction, StockTransactionPurpose } from '@modules/finished-goods/domain/constants'
+import { generateStation, StationNO } from '@modules/finished-goods/domain/utils'
+import { COMMIT_STOCK_OUT_QUEUE } from '@modules/finished-goods/infrastructure/queues'
 import { CommitStockOutCommand } from './commit-stock-out.command'
 
 @CommandHandler(CommitStockOutCommand)

@@ -1,5 +1,6 @@
 import { EventPublisher } from '@nestjs/cqrs'
 import { Types } from 'mongoose'
+
 import type { IInventoryAuditRepository } from '../../ports/inventory-audit.repository.port'
 import { UpdateInventorySupplementalQtyCommand } from './update-inventory-supplemental-qty.command'
 import { UpdateInventorySupplementalQtyHandler } from './update-inventory-supplemental-qty.handler'

@@ -1,8 +1,9 @@
+import { InjectRepository } from '@nestjs/typeorm'
+import { Repository } from 'typeorm'
+
 import { EventListener } from '@common/decorators'
 import { IEventListener } from '@common/interfaces/listener.interface'
 import { DATA_SOURCE_SYSCLOUD } from '@databases/constants'
-import { InjectRepository } from '@nestjs/typeorm'
-import { Repository } from 'typeorm'
 import { UPDATED_USER_EVENT, UpdatedUserEvent } from '../../domain/events/updated-user.event'
 import { UserEntity } from '../persistence/mssql/entities/user.entity'
 

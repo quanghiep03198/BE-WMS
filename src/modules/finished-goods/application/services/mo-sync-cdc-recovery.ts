@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
+
 import { IMoSyncCdcReceipts, MO_SYNC_CDC_RECEIPTS, type MoSyncCdcResult } from '../ports/mo-sync-cdc-receipt.port'
 
 @Injectable()

@@ -1,6 +1,7 @@
+import { Command } from '@nestjs/cqrs'
+
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import { StockFlow } from '@modules/finished-goods/domain/types'
-import { Command } from '@nestjs/cqrs'
 
 export class CommitRollbackStockTxCommand extends Command<void> {
 	constructor(

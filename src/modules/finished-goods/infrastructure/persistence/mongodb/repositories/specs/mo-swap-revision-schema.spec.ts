@@ -1,6 +1,7 @@
+import { model } from 'mongoose'
+
 import { MoInventoryAuditSchema } from '@modules/inventory/infrastructure/persistence/mongodb/schemas/inventory-audit.schema'
 import { ManufacturingOrderSchema } from '@modules/order/schemas/manufacturing-order.schema'
-import { model } from 'mongoose'
 import { FinishedGoodsEpcMatchSchema } from '../../schemas/epc-match.schema'
 import { FinishedGoodsEpcSchema } from '../../schemas/finished-goods-epc.schema'
 

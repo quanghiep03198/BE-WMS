@@ -1,5 +1,6 @@
-import { StockFlow } from '@modules/finished-goods/domain/types'
 import { Command } from '@nestjs/cqrs'
+
+import { StockFlow } from '@modules/finished-goods/domain/types'
 
 export class DeleteScanningMoCommand extends Command<void> {
 	constructor(

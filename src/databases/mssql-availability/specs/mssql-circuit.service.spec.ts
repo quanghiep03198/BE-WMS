@@ -1,4 +1,5 @@
 import { getDataSourceToken } from '@nestjs/typeorm'
+
 import { MssqlCircuitService } from '../mssql-circuit.service'
 
 describe('MssqlCircuitService health checks', () => {

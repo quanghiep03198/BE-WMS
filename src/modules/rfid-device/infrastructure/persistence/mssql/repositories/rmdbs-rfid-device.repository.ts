@@ -1,7 +1,8 @@
-import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
 import { Injectable } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { In, Repository } from 'typeorm'
+
+import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
 import { RFIDDeviceEntity } from '../entities/rfid-device.entity'
 
 @Injectable()

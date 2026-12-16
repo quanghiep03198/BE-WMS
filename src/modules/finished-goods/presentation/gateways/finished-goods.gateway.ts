@@ -1,16 +1,3 @@
-import { FALLBACK_VALUE } from '@common/constants'
-import { UseWebSocketAuthGuard } from '@common/decorators'
-import { WsExceptionsFilter } from '@common/filters'
-import { WsZodValidationPipe } from '@common/pipes/ws-validation.pipe'
-import { env, SuperJson } from '@common/utils'
-import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import {
-	FinishedGoodsEpc,
-	FinishedGoodsEpcDocument
-} from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
-import { THIRD_PARTY_API_SYNC } from '@modules/third-party-api/constants'
-import { SyncDataMessageDTO, syncDataMessageValidator } from '@modules/third-party-api/dto/third-party-api.dto'
-import { SyncProcessState } from '@modules/third-party-api/interfaces/third-party-api.interface'
 import { InjectQueue } from '@nestjs/bullmq'
 import { Cache, CACHE_MANAGER } from '@nestjs/cache-manager'
 import { Inject, UseFilters, UsePipes } from '@nestjs/common'
@@ -29,6 +16,20 @@ import { uniqBy } from 'lodash'
 import { PaginateModel } from 'mongoose'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { Server, Socket } from 'socket.io'
+
+import { FALLBACK_VALUE } from '@common/constants'
+import { UseWebSocketAuthGuard } from '@common/decorators'
+import { WsExceptionsFilter } from '@common/filters'
+import { WsZodValidationPipe } from '@common/pipes/ws-validation.pipe'
+import { env, SuperJson } from '@common/utils'
+import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import {
+	FinishedGoodsEpc,
+	FinishedGoodsEpcDocument
+} from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
+import { THIRD_PARTY_API_SYNC } from '@modules/third-party-api/constants'
+import { SyncDataMessageDTO, syncDataMessageValidator } from '@modules/third-party-api/dto/third-party-api.dto'
+import { SyncProcessState } from '@modules/third-party-api/interfaces/third-party-api.interface'
 
 @WebSocketGateway({
 	namespace: 'finished-goods',

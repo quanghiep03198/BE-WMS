@@ -1,10 +1,11 @@
-import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
 import { InjectConnection, InjectModel } from '@nestjs/mongoose'
 import { fileTypeStream } from 'file-type/node'
 import { mongo, Types, type ClientSession, type Connection, type Model } from 'mongoose'
 import { Transform, type Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+
+import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { StoredFile } from './stored-file.schema'
 
 export const MAX_IMAGE_SIZE = 5 * 1024 * 1024

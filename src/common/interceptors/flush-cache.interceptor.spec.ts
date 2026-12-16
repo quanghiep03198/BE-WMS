@@ -3,9 +3,10 @@ import { Reflector } from '@nestjs/core'
 import { ExecutionContextHost } from '@nestjs/core/helpers/execution-context-host'
 import { Redis } from 'ioredis'
 import ScanStream from 'ioredis/built/ScanStream'
+import { firstValueFrom, of } from 'rxjs'
 import { EventEmitter } from 'node:events'
 import { setImmediate } from 'node:timers/promises'
-import { firstValueFrom, of } from 'rxjs'
+
 import { FLUSH_CACHE_PATTERNS, FlushCacheInterceptor } from './flush-cache.interceptor'
 
 describe(FlushCacheInterceptor.name, () => {

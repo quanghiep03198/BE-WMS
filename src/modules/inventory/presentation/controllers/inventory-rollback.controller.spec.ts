@@ -1,4 +1,3 @@
-import { UserRole } from '@modules/user/domain/constants'
 import { CACHE_MANAGER } from '@nestjs/cache-manager'
 import { ConflictException } from '@nestjs/common'
 import { CommandBus, QueryBus } from '@nestjs/cqrs'
@@ -7,6 +6,8 @@ import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify
 import { Test } from '@nestjs/testing'
 import { I18nContext, I18nService } from 'nestjs-i18n'
 import { getLoggerToken, PinoLogger } from 'nestjs-pino'
+
+import { UserRole } from '@modules/user/domain/constants'
 import { RollbackCheckoutInventoryAuditCommand } from '../../application/commands/rollback-checkout-inventory-audit/rollback-checkout-inventory-audit.command'
 import { InventoryAuditExceptionFilter } from '../filters/inventory-audit.filter'
 import { InventoryController } from './inventory.controller'

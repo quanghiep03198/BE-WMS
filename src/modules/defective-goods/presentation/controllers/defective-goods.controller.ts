@@ -1,3 +1,20 @@
+import {
+	Body,
+	Controller,
+	DefaultValuePipe,
+	HttpStatus,
+	Param,
+	ParseDatePipe,
+	ParseIntPipe,
+	Query,
+	Res
+} from '@nestjs/common'
+import { CommandBus, QueryBus } from '@nestjs/cqrs'
+import { ParseObjectIdPipe } from '@nestjs/mongoose'
+import { FastifyReply } from 'fastify'
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+import z from 'zod'
+
 import { HttpMethod, RequestUser, RequireAuthorized, RouteHandler, StrictRoles, TRequestUser } from '@common/decorators'
 import { ZodValidationPipe } from '@common/pipes'
 import { CreateDefectiveGoodsCommand } from '@modules/defective-goods/application/commands/create/create-defective-goods.command'
@@ -37,22 +54,6 @@ import { GetInoutboundEpcsQuery } from '@modules/defective-goods/application/que
 import { GetScanningSizeQtyQuery } from '@modules/defective-goods/application/queries/get-scanning-size-qty/get-scanning-size-qty.query'
 import { IDefectiveGoods } from '@modules/defective-goods/domain/interfaces'
 import { UserRole } from '@modules/user/domain/constants'
-import {
-	Body,
-	Controller,
-	DefaultValuePipe,
-	HttpStatus,
-	Param,
-	ParseDatePipe,
-	ParseIntPipe,
-	Query,
-	Res
-} from '@nestjs/common'
-import { CommandBus, QueryBus } from '@nestjs/cqrs'
-import { ParseObjectIdPipe } from '@nestjs/mongoose'
-import { FastifyReply } from 'fastify'
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
-import z from 'zod'
 import { DefectiveGoodsExceptionFilter } from '../filters/defective-goods-exception.filter'
 
 @Controller('defective-goods')

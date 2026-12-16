@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common'
-import { InjectRedisClient } from '@redis/decorators'
 import Redis from 'ioredis'
+
+import { InjectRedisClient } from '@redis/decorators'
 import { getCdcEchoKey } from '../utils'
 
 /**

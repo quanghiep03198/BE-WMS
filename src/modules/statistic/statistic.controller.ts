@@ -1,6 +1,7 @@
+import { Controller, DefaultValuePipe, HttpStatus, ParseIntPipe, Query } from '@nestjs/common'
+
 import { HttpMethod, RequireAuthorized, RouteHandler } from '@common/decorators'
 import { UserRole } from '@modules/user/domain/constants'
-import { Controller, DefaultValuePipe, HttpStatus, ParseIntPipe, Query } from '@nestjs/common'
 import { StatisticService } from './statistic.service'
 
 @Controller('statistics')

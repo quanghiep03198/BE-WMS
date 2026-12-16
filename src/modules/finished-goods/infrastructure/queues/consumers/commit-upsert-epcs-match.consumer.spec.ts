@@ -1,8 +1,9 @@
+import { TransactionHost } from '@nestjs-cls/transactional'
+import { Job } from 'bullmq'
+
 import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
 import { UpsertEpcsMatchData } from '@modules/finished-goods/domain/types'
 import { FinishedGoodsAuditRepository } from '@modules/finished-goods/infrastructure/persistence/mssql/repositories/finished-goods-audit.repository'
-import { TransactionHost } from '@nestjs-cls/transactional'
-import { Job } from 'bullmq'
 import { CommitUpsertEpcsMatchConsumer } from './commit-upsert-epcs-match.consumer'
 
 describe('CommitUpsertEpcsMatchConsumer', () => {

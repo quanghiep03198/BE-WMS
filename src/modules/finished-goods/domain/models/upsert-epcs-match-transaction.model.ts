@@ -1,7 +1,8 @@
-import { FALLBACK_VALUE } from '@common/constants'
-import { TManufacturingOrder } from '@modules/order/types'
 import { AggregateRoot } from '@nestjs/cqrs'
 import { format } from 'date-fns'
+
+import { FALLBACK_VALUE } from '@common/constants'
+import { TManufacturingOrder } from '@modules/order/types'
 import { UpsertedEpcsMatchEvent } from '../events/upserted-epcs-match/upserted-epcs-match.event'
 import {
 	MismatchingMoSpecsException,

@@ -1,7 +1,8 @@
-import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { BullModule } from '@nestjs/bullmq'
 import { Module } from '@nestjs/common'
 import { MongooseModule } from '@nestjs/mongoose'
+
+import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { FILES_CLEANUP_QUEUE, FilesCleanupProcessor, FilesCleanupScheduler } from './files-cleanup.service'
 import { FilesController } from './files.controller'
 import { FilesService } from './files.service'

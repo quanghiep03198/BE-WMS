@@ -1,4 +1,5 @@
 import { Mongoose } from 'mongoose'
+
 import { WarehouseSchema } from '../../schemas/warehouse.schema'
 import { WarehouseRepository } from '../warehouse.repository'
 

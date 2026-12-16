@@ -1,15 +1,16 @@
+import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
+import { InjectModel } from '@nestjs/mongoose'
+import Redis from 'ioredis'
+import isEqual from 'lodash/isEqual'
+import pick from 'lodash/pick'
+
 import { SuperJson } from '@common/utils'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import {
 	FinishedGoodsEpc,
 	FinishedGoodsEpcModel
 } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
-import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
-import { InjectModel } from '@nestjs/mongoose'
 import { InjectRedisClient } from '@redis/decorators'
-import Redis from 'ioredis'
-import isEqual from 'lodash/isEqual'
-import pick from 'lodash/pick'
 import { ISizeLedgerFluctuation } from '../../../ports/inventory-ledger.repository.port'
 import { IInoutboundTransaction, StockTxType } from '../../../types'
 import { GetCurrentStockTxQuery } from '../impl/get-current-stock-tx.query'

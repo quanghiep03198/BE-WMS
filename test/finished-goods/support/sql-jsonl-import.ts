@@ -1,3 +1,8 @@
+import { createHash } from 'node:crypto'
+import { createReadStream } from 'node:fs'
+import { lstat, readFile } from 'node:fs/promises'
+import path from 'node:path'
+
 export type ExportTable = { database: string; table: string; count: number }
 export type SqlColumn = {
 	name: string
@@ -529,7 +534,3 @@ export function buildStagedStatements(
 } {
 	return buildImportStatements(table, columns, true)
 }
-import { createHash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
-import { lstat, readFile } from 'node:fs/promises'
-import path from 'node:path'

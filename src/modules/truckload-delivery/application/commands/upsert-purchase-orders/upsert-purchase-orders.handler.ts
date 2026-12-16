@@ -1,7 +1,8 @@
-import { ORDER_REPOSITORY } from '@modules/order/order.constant'
-import { IOrderRepository } from '@modules/order/order.repository.interface'
 import { Inject } from '@nestjs/common'
 import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
+
+import { ORDER_REPOSITORY } from '@modules/order/order.constant'
+import { IOrderRepository } from '@modules/order/order.repository.interface'
 import {
 	ITruckloadDeliveryRepository,
 	TRUCKLOAD_DELIVERY_REPOSITORY

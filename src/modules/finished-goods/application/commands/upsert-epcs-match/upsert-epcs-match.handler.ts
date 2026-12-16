@@ -1,3 +1,6 @@
+import { Inject } from '@nestjs/common'
+import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
+
 import {
 	MO_SWAP_UNIT_OF_WORK,
 	type IMoSwapUnitOfWork
@@ -10,8 +13,6 @@ import {
 } from '@modules/finished-goods/domain/models/upsert-epcs-match-transaction.model'
 import { ORDER_REPOSITORY } from '@modules/order/order.constant'
 import { IOrderRepository } from '@modules/order/order.repository.interface'
-import { Inject } from '@nestjs/common'
-import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
 import { UpsertEpcsMatchCommand } from './upsert-epcs-match.command'
 
 @CommandHandler(UpsertEpcsMatchCommand)

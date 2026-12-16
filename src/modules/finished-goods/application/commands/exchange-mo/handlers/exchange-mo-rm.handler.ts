@@ -1,3 +1,6 @@
+import { Inject } from '@nestjs/common'
+import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
+
 import {
 	MO_SWAP_UNIT_OF_WORK,
 	type IMoSwapUnitOfWork
@@ -8,8 +11,6 @@ import { MoExchangeTransaction } from '@modules/finished-goods/domain/models/mo-
 import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
 import { ORDER_REPOSITORY } from '@modules/order/order.constant'
 import { IOrderRepository } from '@modules/order/order.repository.interface'
-import { Inject } from '@nestjs/common'
-import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
 import { ExchangeMoRmCommand } from '../impl/exchange-mo-rm.command'
 
 @CommandHandler(ExchangeMoRmCommand)

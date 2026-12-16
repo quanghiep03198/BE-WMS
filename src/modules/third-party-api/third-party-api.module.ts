@@ -1,4 +1,3 @@
-import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
 import { HttpModule, HttpService } from '@nestjs/axios'
 import { BullModule } from '@nestjs/bullmq'
 import { forwardRef, Module, OnModuleInit } from '@nestjs/common'
@@ -8,6 +7,8 @@ import { AxiosError, AxiosResponse } from 'axios'
 import { upperCase } from 'lodash'
 import { PinoLogger } from 'nestjs-pino'
 import { Agent } from 'node:https'
+
+import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
 import { FactoryCodeRef } from '../../common/constants/factory'
 import { FinishedGoodsModule } from '../finished-goods/finished-goods.module'
 import { BaseRFIDInventoryEntity } from '../finished-goods/infrastructure/persistence/mssql/entities/rfid-inventory.entity'

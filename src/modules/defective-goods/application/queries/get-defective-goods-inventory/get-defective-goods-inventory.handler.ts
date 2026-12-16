@@ -1,5 +1,6 @@
 import { Inject } from '@nestjs/common'
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
+
 import {
 	DEFECTIVE_GOODS_REPORT_REPOSITORY,
 	IDefectiveGoodsReportRepository

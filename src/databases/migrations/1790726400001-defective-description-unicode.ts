@@ -1,4 +1,5 @@
 import { MigrationInterface, QueryRunner } from 'typeorm'
+
 import { DATABASE_DATA_LAKE, DATABASE_SCHEMA } from '../constants'
 
 export class DefectiveDescriptionUnicode1790726400001 implements MigrationInterface {

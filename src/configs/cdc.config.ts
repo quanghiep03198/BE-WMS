@@ -1,6 +1,7 @@
+import { registerAs } from '@nestjs/config'
+
 import { CdcProvisionConfig } from '@databases/cdc/types'
 import { DATA_SOURCE_DATA_LAKE, DATABASE_SCHEMA } from '@databases/constants'
-import { registerAs } from '@nestjs/config'
 
 export const CDC_CONFIG_TOKEN = Symbol('cdc')
 

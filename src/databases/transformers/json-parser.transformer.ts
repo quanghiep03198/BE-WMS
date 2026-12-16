@@ -1,5 +1,6 @@
-import { SuperJson } from '@common/utils'
 import { ValueTransformer } from 'typeorm'
+
+import { SuperJson } from '@common/utils'
 
 export type Bit = 0 | 1
 

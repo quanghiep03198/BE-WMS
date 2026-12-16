@@ -1,4 +1,5 @@
 import { IEvent } from '@nestjs/cqrs'
+
 import { DispatchOrderSignatureField } from '../constants'
 
 export abstract class DispatchOrderEvent implements IEvent {

@@ -1,6 +1,7 @@
 import omit from 'lodash/omit'
 import pick from 'lodash/pick'
 import type { FilterQuery, PipelineStage } from 'mongoose'
+
 import { MoInventoryAuditDocument } from '../schemas/inventory-audit.schema'
 
 export const instockManufacturingOrderPipeline = (

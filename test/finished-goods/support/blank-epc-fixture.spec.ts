@@ -1,6 +1,7 @@
 import mongoose from 'mongoose'
 import fs from 'node:fs'
 import path from 'node:path'
+
 import {
 	ArtifactPort,
 	ArtifactRef,
@@ -8,11 +9,11 @@ import {
 	BlankEpcJournal,
 	BlankEpcRestoreBlockedError,
 	BlankEpcRestoreConflictError,
-	JournalStore,
-	SettlePort,
 	createFileJournalStore,
 	createMongoArtifactPort,
-	mongoRef
+	JournalStore,
+	mongoRef,
+	SettlePort
 } from './blank-epc-fixture'
 
 const { EJSON } = mongoose.mongo.BSON

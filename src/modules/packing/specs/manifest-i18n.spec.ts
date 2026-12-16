@@ -1,5 +1,3 @@
-import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard'
-import { RolesGuard } from '@modules/auth/guards/roles.guard'
 import { VersioningType } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify'
@@ -11,7 +9,12 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
+
+import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard'
+import { RolesGuard } from '@modules/auth/guards/roles.guard'
+
 import 'reflect-metadata'
+
 import { ManifestExportWorker } from '../consumers/manifest-export.consumer'
 import { ManifestController } from '../controllers/manifest.controller'
 import { ExportStorageService } from '../services/export-storage.service'

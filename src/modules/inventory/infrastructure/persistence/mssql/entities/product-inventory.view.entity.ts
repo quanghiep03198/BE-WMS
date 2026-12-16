@@ -1,6 +1,7 @@
+import { ViewColumn, ViewEntity } from 'typeorm'
+
 import { DATABASE_DATA_LAKE, DATABASE_SCHEMA } from '@databases/constants'
 import { JsonParserTransformer } from '@databases/transformers/json-parser.transformer'
-import { ViewColumn, ViewEntity } from 'typeorm'
 
 @ViewEntity({
 	database: DATABASE_DATA_LAKE,

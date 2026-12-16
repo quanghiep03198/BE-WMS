@@ -1,8 +1,9 @@
+import { addMonths, format, subMonths } from 'date-fns'
+import mongoose, { Connection } from 'mongoose'
+
 import { GetProductionInventoryQuery } from '@modules/inventory/application/queries/get-production-inventory/get-production-inventory.query'
 import { ManufacturingOrder, ManufacturingOrderSchema } from '@modules/order/schemas/manufacturing-order.schema'
 import { PurchaseOrder, PurchaseOrderSchema } from '@modules/order/schemas/purchase-order.schema'
-import { addMonths, format, subMonths } from 'date-fns'
-import mongoose, { Connection } from 'mongoose'
 import { MoInventoryAudit, MoInventoryAuditSchema } from '../schemas/inventory-audit.schema'
 import { ProductInventoryRepository } from './product-inventory.repository'
 

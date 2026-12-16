@@ -1,6 +1,7 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common'
 import { HttpAdapterHost } from '@nestjs/core'
 import { PinoLogger } from 'nestjs-pino'
+
 import { IResponseBody } from '../helpers/transform-response.helper'
 
 @Catch()

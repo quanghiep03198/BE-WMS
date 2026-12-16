@@ -1,3 +1,9 @@
+import { Body, Controller, HttpStatus, Inject, Param } from '@nestjs/common'
+import { EventEmitter2 } from '@nestjs/event-emitter'
+import { ParseObjectIdPipe } from '@nestjs/mongoose'
+import { Types } from 'mongoose'
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
 import { HttpMethod, RequestUser, RequireAuthorized, RouteHandler } from '@common/decorators'
 import { ZodValidationPipe } from '@common/pipes'
 import { UserRole } from '@modules/user/domain/constants'
@@ -17,11 +23,6 @@ import {
 	UPDATED_WAREHOUSE_EVENT,
 	UpdatedWarehouseEvent
 } from '@modules/warehouse/domain/events/updated-warehouse.event'
-import { Body, Controller, HttpStatus, Inject, Param } from '@nestjs/common'
-import { EventEmitter2 } from '@nestjs/event-emitter'
-import { ParseObjectIdPipe } from '@nestjs/mongoose'
-import { Types } from 'mongoose'
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import {
 	CreateWarehouseDTO,
 	createWarehouseValidator,

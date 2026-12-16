@@ -1,3 +1,6 @@
+import { ConfigService } from '@nestjs/config'
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
 import { EventListener } from '@common/decorators'
 import { IEventListener } from '@common/interfaces/listener.interface'
 import { RFIDDeviceType } from '@modules/rfid-device/domain/constants'
@@ -6,8 +9,6 @@ import {
 	CreatedRFIDDeviceEvent
 } from '@modules/rfid-device/domain/events/created-rfid-device.event'
 import { RmdbsRFIDDeviceRepository } from '@modules/rfid-device/infrastructure/persistence/mssql/repositories/rmdbs-rfid-device.repository'
-import { ConfigService } from '@nestjs/config'
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 
 @EventListener(CREATED_RFID_DEVICE_EVENT, { async: true })
 export class CreatedRFIDDeviceListener implements IEventListener<CreatedRFIDDeviceEvent, void> {

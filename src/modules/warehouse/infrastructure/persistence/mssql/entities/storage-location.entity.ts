@@ -1,7 +1,8 @@
+import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm'
+
 import { DATABASE_DATA_LAKE } from '@databases/constants'
 import { BaseAbstractEntity } from '@modules/_base/base.abstract.entity'
 import { StorageLocationType } from '@modules/warehouse/domain/constants'
-import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm'
 import { WarehouseEntity } from './warehouse.entity'
 
 @Entity('dv_warehouseccodedet', { database: DATABASE_DATA_LAKE, synchronize: true })

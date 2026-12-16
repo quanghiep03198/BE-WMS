@@ -1,5 +1,6 @@
 import { Job, UnrecoverableError, WaitingError } from 'bullmq'
 import { QueryFailedError } from 'typeorm'
+
 import { MssqlCircuitService } from '../mssql-circuit.service'
 import { MssqlQueueGuard } from '../mssql-queue-guard.service'
 

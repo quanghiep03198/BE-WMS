@@ -16,7 +16,6 @@ import { RollbackInboundTxHandler } from './rollback-stock-tx/handlers/rollback-
 import { RollbackOutboundTxHandler } from './rollback-stock-tx/handlers/rollback-outbound-tx.handler'
 import { StockInHandler } from './stock-in/stock-in.handler'
 import { StockOutHandler } from './stock-out/stock-out.handler'
-
 import { UpsertEpcsMatchHandler } from './upsert-epcs-match/upsert-epcs-match.handler'
 
 export const FinishedGoodsCommandHandlers = [

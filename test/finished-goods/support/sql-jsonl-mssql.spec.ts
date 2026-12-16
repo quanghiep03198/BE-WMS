@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+
 import { assertIsolatedRuntime } from './isolated-runtime'
 import { assertRunnerWriteTarget } from './test-environment'
 

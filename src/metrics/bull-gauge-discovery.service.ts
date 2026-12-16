@@ -1,10 +1,11 @@
 // bullmq-gauge-discovery.service.ts
-import { BULLMQ_JOBS_COUNTER, BULLMQ_JOBS_GAUGE } from '@configs/bullmq.config'
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common'
 import { DiscoveryService } from '@nestjs/core'
 import { InjectMetric } from '@willsoto/nestjs-prometheus'
 import { Queue, QueueEvents } from 'bullmq'
 import { Gauge } from 'prom-client'
+
+import { BULLMQ_JOBS_COUNTER, BULLMQ_JOBS_GAUGE } from '@configs/bullmq.config'
 
 @Injectable()
 export class BullmqGaugeDiscoveryService implements OnApplicationBootstrap, OnModuleDestroy {

@@ -1,5 +1,6 @@
 import { Inject, NotFoundException } from '@nestjs/common'
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
+
 import { ISignatureStorage, SIGNATURE_STORAGE, StoredSignature } from '../../ports/signature-storage.port'
 import { GetDispatchOrderSignatureQuery } from './get-dispatch-order-signature.query'
 

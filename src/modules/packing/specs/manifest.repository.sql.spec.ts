@@ -1,5 +1,6 @@
 import { config } from 'dotenv'
 import sql from 'mssql'
+
 import { ManifestRepository, ManifestRow } from '../repositories/manifest.repository'
 
 const integration = process.env.RUN_MANIFEST_SQL_TESTS === '1' ? it : it.skip

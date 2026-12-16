@@ -1,5 +1,6 @@
 import { EventsHandler } from '@nestjs/cqrs'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
 import { CheckedOutInventoryEvent } from './checked-out-inventory.event'
 
 @EventsHandler(CheckedOutInventoryEvent)

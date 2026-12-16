@@ -1,4 +1,5 @@
 import { IEvent } from '@nestjs/cqrs'
+
 import type { IDefectiveGoodsProps } from '../models/defective-goods.model'
 
 export class DefectiveGoodsCreatedEvent implements IEvent {

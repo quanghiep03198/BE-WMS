@@ -1,5 +1,6 @@
 import { Global, Module } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
+
 import { REDIS_CLIENT } from '@redis/constants'
 import { MssqlAvailabilityModule } from '../mssql-availability.module'
 import { MssqlCircuitService } from '../mssql-circuit.service'

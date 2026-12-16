@@ -1,7 +1,8 @@
+import { Column, Entity } from 'typeorm'
+
 import { DATABASE_DATA_LAKE, DATABASE_SCHEMA } from '@databases/constants'
 import { BaseAbstractEntity } from '@modules/_base/base.abstract.entity'
 import { StockAction, StockTransactionPurpose } from '@modules/finished-goods/domain/constants'
-import { Column, Entity } from 'typeorm'
 
 /**
  * @description RFID Production Management Entity - Describes status of RFID tags in the factory (3034xxx)

@@ -1,5 +1,6 @@
 import { isValidObjectId } from 'mongoose'
 import { z } from 'zod'
+
 import { RFIDDeviceType } from '../../domain/constants'
 
 export const createRFIDDeviceValidator = z.object({

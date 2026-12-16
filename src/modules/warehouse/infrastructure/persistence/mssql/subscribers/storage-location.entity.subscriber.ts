@@ -1,6 +1,7 @@
-import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
 import { InjectDataSource } from '@nestjs/typeorm'
 import { DataSource, EntitySubscriberInterface, EventSubscriber, InsertEvent } from 'typeorm'
+
+import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
 import { StorageLocationEntity } from '../entities/storage-location.entity'
 
 @EventSubscriber()

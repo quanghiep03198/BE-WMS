@@ -1,7 +1,8 @@
-import { DATA_SOURCE_DATA_LAKE, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { Module, OnModuleInit } from '@nestjs/common'
 import { InjectModel, MongooseModule } from '@nestjs/mongoose'
 import { TypeOrmModule } from '@nestjs/typeorm'
+
+import { DATA_SOURCE_DATA_LAKE, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { RFID_DEVICE_REPOSITORY } from './application/ports/rfid-device.repository.port'
 import { RFIDDeviceListeners } from './infrastructure/listeners'
 import { RFIDDeviceRepository } from './infrastructure/persistence/mongodb/repositories/rfid-device.repository'

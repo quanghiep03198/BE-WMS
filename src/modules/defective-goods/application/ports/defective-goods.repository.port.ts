@@ -1,7 +1,8 @@
+import { ClientSession } from 'mongoose'
+
 import { IBaseRepository } from '@modules/_base/interfaces/base.abstract.repository.interface'
 import { IDefectiveGoods } from '@modules/defective-goods/domain/interfaces'
 import { DefectiveGoodsDomainModel } from '@modules/defective-goods/domain/models/defective-goods.model'
-import { ClientSession } from 'mongoose'
 import { DeleteManyDefectiveGoodsDTO } from '../dto/defective-goods.dto'
 
 export const DEFECTIVE_GOODS_REPOSITORY = Symbol('DEFECTIVE_GOODS_REPOSITORY')

@@ -1,5 +1,6 @@
 import { AggregateRoot } from '@nestjs/cqrs'
 import { entries, groupBy } from 'lodash'
+
 import { RecalledFromStockEvent } from '../events/recalled-from-stock/recalled-from-stock.event'
 import { InsufficientInventoryException } from '../exceptions/insufficient-inventory.exception'
 import { ElectronicProductCode } from '../value-objects/epc.vo'

@@ -3,6 +3,7 @@ import { OnQueueEvent, QueueEventsHost, QueueEventsListener } from '@nestjs/bull
 
 import type { QueueEventsListener as IQueueEventsListener } from 'bullmq'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
 import { COMMIT_UPSERT_EPC_MATCH_QUEUE } from '..'
 
 // Use the generic to type the event payload with your job's return value

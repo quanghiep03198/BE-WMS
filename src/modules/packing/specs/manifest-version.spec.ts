@@ -1,11 +1,14 @@
-import { TransformInterceptor } from '@common/interceptors/transform.interceptor'
-import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard'
-import { RolesGuard } from '@modules/auth/guards/roles.guard'
-import { Controller, Get, VERSION_NEUTRAL, Version, VersioningType } from '@nestjs/common'
+import { Controller, Get, Version, VERSION_NEUTRAL, VersioningType } from '@nestjs/common'
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify'
 import { Test } from '@nestjs/testing'
 import { PinoLogger } from 'nestjs-pino'
+
+import { TransformInterceptor } from '@common/interceptors/transform.interceptor'
+import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard'
+import { RolesGuard } from '@modules/auth/guards/roles.guard'
+
 import 'reflect-metadata'
+
 import { PackingController } from '../controllers/packing.controller'
 import { PackingService } from '../services/packing.service'
 

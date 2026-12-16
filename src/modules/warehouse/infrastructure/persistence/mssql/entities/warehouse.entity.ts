@@ -1,7 +1,8 @@
+import { Column, Entity, Index, OneToMany } from 'typeorm'
+
 import { DATABASE_DATA_LAKE } from '@databases/constants'
 import { BaseAbstractEntity } from '@modules/_base/base.abstract.entity'
 import { WarehouseType } from '@modules/warehouse/domain/constants'
-import { Column, Entity, Index, OneToMany } from 'typeorm'
 import { StorageLocationEntity } from './storage-location.entity'
 
 @Entity('dv_warehouseccodemst', { database: DATABASE_DATA_LAKE })

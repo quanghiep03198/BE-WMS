@@ -1,5 +1,3 @@
-import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard'
-import { RolesGuard } from '@modules/auth/guards/roles.guard'
 import { VersioningType } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify'
@@ -7,7 +5,12 @@ import { Test } from '@nestjs/testing'
 import { I18nService } from 'nestjs-i18n'
 import { PinoLogger } from 'nestjs-pino'
 import { Readable } from 'node:stream'
+
+import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard'
+import { RolesGuard } from '@modules/auth/guards/roles.guard'
+
 import 'reflect-metadata'
+
 import { ManifestController } from '../controllers/manifest.controller'
 import { ManifestExportService } from '../services/manifest-export.service'
 import { ManifestService } from '../services/manifest.service'

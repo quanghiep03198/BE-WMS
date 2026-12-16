@@ -1,6 +1,7 @@
 import { OnQueueEvent, QueueEventsHost, QueueEventsListener } from '@nestjs/bullmq'
 import type { QueueEventsListener as IQueueEventsListener } from 'bullmq'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
 import { COMMIT_STOCK_OUT_QUEUE } from '..'
 
 @QueueEventsListener(COMMIT_STOCK_OUT_QUEUE)

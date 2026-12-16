@@ -1,8 +1,9 @@
+import { Inject } from '@nestjs/common'
+import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
+
 import { FactoryAgencyCode } from '@common/constants/factory'
 import { ORDER_REPOSITORY } from '@modules/order/order.constant'
 import { IOrderRepository } from '@modules/order/order.repository.interface'
-import { Inject } from '@nestjs/common'
-import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
 import { DispatchOrderAlreadyExistsException } from '../../../domain/exceptions'
 import { DispatchOrderModel } from '../../../domain/models/dispatch-order.model'
 import { DispatchOrderCode } from '../../../domain/value-objects/dispatch-order-code.vo'

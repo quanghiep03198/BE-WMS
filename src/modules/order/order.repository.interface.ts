@@ -1,5 +1,6 @@
-import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
 import { LeanDocument } from 'mongoose'
+
+import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
 import { ManufacturingOrderDocument } from './schemas/manufacturing-order.schema'
 import { PurchaseOrderDocument } from './schemas/purchase-order.schema'
 import { TManufacturingOrder } from './types'

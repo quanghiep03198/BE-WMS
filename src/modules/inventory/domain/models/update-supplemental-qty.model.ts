@@ -1,6 +1,7 @@
-import { IUser } from '@modules/user/domain/interfaces'
 import { AggregateRoot } from '@nestjs/cqrs'
 import { flatten } from 'flat'
+
+import { IUser } from '@modules/user/domain/interfaces'
 import { UpdatedInventorySupplementalQtyEvent } from '../events/updated-inventory-supplemental-qty/updated-inventory-supplemental-qty.event'
 import { SupplementalQtyExcessException } from '../exceptions'
 

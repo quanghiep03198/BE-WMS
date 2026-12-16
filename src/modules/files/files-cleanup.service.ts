@@ -1,10 +1,11 @@
-import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { InjectQueue, Processor, WorkerHost } from '@nestjs/bullmq'
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { InjectConnection, InjectModel } from '@nestjs/mongoose'
 import { Queue } from 'bullmq'
 import { Connection, Model, Types } from 'mongoose'
+
+import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { StoredFile } from './stored-file.schema'
 
 export const FILES_CLEANUP_QUEUE = 'files-cleanup'

@@ -1,9 +1,10 @@
-import { DATA_SOURCE_DATA_LAKE, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import { FinishedGoodsModule } from '@modules/finished-goods/finished-goods.module'
 import { forwardRef, Module, OnModuleInit } from '@nestjs/common'
 import { InjectModel, MongooseModule } from '@nestjs/mongoose'
 import { TypeOrmModule } from '@nestjs/typeorm'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
+import { DATA_SOURCE_DATA_LAKE, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { FinishedGoodsModule } from '@modules/finished-goods/finished-goods.module'
 import { OrderModule } from '../order/order.module'
 import { InventoryAuditCommandHandlers } from './application/commands'
 import { INVENTORY_AUDIT_REPOSITORY } from './application/ports/inventory-audit.repository.port'

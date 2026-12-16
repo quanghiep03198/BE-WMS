@@ -1,6 +1,7 @@
-import { IUser } from '@modules/user/domain/interfaces'
 import { createParamDecorator, ExecutionContext } from '@nestjs/common'
 import { ParseObjectIdPipe } from '@nestjs/mongoose'
+
+import { IUser } from '@modules/user/domain/interfaces'
 
 type UserDecoratorProperty = Extract<keyof IUser, '_id' | 'username' | 'display_name' | 'roles'>
 

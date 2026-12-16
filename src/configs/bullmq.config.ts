@@ -1,6 +1,7 @@
-import { env } from '@common/utils'
 import { type BullRootModuleOptions } from '@nestjs/bullmq'
 import { registerAs } from '@nestjs/config'
+
+import { env } from '@common/utils'
 
 export const BULLMQ_CONFIG_TOKEN = Symbol('bullmq')
 

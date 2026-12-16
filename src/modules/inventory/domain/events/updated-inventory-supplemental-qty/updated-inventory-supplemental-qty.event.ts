@@ -1,5 +1,6 @@
-import { IUser } from '@modules/user/domain/interfaces'
 import { IEvent } from '@nestjs/cqrs'
+
+import { IUser } from '@modules/user/domain/interfaces'
 
 export class UpdatedInventorySupplementalQtyEvent implements IEvent {
 	constructor(

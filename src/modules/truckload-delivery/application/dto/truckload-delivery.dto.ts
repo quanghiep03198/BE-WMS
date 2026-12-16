@@ -1,7 +1,8 @@
-import { SortDirection } from '@common/constants'
 import { isValid } from 'date-fns'
 import { isNil } from 'lodash'
 import z from 'zod'
+
+import { SortDirection } from '@common/constants'
 import { TruckloadDeliveryStatus } from '../../domain/constants'
 
 const isWhereClauseExpValid = (value: string) => {

@@ -1,3 +1,10 @@
+import { ConflictException, Injectable } from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
+import { InjectModel } from '@nestjs/mongoose'
+import { padStart } from 'lodash'
+import type { FilterQuery, LeanDocument, ProjectionType, QueryOptions, Types } from 'mongoose'
+import { I18nContext, I18nService } from 'nestjs-i18n'
+
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { BaseMongoRepository } from '@modules/_base/repositories/base-mongo.abstract.repository'
 import { UpdateWarehouseDTO } from '@modules/warehouse/application/dto/warehouse.dto'
@@ -8,12 +15,6 @@ import {
 	WarehouseDocument,
 	WarehouseModel
 } from '@modules/warehouse/infrastructure/persistence/mongodb/schemas/warehouse.schema'
-import { ConflictException, Injectable } from '@nestjs/common'
-import { ConfigService } from '@nestjs/config'
-import { InjectModel } from '@nestjs/mongoose'
-import { padStart } from 'lodash'
-import type { FilterQuery, LeanDocument, ProjectionType, QueryOptions, Types } from 'mongoose'
-import { I18nContext, I18nService } from 'nestjs-i18n'
 
 @Injectable()
 export class WarehouseRepository extends BaseMongoRepository<WarehouseDocument> implements IWarehouseRepository {

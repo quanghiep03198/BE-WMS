@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
 import type { HydratedDocument, Model } from 'mongoose'
+
 import { ShippingMethod } from '../types'
 import { orderSearchPlugin } from './order-search-grams.plugin'
 

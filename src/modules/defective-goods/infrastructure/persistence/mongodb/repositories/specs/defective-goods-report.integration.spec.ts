@@ -1,3 +1,9 @@
+import { EventPublisher } from '@nestjs/cqrs'
+import { getConnectionToken } from '@nestjs/mongoose'
+import { Test } from '@nestjs/testing'
+import { ClientSession, Connection, createConnection, Schema, Types } from 'mongoose'
+import { randomUUID } from 'node:crypto'
+
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { StockInDefectiveGoodsCommand } from '@modules/defective-goods/application/commands/stock-in/stock-in.command'
 import { StockInDefectiveGoodsHandler } from '@modules/defective-goods/application/commands/stock-in/stock-in.handler'
@@ -24,11 +30,6 @@ import {
 	DefectiveGoodsDomainModel,
 	IDefectiveGoodsProps
 } from '@modules/defective-goods/domain/models/defective-goods.model'
-import { EventPublisher } from '@nestjs/cqrs'
-import { getConnectionToken } from '@nestjs/mongoose'
-import { Test } from '@nestjs/testing'
-import { ClientSession, Connection, createConnection, Schema, Types } from 'mongoose'
-import { randomUUID } from 'node:crypto'
 import { DefectiveGoodsMongoStockUnitOfWork } from '../../defective-goods-stock-unit-of-work'
 import {
 	DefectiveGoodsDailyReport,

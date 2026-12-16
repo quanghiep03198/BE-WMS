@@ -1,5 +1,6 @@
 import { isNil } from 'lodash'
 import { ValueTransformer } from 'typeorm'
+
 import { RecordStatus } from '../constants'
 
 export type Bit = 0 | 1

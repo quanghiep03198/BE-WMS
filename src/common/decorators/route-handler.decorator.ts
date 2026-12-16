@@ -1,4 +1,3 @@
-import { I18nPath } from '@generated/i18n.generated'
 import {
 	applyDecorators,
 	Delete,
@@ -14,6 +13,8 @@ import {
 	UseFilters,
 	UseInterceptors
 } from '@nestjs/common'
+
+import { I18nPath } from '@generated/i18n.generated'
 import { HttpExceptionFilter } from '../filters/http-exception.filter'
 import { TransformInterceptor } from '../interceptors/transform.interceptor'
 import { PluralI18nPath, ResponseMessage } from './response-message.decorator'

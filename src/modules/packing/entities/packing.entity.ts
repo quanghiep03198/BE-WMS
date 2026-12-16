@@ -1,6 +1,7 @@
+import { Column, Entity } from 'typeorm'
+
 import { DATABASE_DATA_LAKE } from '@databases/constants'
 import { BaseAbstractEntity } from '@modules/_base/base.abstract.entity'
-import { Column, Entity } from 'typeorm'
 
 @Entity('PackingPlan', { database: DATABASE_DATA_LAKE })
 export class PackingEntity extends BaseAbstractEntity {

@@ -1,8 +1,9 @@
+import { ConfigService } from '@nestjs/config'
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
 import { EventListener } from '@common/decorators'
 import { IEventListener } from '@common/interfaces/listener.interface'
 import { RmdbsWarehouseRepository } from '@modules/warehouse/infrastructure/persistence/mssql/repositories/rmdbs-warehouse.repository'
-import { ConfigService } from '@nestjs/config'
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { WarehouseType } from '../../domain/constants'
 import { CREATED_WAREHOUSE_EVENT, CreatedWarehouseEvent } from '../../domain/events/created-warehouse.event'
 

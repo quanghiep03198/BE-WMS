@@ -1,7 +1,8 @@
-import { EPCGenerator } from '@modules/defective-goods/application/helpers/epc-generator'
 import { Logger } from '@nestjs/common'
 import { AggregateRoot } from '@nestjs/cqrs'
 import pick from 'lodash/pick'
+
+import { EPCGenerator } from '@modules/defective-goods/application/helpers/epc-generator'
 import {
 	CombinationStrategy,
 	DefectiveCategory,

@@ -1,9 +1,10 @@
-import { env } from '@common/utils'
 import { Logger } from '@nestjs/common'
-import { isIP } from 'node:net'
-import { join } from 'node:path'
 import { DataSource, DataSourceOptions } from 'typeorm'
 import { type SeederOptions } from 'typeorm-extension'
+import { isIP } from 'node:net'
+import { join } from 'node:path'
+
+import { env } from '@common/utils'
 import { DATABASE_SCHEMA } from './constants'
 
 const logger = new Logger('TypeORM')

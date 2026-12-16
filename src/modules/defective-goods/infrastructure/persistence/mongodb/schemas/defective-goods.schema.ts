@@ -1,3 +1,10 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
+import { Types, type HydratedDocument, type PaginateModel } from 'mongoose'
+import MongooseAutoPopulate from 'mongoose-autopopulate'
+import MongooseDelete, { SoftDeleteDocument, SoftDeleteModel } from 'mongoose-delete'
+import MongooseLeanVirtuals from 'mongoose-lean-virtuals'
+import MongoosePaginate from 'mongoose-paginate-v2'
+
 import {
 	CombinationStrategy,
 	DefectiveCategory,
@@ -8,12 +15,6 @@ import {
 } from '@modules/defective-goods/domain/constants'
 import { DepartmentDocument } from '@modules/department/schemas/department.schema'
 import { UserDocument } from '@modules/user/infrastructure/persistence/mongodb/schemas/user.schema'
-import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
-import { Types, type HydratedDocument, type PaginateModel } from 'mongoose'
-import MongooseAutoPopulate from 'mongoose-autopopulate'
-import MongooseDelete, { SoftDeleteDocument, SoftDeleteModel } from 'mongoose-delete'
-import MongooseLeanVirtuals from 'mongoose-lean-virtuals'
-import MongoosePaginate from 'mongoose-paginate-v2'
 
 const DEFECTIVE_GOODS_COLLECTION: Readonly<string> = 'defective_goods'
 

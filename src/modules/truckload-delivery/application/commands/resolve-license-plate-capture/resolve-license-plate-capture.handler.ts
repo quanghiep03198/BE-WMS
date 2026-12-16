@@ -1,6 +1,7 @@
 import { Inject } from '@nestjs/common'
 import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
 import { CAR_LICENSE_PLATE_REPOSITORY, ICarLicensePlateRepository } from '../../ports/car-license-plate.repository.port'
 import {
 	ITruckloadDeliveryRepository,

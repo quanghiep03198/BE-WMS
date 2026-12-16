@@ -1,6 +1,7 @@
-import { env, stringToBoolean } from '@common/utils'
 import { registerAs } from '@nestjs/config'
 import { type Params } from 'nestjs-pino'
+
+import { env, stringToBoolean } from '@common/utils'
 
 export const LOGGER_CONFIG_TOKEN = Symbol('logger')
 

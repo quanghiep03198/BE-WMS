@@ -1,8 +1,9 @@
-import { DefectiveGoodsNotFound } from '@modules/defective-goods/domain/exceptions'
 import { Inject } from '@nestjs/common'
 import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
 import chunk from 'lodash/chunk'
 import { setImmediate } from 'node:timers/promises'
+
+import { DefectiveGoodsNotFound } from '@modules/defective-goods/domain/exceptions'
 import { DefectiveGoodsStockReportHandler } from '../../events/defective-goods-stock-report.handler'
 import {
 	DEFECTIVE_GOODS_STOCK_UNIT_OF_WORK,

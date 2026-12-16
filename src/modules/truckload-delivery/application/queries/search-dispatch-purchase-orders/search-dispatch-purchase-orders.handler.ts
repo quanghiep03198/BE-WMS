@@ -1,7 +1,8 @@
-import { ORDER_REPOSITORY } from '@modules/order/order.constant'
-import { IOrderRepository } from '@modules/order/order.repository.interface'
 import { Inject } from '@nestjs/common'
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
+
+import { ORDER_REPOSITORY } from '@modules/order/order.constant'
+import { IOrderRepository } from '@modules/order/order.repository.interface'
 import { SearchedPurchaseOrder } from '../../interfaces'
 import {
 	ITruckloadDeliveryRepository,

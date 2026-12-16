@@ -1,10 +1,11 @@
-import { DATABASE_DATA_LAKE, DATA_SOURCE_DATA_LAKE } from '@databases/constants'
-import { MssqlQueueGuard } from '@databases/mssql-availability/mssql-queue-guard.service'
-import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import { InjectTransactionHost, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterTypeOrm } from '@nestjs-cls/transactional-adapter-typeorm'
 import { Processor, WorkerHost } from '@nestjs/bullmq'
 import { Job } from 'bullmq'
+
+import { DATA_SOURCE_DATA_LAKE, DATABASE_DATA_LAKE } from '@databases/constants'
+import { MssqlQueueGuard } from '@databases/mssql-availability/mssql-queue-guard.service'
+import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import { ROLLBACK_STOCK_TX_QUEUE } from '..'
 
 @Processor(ROLLBACK_STOCK_TX_QUEUE)

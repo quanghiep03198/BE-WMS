@@ -1,9 +1,11 @@
+import { Inject, Logger } from '@nestjs/common'
+import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
+
+import { DEPARTMENT_REPOSITORY, IDepartmentRepository } from '@modules/department/department.repository.interface'
 import {
 	FINISHED_GOODS_EPC_REPOSITORY,
 	IFinishedGoodsEpcRepository
 } from '@modules/finished-goods/application/ports/finished-goods-epc.repository.port'
-
-import { DEPARTMENT_REPOSITORY, IDepartmentRepository } from '@modules/department/department.repository.interface'
 import {
 	IStockTransactionIdGenerator,
 	STOCK_TRANSACTION_ID_GENERATOR
@@ -19,8 +21,6 @@ import {
 	IStorageLocationRepository,
 	STORAGE_LOCATION_REPOSITORY
 } from '@modules/warehouse/application/ports/storage-location.repository.port'
-import { Inject, Logger } from '@nestjs/common'
-import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
 import { StockInCommand } from './stock-in.command'
 
 @CommandHandler(StockInCommand)

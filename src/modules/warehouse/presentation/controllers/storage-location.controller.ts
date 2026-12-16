@@ -1,9 +1,10 @@
-import { HttpMethod, RequestUser, RequireAuthorized, RouteHandler } from '@common/decorators'
-import { ZodValidationPipe } from '@common/pipes'
 import { Body, Controller, HttpStatus, Inject, Param } from '@nestjs/common'
+import { EventEmitter2 } from '@nestjs/event-emitter'
 import { ParseObjectIdPipe } from '@nestjs/mongoose'
 import type { Types } from 'mongoose'
 
+import { HttpMethod, RequestUser, RequireAuthorized, RouteHandler } from '@common/decorators'
+import { ZodValidationPipe } from '@common/pipes'
 import { UserRole } from '@modules/user/domain/constants'
 import {
 	IStorageLocationRepository,
@@ -25,7 +26,6 @@ import {
 	UPDATED_STORAGE_LOCATION_EVENT,
 	UpdatedStorageLocationEvent
 } from '@modules/warehouse/domain/events/updated-storage-location.event'
-import { EventEmitter2 } from '@nestjs/event-emitter'
 import {
 	CreateBulkStorageLocationDTO,
 	createBulkStorageLocationValidator,

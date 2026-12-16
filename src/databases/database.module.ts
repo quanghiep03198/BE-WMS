@@ -3,18 +3,6 @@ import { ConfigService } from '@nestjs/config'
 import { MongooseModule, MongooseModuleOptions } from '@nestjs/mongoose'
 import { TypeOrmModule } from '@nestjs/typeorm'
 import type { DataSourceOptions } from 'typeorm'
-import {
-	DATA_SOURCE_DATA_LAKE,
-	DATA_SOURCE_DATA_LAKE_CENTRAL,
-	DATA_SOURCE_ERP,
-	DATA_SOURCE_SYSCLOUD,
-	DATA_WAREHOUSE_CONNECTION,
-	DATABASE_DATA_LAKE,
-	DATABASE_ERP,
-	DATABASE_SYSCLOUD
-} from './constants'
-
-type SqlServerConnectionOptions = Extract<DataSourceOptions, { type: 'mssql' }>
 
 // * Entities
 import { IApplicationConfigFactory, MONGODB_CONFIG_TOKEN, MSSQL_CONFIG_TOKEN } from '@configs/index'
@@ -36,7 +24,19 @@ import { TruckloadDeliveryEntity } from '@modules/truckload-delivery/infrastruct
 import { UserEntity } from '@modules/user/infrastructure/persistence/mssql/entities/user.entity'
 import { StorageLocationEntity } from '@modules/warehouse/infrastructure/persistence/mssql/entities/storage-location.entity'
 import { WarehouseEntity } from '@modules/warehouse/infrastructure/persistence/mssql/entities/warehouse.entity'
+import {
+	DATA_SOURCE_DATA_LAKE,
+	DATA_SOURCE_DATA_LAKE_CENTRAL,
+	DATA_SOURCE_ERP,
+	DATA_SOURCE_SYSCLOUD,
+	DATA_WAREHOUSE_CONNECTION,
+	DATABASE_DATA_LAKE,
+	DATABASE_ERP,
+	DATABASE_SYSCLOUD
+} from './constants'
 import { DatabaseService } from './database.service'
+
+type SqlServerConnectionOptions = Extract<DataSourceOptions, { type: 'mssql' }>
 
 @Module({
 	imports: [

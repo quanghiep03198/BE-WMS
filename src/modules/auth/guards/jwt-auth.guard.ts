@@ -1,9 +1,10 @@
-import { IS_PUBLIC_KEY } from '@common/decorators'
 import { Cache, CACHE_MANAGER } from '@nestjs/cache-manager'
 import { CanActivate, ExecutionContext, Inject, Injectable, UnauthorizedException } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { JwtService } from '@nestjs/jwt'
 import { FastifyRequest } from 'fastify'
+
+import { IS_PUBLIC_KEY } from '@common/decorators'
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {

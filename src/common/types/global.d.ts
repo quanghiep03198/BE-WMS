@@ -1,5 +1,3 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
-
 export declare global {
 	type RuntimeEnvironment = 'development' | 'production' | 'test'
 

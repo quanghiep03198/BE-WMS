@@ -1,11 +1,12 @@
+import { isEmpty, isNil } from 'lodash'
+import { z } from 'zod'
+
 import {
 	CombinationStrategy,
 	DefectiveCategory,
 	DefectiveGoodsSource,
 	DefectiveLocation
 } from '@modules/defective-goods/domain/constants'
-import { isEmpty, isNil } from 'lodash'
-import { z } from 'zod'
 
 export const baseDefectiveGoodsDTO = z.object({
 	combination_strategy: z.enum(CombinationStrategy),

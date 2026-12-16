@@ -1,12 +1,12 @@
-import { BaseAbstractSchema } from '@modules/_base/base.abstract.schema'
-import { UserDocument } from '@modules/user/infrastructure/persistence/mongodb/schemas/user.schema'
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
-import type { HydratedDocument, LeanDocument, PaginateModel } from 'mongoose'
-import { Types } from 'mongoose'
+import { Types, type HydratedDocument, type LeanDocument, type PaginateModel } from 'mongoose'
 import MongooseAutoPopulate from 'mongoose-autopopulate'
 import MongooseDelete, { type SoftDeleteModel } from 'mongoose-delete'
 import MongooseLeanVirtuals from 'mongoose-lean-virtuals'
 import MongoosePaginate from 'mongoose-paginate-v2'
+
+import { BaseAbstractSchema } from '@modules/_base/base.abstract.schema'
+import { UserDocument } from '@modules/user/infrastructure/persistence/mongodb/schemas/user.schema'
 import type { WarehouseDocument } from './warehouse.schema'
 
 export const STORAGE_LOCATION_COLLECTION = 'storage_locations'

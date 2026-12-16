@@ -1,8 +1,9 @@
-import { BulkWriteInventoryCommand } from '@modules/finished-goods/application/commands/bulk-write-inventory/bulk-write-inventory.command'
 import { Processor, WorkerHost } from '@nestjs/bullmq'
 import { CommandBus } from '@nestjs/cqrs'
 import { Job } from 'bullmq'
 import { z } from 'zod'
+
+import { BulkWriteInventoryCommand } from '@modules/finished-goods/application/commands/bulk-write-inventory/bulk-write-inventory.command'
 import { IMPORT_INOUTBOUND_EPCS_QUEUE } from '..'
 
 const importJobSchema = z.object({

@@ -1,8 +1,9 @@
-import { CommonRequestHeader } from '@common/constants'
-import { Cookies, HttpMethod, RequestUser, RequireAuthenticated, RouteHandler, TRequestUser } from '@common/decorators'
 import { CookieSerializeOptions } from '@fastify/cookie'
 import { Controller, Headers, Res, UseGuards } from '@nestjs/common'
 import { FastifyReply } from 'fastify'
+
+import { CommonRequestHeader } from '@common/constants'
+import { Cookies, HttpMethod, RequestUser, RequireAuthenticated, RouteHandler, TRequestUser } from '@common/decorators'
 import { AuthService } from './auth.service'
 import {
 	ACCESS_TOKEN_COOKIE_EXPIRATION,

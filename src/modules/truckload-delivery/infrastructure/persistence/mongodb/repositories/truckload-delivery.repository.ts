@@ -1,15 +1,16 @@
-import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import {
-	ITruckloadDeliveryCacheRepository,
-	TRUCKLOAD_DELIVERY_CACHE_REPOSITORY
-} from '@modules/truckload-delivery/application/ports/truckload-delivery.cache.repository.port'
-import { UserDocument } from '@modules/user/infrastructure/persistence/mongodb/schemas/user.schema'
 import { Inject, Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { subMinutes } from 'date-fns'
 import { escapeRegExp } from 'lodash'
 import { LeanDocument, mongo, Schema, Types } from 'mongoose'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
+import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import {
+	ITruckloadDeliveryCacheRepository,
+	TRUCKLOAD_DELIVERY_CACHE_REPOSITORY
+} from '@modules/truckload-delivery/application/ports/truckload-delivery.cache.repository.port'
+import { UserDocument } from '@modules/user/infrastructure/persistence/mongodb/schemas/user.schema'
 import { UnflatedFilterQueryDTO } from '../../../../application/dto/truckload-delivery.dto'
 import { DispatchOrderView } from '../../../../application/interfaces'
 import { ITruckloadDeliveryRepository } from '../../../../application/ports/truckload-delivery.repository.port'

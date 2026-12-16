@@ -1,3 +1,6 @@
+import { Connection, createConnection, Schema, Types } from 'mongoose'
+import { randomUUID } from 'node:crypto'
+
 import { DefectiveGoodsStockReportHandler } from '@modules/defective-goods/application/events/defective-goods-stock-report.handler'
 import {
 	CombinationStrategy,
@@ -11,8 +14,6 @@ import {
 	DefectiveGoodsDomainModel,
 	IDefectiveGoodsProps
 } from '@modules/defective-goods/domain/models/defective-goods.model'
-import { Connection, createConnection, Schema, Types } from 'mongoose'
-import { randomUUID } from 'node:crypto'
 import { DefectiveGoodsMongoStockUnitOfWork } from './defective-goods-stock-unit-of-work'
 import { DefectiveGoodsReportRepository } from './repositories/defective-goods-report.repository'
 import { DefectiveGoodsRepository } from './repositories/defective-goods.repository'

@@ -1,5 +1,6 @@
-import { IUser } from '@modules/user/domain/interfaces'
 import { Command } from '@nestjs/cqrs'
+
+import { IUser } from '@modules/user/domain/interfaces'
 
 export class ReconcileInventorySupplementalQtyCommand extends Command<void> {
 	constructor(

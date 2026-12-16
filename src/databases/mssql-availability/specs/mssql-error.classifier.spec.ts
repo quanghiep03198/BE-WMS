@@ -1,4 +1,5 @@
 import { QueryFailedError } from 'typeorm'
+
 import { classifyMssqlError, MssqlErrorKind } from '../mssql-error.classifier'
 
 const mssqlError = (name: string, code?: string, number?: number): Error =>

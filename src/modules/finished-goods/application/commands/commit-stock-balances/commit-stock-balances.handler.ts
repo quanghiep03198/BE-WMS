@@ -1,12 +1,13 @@
-import { StockAction, StockTransactionPurpose } from '@modules/finished-goods/domain/constants'
-import { StockFlow } from '@modules/finished-goods/domain/types'
-import { generateStation, StationNO } from '@modules/finished-goods/domain/utils'
-import { COMMIT_STOCK_BALANCES_QUEUE } from '@modules/finished-goods/infrastructure/queues'
 import { InjectQueue } from '@nestjs/bullmq'
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
 import { Queue } from 'bullmq'
 import { chunk } from 'lodash'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
+import { StockAction, StockTransactionPurpose } from '@modules/finished-goods/domain/constants'
+import { StockFlow } from '@modules/finished-goods/domain/types'
+import { generateStation, StationNO } from '@modules/finished-goods/domain/utils'
+import { COMMIT_STOCK_BALANCES_QUEUE } from '@modules/finished-goods/infrastructure/queues'
 import { CommitStockBalancesCommand } from './commit-stock-balances.command'
 
 @CommandHandler(CommitStockBalancesCommand)

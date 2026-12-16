@@ -1,8 +1,9 @@
-import { TRequestUser } from '@common/decorators'
-import { IUser } from '@modules/user/domain/interfaces'
 import { AggregateRoot } from '@nestjs/cqrs'
 import { addMinutes, isAfter, isBefore } from 'date-fns'
 import { isUndefined, omitBy } from 'lodash'
+
+import { TRequestUser } from '@common/decorators'
+import { IUser } from '@modules/user/domain/interfaces'
 import { DispatchOrderSignatureField, LICENSE_PLATE_CAPTURE_WINDOW, TruckloadDeliveryStatus } from '../constants'
 import {
 	ContainerConditionUpdatedEvent,

@@ -1,5 +1,6 @@
-import { FLUSH_CACHE_PATTERNS, FlushCacheInterceptor } from '@common/interceptors'
 import { applyDecorators, SetMetadata, UseInterceptors } from '@nestjs/common'
+
+import { FLUSH_CACHE_PATTERNS, FlushCacheInterceptor } from '@common/interceptors'
 
 /**
  * Flush the specified cache patterns before an HTTP handler runs.

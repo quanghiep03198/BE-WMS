@@ -1,12 +1,13 @@
+import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
+import { InjectModel } from '@nestjs/mongoose'
+import { FilterQuery } from 'mongoose'
+
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import {
 	FinishedGoodsEpc,
 	FinishedGoodsEpcDocument,
 	FinishedGoodsEpcModel
 } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
-import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
-import { InjectModel } from '@nestjs/mongoose'
-import { FilterQuery } from 'mongoose'
 import { DeleteScanningMoCommand } from './delete-scanning-mo.command'
 
 @CommandHandler(DeleteScanningMoCommand)

@@ -2,6 +2,7 @@ import { Controller, Get, HttpStatus, Req, Res } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import { pick } from 'lodash'
+
 import { RequireAuthenticated } from './common/decorators'
 
 @Controller()

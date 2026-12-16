@@ -1,10 +1,11 @@
-import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import { EpcChangeStreamFilterQuery, IEpcChangeStream } from '@modules/finished-goods/domain/interfaces'
-import { IEpcChangeStreamFactory } from '@modules/finished-goods/domain/interfaces/epc-change-stream.factory.interface'
 import { Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { throttle } from 'lodash'
 import { mongo } from 'mongoose'
+
+import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { EpcChangeStreamFilterQuery, IEpcChangeStream } from '@modules/finished-goods/domain/interfaces'
+import { IEpcChangeStreamFactory } from '@modules/finished-goods/domain/interfaces/epc-change-stream.factory.interface'
 import { EpcChangeStreamWrapper } from './epc-change-stream.wrapper'
 import { FinishedGoodsEpc, FinishedGoodsEpcDocument, FinishedGoodsEpcModel } from './schemas/finished-goods-epc.schema'
 

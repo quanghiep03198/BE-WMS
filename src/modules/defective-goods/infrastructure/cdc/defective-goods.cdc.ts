@@ -1,3 +1,8 @@
+import { InjectConnection, InjectModel } from '@nestjs/mongoose'
+import { Connection, LeanDocument, Types } from 'mongoose'
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+import { createHash } from 'node:crypto'
+
 import { CdcHandler } from '@databases/cdc/decorators'
 import { CdcChangeContext, ICdcHandler } from '@databases/cdc/types'
 import { DATA_SOURCE_DATA_LAKE, DATA_WAREHOUSE_CONNECTION, DATABASE_SCHEMA, RecordStatus } from '@databases/constants'
@@ -6,10 +11,6 @@ import { Department, DepartmentModel } from '@modules/department/schemas/departm
 import { decodeDescription } from '@modules/files/description-codec'
 import { FilesService } from '@modules/files/files.service'
 import { HtmlSanitizerService } from '@modules/files/html-sanitizer.service'
-import { InjectConnection, InjectModel } from '@nestjs/mongoose'
-import { Connection, LeanDocument, Types } from 'mongoose'
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
-import { createHash } from 'node:crypto'
 import {
 	DefectiveGoods,
 	DefectiveGoodsDocument,

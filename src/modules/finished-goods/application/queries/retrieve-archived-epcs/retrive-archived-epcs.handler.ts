@@ -1,3 +1,9 @@
+import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
+import { InjectModel } from '@nestjs/mongoose'
+import { omitBy } from 'lodash'
+import { mongo } from 'mongoose'
+import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
 import { MongoQueryBuilder } from '@common/helpers/mongo-query-builder'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { StockFlow } from '@modules/finished-goods/domain/types'
@@ -5,11 +11,6 @@ import {
 	FinishedGoodsEpc,
 	FinishedGoodsEpcModel
 } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
-import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
-import { InjectModel } from '@nestjs/mongoose'
-import { omitBy } from 'lodash'
-import { mongo } from 'mongoose'
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { RetriveArchivedEpcsQuery } from './retrive-archived-epcs.query'
 
 @QueryHandler(RetriveArchivedEpcsQuery)

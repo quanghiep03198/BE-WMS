@@ -1,4 +1,5 @@
 import { IEvent } from '@nestjs/cqrs'
+
 import { FinishedGoodsEpcStatus } from '../../../constants/index'
 
 export class RolledBackOutboundTxEvent implements IEvent {

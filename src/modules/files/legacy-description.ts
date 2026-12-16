@@ -1,7 +1,8 @@
 import { fileTypeFromBuffer } from 'file-type/node'
 import { Types } from 'mongoose'
-import { Readable } from 'node:stream'
 import sanitizeHtml from 'sanitize-html'
+import { Readable } from 'node:stream'
+
 import { decodeDescription } from './description-codec'
 import { FilesService, MAX_IMAGE_SIZE } from './files.service'
 import { HtmlSanitizerService } from './html-sanitizer.service'

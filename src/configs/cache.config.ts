@@ -1,7 +1,8 @@
-import { env } from '@common/utils'
 import { createKeyv, RedisClientOptions } from '@keyv/redis'
 import { CacheModuleOptions } from '@nestjs/cache-manager'
 import { registerAs } from '@nestjs/config'
+
+import { env } from '@common/utils'
 
 export const CACHE_CONFIG_TOKEN = Symbol('cache')
 

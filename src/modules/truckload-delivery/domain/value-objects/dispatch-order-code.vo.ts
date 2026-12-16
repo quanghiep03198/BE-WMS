@@ -1,5 +1,6 @@
 import { format } from 'date-fns'
 import { padStart } from 'lodash'
+
 import { DISPATCH_ORDER_MAX_SEQUENCE, DISPATCH_ORDER_SEQUENCE_LENGTH } from '../constants'
 import { DispatchOrderSequenceExhaustedException } from '../exceptions'
 import type { TruckloadDeliveryDispatchOrder } from '../types'

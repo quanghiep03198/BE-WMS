@@ -1,4 +1,5 @@
 import { type Document, type FilterQuery, type QueryOptions, type Types } from 'mongoose'
+
 import { type PaginationDTO } from '../dto/pagination.dto'
 import { type IBaseRepository } from '../interfaces/base.abstract.repository.interface'
 

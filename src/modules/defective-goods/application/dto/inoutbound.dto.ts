@@ -1,5 +1,6 @@
-import { CombinationStrategy, DefectiveGoodsOutboundPurpose } from '@modules/defective-goods/domain/constants'
 import z from 'zod'
+
+import { CombinationStrategy, DefectiveGoodsOutboundPurpose } from '@modules/defective-goods/domain/constants'
 
 export const updateInboundStatusDTO = z
 	.object({

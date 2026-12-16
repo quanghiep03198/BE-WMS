@@ -1,3 +1,7 @@
+import { Processor, WorkerHost } from '@nestjs/bullmq'
+import { Inject } from '@nestjs/common'
+import { Job } from 'bullmq'
+
 import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
 import { MssqlQueueGuard } from '@databases/mssql-availability/mssql-queue-guard.service'
 import {
@@ -5,9 +9,6 @@ import {
 	IFinishedGoodsAuditRepository
 } from '@modules/finished-goods/application/ports/finished-goods-audit.repository.port'
 import { StockTransactionPurpose } from '@modules/finished-goods/domain/constants'
-import { Processor, WorkerHost } from '@nestjs/bullmq'
-import { Inject } from '@nestjs/common'
-import { Job } from 'bullmq'
 import { COMMIT_STOCK_OUT_QUEUE } from '..'
 import { StationNO } from '../../../domain/utils'
 

@@ -2,6 +2,7 @@ import { Processor, WorkerHost } from '@nestjs/bullmq'
 import { CommandBus } from '@nestjs/cqrs'
 import { Job } from 'bullmq'
 import { PinoLogger } from 'nestjs-pino'
+
 import { BULK_WRITE_INBOUND_EPCS_QUEUE } from '..'
 import { BulkWriteInventoryCommand } from '../../../application/commands/bulk-write-inventory/bulk-write-inventory.command'
 import { PostReaderDataDTO } from '../../../presentation/dto/rfid-shared.dto'

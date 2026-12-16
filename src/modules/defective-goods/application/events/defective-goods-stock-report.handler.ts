@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+
 import { DefectiveGoodsStockedInEvent, DefectiveGoodsStockedOutEvent } from '../../domain/events/defective-goods.events'
 import { DefectiveGoodsDomainModel } from '../../domain/models/defective-goods.model'
 import { IDefectiveGoodsStockTransaction } from '../ports/defective-goods-stock-unit-of-work.port'

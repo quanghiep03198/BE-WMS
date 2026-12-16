@@ -1,4 +1,5 @@
 import { Query } from '@nestjs/cqrs'
+
 import { IProductionInventory } from '../../ports/production-inventory.repository.port'
 
 export class GetProductionInventoryQuery extends Query<IProductionInventory> {

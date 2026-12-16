@@ -1,4 +1,5 @@
 import { TransactionHost } from '@nestjs-cls/transactional'
+
 import { MoSyncCdcReceiptRepository } from '../mo-sync-cdc-receipt.repository'
 
 describe('MO sync CDC receipts', () => {

@@ -1,7 +1,8 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common'
 import { setTimeout as sleep, setImmediate as yieldToEventLoop } from 'node:timers/promises'
+
 import { DiscoveredCdcHandler } from './cdc-explorer.service'
-import { type CdcPollOutcome, CdcWatcherService } from './cdc-watcher.service'
+import { CdcWatcherService, type CdcPollOutcome } from './cdc-watcher.service'
 
 /** Thời gian chờ tối đa giữa hai lượt poll khi liên tục lỗi. */
 const MAX_BACKOFF_MS = 30_000

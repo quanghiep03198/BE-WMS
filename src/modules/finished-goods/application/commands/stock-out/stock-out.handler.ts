@@ -1,3 +1,6 @@
+import { Inject } from '@nestjs/common'
+import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
+
 import {
 	FINISHED_GOODS_EPC_REPOSITORY,
 	IFinishedGoodsEpcRepository
@@ -17,8 +20,6 @@ import {
 import { StockOutTransaction } from '@modules/finished-goods/domain/models/stock-out-transaction.model'
 import { ORDER_REPOSITORY } from '@modules/order/order.constant'
 import { IOrderRepository } from '@modules/order/order.repository.interface'
-import { Inject } from '@nestjs/common'
-import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
 import { StockOutCommand } from './stock-out.command'
 
 @CommandHandler(StockOutCommand)

@@ -1,5 +1,14 @@
+import { Injectable } from '@nestjs/common'
+import { InjectModel } from '@nestjs/mongoose'
+import { InjectDataSource } from '@nestjs/typeorm'
+import { format } from 'date-fns'
+import { Workbook } from 'exceljs'
+import { LeanDocument } from 'mongoose'
+import { I18nContext, I18nService } from 'nestjs-i18n'
+import { DataSource } from 'typeorm'
+
 import { ExcelColorPalette } from '@common/constants/excel-color-palette'
-import { applyCommonStyles, type AutoFitColumnOptions, autoFitColumns } from '@common/helpers'
+import { applyCommonStyles, autoFitColumns, type AutoFitColumnOptions } from '@common/helpers'
 import { SuperJson } from '@common/utils'
 import { DATA_SOURCE_DATA_LAKE, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import {
@@ -15,14 +24,6 @@ import {
 	ManufacturingOrderDocument,
 	ManufacturingOrderModel
 } from '@modules/order/schemas/manufacturing-order.schema'
-import { Injectable } from '@nestjs/common'
-import { InjectModel } from '@nestjs/mongoose'
-import { InjectDataSource } from '@nestjs/typeorm'
-import { format } from 'date-fns'
-import { Workbook } from 'exceljs'
-import { LeanDocument } from 'mongoose'
-import { I18nContext, I18nService } from 'nestjs-i18n'
-import { DataSource } from 'typeorm'
 import { DailyMoInventoryLedger } from '../../finished-goods/infrastructure/persistence/mongodb/schemas/daily-mo-inventory-ledger.schema'
 import { IInboundHistory, IInboundReportResponse } from '../interfaces'
 import inboundHistoryQuery from '../sql/inbound-history.sql'

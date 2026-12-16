@@ -1,8 +1,9 @@
+import { Inject } from '@nestjs/common'
+import { CommandHandler, EventBus, ICommandHandler } from '@nestjs/cqrs'
+
 import { RolledBackInboundTxEvent } from '@modules/finished-goods/domain/events/rolledback-stock-tx/impl/rolledback-inbound-tx.event'
 import { ORDER_REPOSITORY } from '@modules/order/order.constant'
 import { IOrderRepository } from '@modules/order/order.repository.interface'
-import { Inject } from '@nestjs/common'
-import { CommandHandler, EventBus, ICommandHandler } from '@nestjs/cqrs'
 import { IStockTransactionRepository, STOCK_TX_REPOSITORY } from '../../../ports/stock-transaction.repository.port'
 import { RollbackInboundTxCommand } from '../impl/rollback-inbound-tx.command'
 

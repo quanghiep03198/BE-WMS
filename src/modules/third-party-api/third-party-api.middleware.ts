@@ -1,6 +1,7 @@
-import { CommonRequestHeader } from '@common/constants'
 import { BadRequestException, Injectable, NestMiddleware } from '@nestjs/common'
 import { FastifyReply, FastifyRequest } from 'fastify'
+
+import { CommonRequestHeader } from '@common/constants'
 import { FactoryCodeRef } from '../../common/constants/factory'
 import { DeckersOAuth2Strategy } from './strategies/deckers-oauth2.strategy'
 

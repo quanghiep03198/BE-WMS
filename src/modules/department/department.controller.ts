@@ -1,6 +1,7 @@
+import { Controller, Inject } from '@nestjs/common'
+
 import { HttpMethod, RequireAuthorized, RouteHandler } from '@common/decorators'
 import { UserRole } from '@modules/user/domain/constants'
-import { Controller, Inject } from '@nestjs/common'
 import { DEPARTMENT_REPOSITORY, IDepartmentRepository } from './department.repository.interface'
 
 @Controller('department')

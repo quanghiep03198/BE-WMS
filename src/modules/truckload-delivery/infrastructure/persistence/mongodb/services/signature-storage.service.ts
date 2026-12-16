@@ -1,9 +1,10 @@
-import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { Cache, CACHE_MANAGER } from '@nestjs/cache-manager'
 import { Inject, Injectable } from '@nestjs/common'
 import { InjectConnection } from '@nestjs/mongoose'
 import { Connection, mongo, Types } from 'mongoose'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
+import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { ISignatureStorage, StoredSignature } from '../../../../application/ports/signature-storage.port'
 import { SIGNATURE_BUCKET_NAME } from '../../../../domain/constants'
 

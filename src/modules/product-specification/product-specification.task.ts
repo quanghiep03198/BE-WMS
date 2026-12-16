@@ -1,3 +1,10 @@
+import { Injectable, Logger } from '@nestjs/common'
+import { InjectModel } from '@nestjs/mongoose'
+import { Cron, CronExpression } from '@nestjs/schedule'
+import { InjectDataSource } from '@nestjs/typeorm'
+import { AnyBulkWriteOperation, Model } from 'mongoose'
+import { DataSource } from 'typeorm'
+
 import { SuperJson } from '@common/utils'
 import { DATA_SOURCE_ERP, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import {
@@ -6,12 +13,6 @@ import {
 } from '@modules/product-specification/schemas/product-specification.schema'
 import productVariantsQuery from '@modules/product-specification/sql/product-variants.sql'
 import { ProductVariant } from '@modules/product-specification/types'
-import { Injectable, Logger } from '@nestjs/common'
-import { InjectModel } from '@nestjs/mongoose'
-import { Cron, CronExpression } from '@nestjs/schedule'
-import { InjectDataSource } from '@nestjs/typeorm'
-import { AnyBulkWriteOperation, Model } from 'mongoose'
-import { DataSource } from 'typeorm'
 
 @Injectable()
 export class ProductSpecificationTask {

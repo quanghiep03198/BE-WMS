@@ -1,3 +1,10 @@
+import { InjectTransactionHost, Propagation, Transactional, TransactionHost } from '@nestjs-cls/transactional'
+import { TransactionalAdapterMongoose } from '@nestjs-cls/transactional-adapter-mongoose'
+import { Injectable } from '@nestjs/common'
+import { InjectModel } from '@nestjs/mongoose'
+import { format } from 'date-fns'
+import { mongo, type FilterQuery, type Model } from 'mongoose'
+
 import { VALID_EPC_PATTERN } from '@common/constants/regex'
 import { MongoQueryBuilder } from '@common/helpers/mongo-query-builder'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
@@ -17,12 +24,6 @@ import {
 	type MoInventoryAuditModel
 } from '@modules/inventory/infrastructure/persistence/mongodb/schemas/inventory-audit.schema'
 import { ManufacturingOrder, type ManufacturingOrderModel } from '@modules/order/schemas/manufacturing-order.schema'
-import { InjectTransactionHost, Propagation, Transactional, TransactionHost } from '@nestjs-cls/transactional'
-import { TransactionalAdapterMongoose } from '@nestjs-cls/transactional-adapter-mongoose'
-import { Injectable } from '@nestjs/common'
-import { InjectModel } from '@nestjs/mongoose'
-import { format } from 'date-fns'
-import { mongo, type FilterQuery, type Model } from 'mongoose'
 import { FinishedGoodsEpcMatch, type FinishedGoodsEpcMatchModel } from '../schemas/epc-match.schema'
 import {
 	FinishedGoodsEpc,

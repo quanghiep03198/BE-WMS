@@ -2,19 +2,20 @@ import { getQueueToken } from '@nestjs/bullmq'
 import { Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common'
 import { ModuleRef } from '@nestjs/core'
 import { getDataSourceToken } from '@nestjs/typeorm'
-import { InjectRedisClient } from '@redis/decorators'
 import { InjectMetric } from '@willsoto/nestjs-prometheus'
 import { Queue } from 'bullmq'
 import Redis from 'ioredis'
-import { randomUUID } from 'node:crypto'
 import { Counter, Gauge } from 'prom-client'
 import { DataSource } from 'typeorm'
+import { randomUUID } from 'node:crypto'
+
+import { InjectRedisClient } from '@redis/decorators'
 import {
 	FLAP_WINDOW_MS,
 	MAX_MIN_OPEN_MS,
 	MIN_OPEN_MS,
-	MSSQL_CIRCUIT_OPENED_COUNTER,
 	MSSQL_CIRCUIT_OPEN_GAUGE,
+	MSSQL_CIRCUIT_OPENED_COUNTER,
 	MSSQL_PROBE_SQL,
 	PROBE_INTERVAL_MS,
 	PROBE_TIMEOUT_MS,

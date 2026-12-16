@@ -1,7 +1,8 @@
+import { z } from 'zod'
+
 import { Environment, Languages } from '@common/constants'
 import { stringToBoolean } from '@common/utils'
 import { Timezone } from '@common/utils/timezone.util'
-import { z } from 'zod'
 
 export const envConfigDTO = z.object({
 	// * Application

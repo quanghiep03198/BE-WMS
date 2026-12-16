@@ -1,12 +1,13 @@
+import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
+import { HydratedDocument, Model } from 'mongoose'
+import MongooseLeanVirtuals from 'mongoose-lean-virtuals'
+
 import {
 	DefectiveCategory,
 	DefectiveGoodsOutboundPurpose,
 	DefectiveGoodsSource
 } from '@modules/defective-goods/domain/constants'
 import { StockFlow } from '@modules/finished-goods/domain/types'
-import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
-import { HydratedDocument, Model } from 'mongoose'
-import MongooseLeanVirtuals from 'mongoose-lean-virtuals'
 
 export const DEFECTIVE_GOODS_DAILY_REPORT_COLLECTION = 'defective_goods_daily_report'
 

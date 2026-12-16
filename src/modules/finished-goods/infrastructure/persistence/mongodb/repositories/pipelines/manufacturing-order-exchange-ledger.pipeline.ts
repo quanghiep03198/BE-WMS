@@ -1,5 +1,6 @@
-import { ManufacturingOrderDocument } from '@modules/order/schemas/manufacturing-order.schema'
 import type { FilterQuery } from 'mongoose'
+
+import { ManufacturingOrderDocument } from '@modules/order/schemas/manufacturing-order.schema'
 
 export function createManufacturingOrderCapacityFilter(
 	manufacturingOrder: string,

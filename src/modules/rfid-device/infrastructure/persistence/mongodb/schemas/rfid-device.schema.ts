@@ -1,9 +1,10 @@
-import { RFIDDeviceType } from '@modules/rfid-device/domain/constants'
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
 import { Types, type HydratedDocument, type PaginateModel } from 'mongoose'
 import MongooseAutoPopulate from 'mongoose-autopopulate'
 import MongooseDelete, { type SoftDeleteModel } from 'mongoose-delete'
 import MongoosePaginate from 'mongoose-paginate-v2'
+
+import { RFIDDeviceType } from '@modules/rfid-device/domain/constants'
 
 export const RFID_DEVICE_COLLECTION = 'rfid_devices'
 

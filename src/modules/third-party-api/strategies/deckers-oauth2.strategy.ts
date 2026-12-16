@@ -1,9 +1,10 @@
-import { FactoryCodeRef } from '@common/constants/factory'
 import { HttpService } from '@nestjs/axios'
 import { Cache, CACHE_MANAGER } from '@nestjs/cache-manager'
 import { Inject, Injectable, NotFoundException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { PinoLogger } from 'nestjs-pino'
+
+import { FactoryCodeRef } from '@common/constants/factory'
 import { DECKERS_OAUTH2_STRATEGY } from '../constants'
 import { OAuth2TokenResponse } from '../interfaces/third-party-api.interface'
 import { IThirdPartyOAuth2Strategy } from '../interfaces/third-party-api.strategy.interface'

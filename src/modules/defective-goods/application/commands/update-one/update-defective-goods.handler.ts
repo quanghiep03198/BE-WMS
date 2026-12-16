@@ -1,12 +1,13 @@
+import { Inject } from '@nestjs/common'
+import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
+import { InjectConnection } from '@nestjs/mongoose'
+import { Connection } from 'mongoose'
+
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { DefectiveGoodsNotFound } from '@modules/defective-goods/domain/exceptions'
 import { DefectiveGoodsDomainModel } from '@modules/defective-goods/domain/models/defective-goods.model'
 import { FilesService } from '@modules/files/files.service'
 import { HtmlSanitizerService } from '@modules/files/html-sanitizer.service'
-import { Inject } from '@nestjs/common'
-import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
-import { InjectConnection } from '@nestjs/mongoose'
-import { Connection } from 'mongoose'
 import { DEFECTIVE_GOODS_REPOSITORY, IDefectiveGoodsRepository } from '../../ports/defective-goods.repository.port'
 import { UpdateDefectiveGoodsCommand } from './update-defective-goods.command'
 

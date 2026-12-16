@@ -1,5 +1,6 @@
 import { EventsHandler, IEventHandler } from '@nestjs/cqrs'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
 import { RolledBackOutboundTxEvent } from '../impl/rolledback-outbound-tx.event'
 
 @EventsHandler(RolledBackOutboundTxEvent)

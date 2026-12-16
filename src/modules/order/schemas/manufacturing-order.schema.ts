@@ -1,7 +1,8 @@
-import { DailyMoInventoryLedgerDocument } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/daily-mo-inventory-ledger.schema'
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
 import { HydratedDocument, LeanDocument, Model } from 'mongoose'
 import MongooseLeanVirtuals from 'mongoose-lean-virtuals'
+
+import { DailyMoInventoryLedgerDocument } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/daily-mo-inventory-ledger.schema'
 import { orderSearchPlugin } from './order-search-grams.plugin'
 
 @Schema({ _id: false })

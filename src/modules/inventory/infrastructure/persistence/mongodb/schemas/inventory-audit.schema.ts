@@ -1,7 +1,8 @@
-import type { StorageLocationDocument } from '@modules/warehouse/infrastructure/persistence/mongodb/schemas/storage-location.schema'
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
 import { HydratedDocument, LeanDocument, Model, Types } from 'mongoose'
 import MongooseAutoPopulate from 'mongoose-autopopulate'
+
+import type { StorageLocationDocument } from '@modules/warehouse/infrastructure/persistence/mongodb/schemas/storage-location.schema'
 
 export const MO_INVENTORY_AUDIT_COLLECTION_NAME = 'mo_inventory_audit'
 

@@ -1,7 +1,8 @@
-import { IS_PUBLIC_KEY, IS_STRICT_ROLES_KEY, ROLES_KEY } from '@common/decorators'
-import { UserRole } from '@modules/user/domain/constants'
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
+
+import { IS_PUBLIC_KEY, IS_STRICT_ROLES_KEY, ROLES_KEY } from '@common/decorators'
+import { UserRole } from '@modules/user/domain/constants'
 
 @Injectable()
 export class RolesGuard implements CanActivate {

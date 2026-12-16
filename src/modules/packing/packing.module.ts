@@ -1,7 +1,8 @@
-import { DATA_SOURCE_DATA_LAKE_CENTRAL } from '@databases/constants'
 import { BullModule } from '@nestjs/bullmq'
 import { Module } from '@nestjs/common'
 import { TypeOrmModule } from '@nestjs/typeorm'
+
+import { DATA_SOURCE_DATA_LAKE_CENTRAL } from '@databases/constants'
 import { ManifestExportWorker } from './consumers/manifest-export.consumer'
 import { ManifestController } from './controllers/manifest.controller'
 import { PackingController } from './controllers/packing.controller'

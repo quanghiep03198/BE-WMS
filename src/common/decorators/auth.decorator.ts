@@ -1,7 +1,8 @@
+import { applyDecorators, SetMetadata, UseGuards } from '@nestjs/common'
+
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard'
 import { RolesGuard } from '@modules/auth/guards/roles.guard'
 import { UserRole } from '@modules/user/domain/constants'
-import { applyDecorators, SetMetadata, UseGuards } from '@nestjs/common'
 
 export const IS_PUBLIC_KEY = Symbol('isPublic')
 export const Public = () => SetMetadata(IS_PUBLIC_KEY, true)

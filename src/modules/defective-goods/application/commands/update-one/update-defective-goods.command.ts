@@ -1,4 +1,5 @@
 import { Command } from '@nestjs/cqrs'
+
 import { UpdateDefectiveGoodsDTO } from '../../dto/defective-goods.dto'
 
 export class UpdateDefectiveGoodsCommand extends Command<void> {

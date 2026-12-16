@@ -1,3 +1,6 @@
+import { Inject } from '@nestjs/common'
+import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
+
 import {
 	FINISHED_GOODS_EPC_REPOSITORY,
 	IFinishedGoodsEpcRepository
@@ -13,8 +16,6 @@ import {
 import { RecallFromStockTransaction } from '@modules/finished-goods/domain/models/recall-transaction.model'
 import { ORDER_REPOSITORY } from '@modules/order/order.constant'
 import { IOrderRepository } from '@modules/order/order.repository.interface'
-import { Inject } from '@nestjs/common'
-import { CommandHandler, EventPublisher, ICommandHandler } from '@nestjs/cqrs'
 import { RecallFromStockCommand } from './recall-from-stock.command'
 
 @CommandHandler(RecallFromStockCommand)

@@ -1,11 +1,3 @@
-import { ExcelColorPalette } from '@common/constants/excel-color-palette'
-import { applyCommonStyles, type AutoFitColumnOptions, autoFitColumns } from '@common/helpers'
-import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import {
-	DailyPoShippingProgress,
-	DailyPoShippingProgressModel
-} from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/daily-po-shipping-progress.schema'
-import { PurchaseOrder, PurchaseOrderModel } from '@modules/order/schemas/purchase-order.schema'
 import { Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { format } from 'date-fns'
@@ -13,6 +5,15 @@ import { Workbook, Worksheet } from 'exceljs'
 import { groupBy } from 'lodash'
 import { I18nContext, I18nService } from 'nestjs-i18n'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
+import { ExcelColorPalette } from '@common/constants/excel-color-palette'
+import { applyCommonStyles, autoFitColumns, type AutoFitColumnOptions } from '@common/helpers'
+import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import {
+	DailyPoShippingProgress,
+	DailyPoShippingProgressModel
+} from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/daily-po-shipping-progress.schema'
+import { PurchaseOrder, PurchaseOrderModel } from '@modules/order/schemas/purchase-order.schema'
 
 @Injectable()
 export class OutboundReportService {

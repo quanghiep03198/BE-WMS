@@ -1,3 +1,16 @@
+import { Injectable, Logger } from '@nestjs/common'
+import { InjectModel } from '@nestjs/mongoose'
+import chunk from 'lodash/chunk'
+import {
+	ClientSession,
+	LeanDocument,
+	mongo,
+	ProjectionType,
+	Types,
+	type FilterQuery,
+	type QueryOptions
+} from 'mongoose'
+
 import { FALLBACK_VALUE } from '@common/constants'
 import { MongoQueryBuilder } from '@common/helpers/mongo-query-builder'
 import { DATA_WAREHOUSE_CONNECTION, DUPLICATE_KEY_ERROR_CODE } from '@databases/constants'
@@ -19,18 +32,6 @@ import {
 	IDefectiveGoodsProps
 } from '@modules/defective-goods/domain/models/defective-goods.model'
 import { decodeDescription } from '@modules/files/description-codec'
-import { Injectable, Logger } from '@nestjs/common'
-import { InjectModel } from '@nestjs/mongoose'
-import chunk from 'lodash/chunk'
-import {
-	ClientSession,
-	type FilterQuery,
-	LeanDocument,
-	mongo,
-	ProjectionType,
-	type QueryOptions,
-	Types
-} from 'mongoose'
 import { DefectiveGoods, DefectiveGoodsDocument, DefectiveGoodsModel } from '../schemas/defective-goods.schema'
 
 @Injectable()

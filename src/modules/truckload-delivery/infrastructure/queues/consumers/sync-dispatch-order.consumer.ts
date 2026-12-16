@@ -1,9 +1,10 @@
-import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
-import { MssqlQueueGuard } from '@databases/mssql-availability/mssql-queue-guard.service'
 import { Processor, WorkerHost } from '@nestjs/bullmq'
 import { Inject } from '@nestjs/common'
 import { Job } from 'bullmq'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
+import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
+import { MssqlQueueGuard } from '@databases/mssql-availability/mssql-queue-guard.service'
 import { SYNC_DISPATCH_ORDER_QUEUE } from '..'
 import {
 	ITruckloadDeliveryRepository,

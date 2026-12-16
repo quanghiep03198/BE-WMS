@@ -1,6 +1,7 @@
 import { Injectable, OnApplicationShutdown } from '@nestjs/common'
 import { Redis } from 'ioredis'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
 import { InjectPublisher, InjectSubscriber } from './decorators'
 
 @Injectable()

@@ -1,11 +1,12 @@
-import { SuperJson } from '@common/utils'
-import { DATA_SOURCE_ERP, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
 import { Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
 import { InjectDataSource } from '@nestjs/typeorm'
 import { LeanDocument } from 'mongoose'
 import { DataSource } from 'typeorm'
+
+import { SuperJson } from '@common/utils'
+import { DATA_SOURCE_ERP, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
 import { IOrderRepository } from './order.repository.interface'
 import {
 	ManufacturingOrder,
@@ -16,6 +17,7 @@ import { orderSearchFilter } from './schemas/order-search-grams.plugin'
 import { PurchaseOrder, PurchaseOrderDocument, PurchaseOrderModel } from './schemas/purchase-order.schema'
 import moSizeRunQuery from './sql/manufacturing-order.sql'
 import { SizeRun, TManufacturingOrder } from './types'
+
 @Injectable()
 export class OrderRepository implements IOrderRepository {
 	constructor(

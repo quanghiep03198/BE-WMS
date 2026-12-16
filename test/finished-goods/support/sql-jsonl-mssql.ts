@@ -1,6 +1,7 @@
 import sql from 'mssql'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
+
 import {
 	assertIsolatedRuntime,
 	assertIsolatedSqlImportIdentity,
@@ -9,14 +10,14 @@ import {
 import {
 	buildBatchStatement,
 	buildStagedStatements,
-	type ExportTable,
 	importKey,
+	validateImportRows,
+	validateTable,
+	type ExportTable,
 	type ImportTransaction,
 	type SqlColumn,
 	type SqlDestinationColumn,
-	type StagedImportResult,
-	validateImportRows,
-	validateTable
+	type StagedImportResult
 } from './sql-jsonl-import'
 import { assertRunnerWriteTarget, type HostGuardAttestation } from './test-environment'
 

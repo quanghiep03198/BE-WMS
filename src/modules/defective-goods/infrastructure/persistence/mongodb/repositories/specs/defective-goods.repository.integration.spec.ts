@@ -1,3 +1,6 @@
+import { Connection, createConnection, Schema, Types } from 'mongoose'
+import { randomUUID } from 'node:crypto'
+
 import {
 	CombinationStrategy,
 	DefectiveCategory,
@@ -9,8 +12,6 @@ import {
 	DefectiveGoodsDomainModel,
 	IDefectiveGoodsProps
 } from '@modules/defective-goods/domain/models/defective-goods.model'
-import { Connection, createConnection, Schema, Types } from 'mongoose'
-import { randomUUID } from 'node:crypto'
 import { DefectiveGoods, DefectiveGoodsModel, DefectiveGoodsSchema } from '../../schemas/defective-goods.schema'
 import { DefectiveGoodsRepository } from '../defective-goods.repository'
 

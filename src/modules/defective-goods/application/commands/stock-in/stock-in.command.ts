@@ -1,5 +1,6 @@
-import { IDefectiveGoods } from '@modules/defective-goods/domain/interfaces'
 import { Command } from '@nestjs/cqrs'
+
+import { IDefectiveGoods } from '@modules/defective-goods/domain/interfaces'
 import { UpdateInboundStatusDTO } from '../../dto/inoutbound.dto'
 
 export class StockInDefectiveGoodsCommand extends Command<void> {

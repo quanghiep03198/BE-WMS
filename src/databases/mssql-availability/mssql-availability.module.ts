@@ -1,6 +1,7 @@
 import { Global, Module } from '@nestjs/common'
 import { makeCounterProvider, makeGaugeProvider } from '@willsoto/nestjs-prometheus'
-import { MSSQL_CIRCUIT_OPENED_COUNTER, MSSQL_CIRCUIT_OPEN_GAUGE } from './constants'
+
+import { MSSQL_CIRCUIT_OPEN_GAUGE, MSSQL_CIRCUIT_OPENED_COUNTER } from './constants'
 import { MssqlCircuitService } from './mssql-circuit.service'
 import { MssqlQueueGuard } from './mssql-queue-guard.service'
 

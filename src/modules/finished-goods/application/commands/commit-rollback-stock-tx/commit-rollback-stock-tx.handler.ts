@@ -1,7 +1,8 @@
-import { ROLLBACK_STOCK_TX_QUEUE } from '@modules/finished-goods/infrastructure/queues'
 import { InjectQueue } from '@nestjs/bullmq'
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
 import { Queue } from 'bullmq'
+
+import { ROLLBACK_STOCK_TX_QUEUE } from '@modules/finished-goods/infrastructure/queues'
 import { CommitRollbackStockTxCommand } from './commit-rollback-stock-tx.command'
 
 @CommandHandler(CommitRollbackStockTxCommand)

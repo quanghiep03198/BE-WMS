@@ -1,10 +1,11 @@
+import { Inject } from '@nestjs/common'
+import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
+
 import {
 	IEpcChangeStreamFactory,
 	MONGO_EPC_CHANGE_STREAM_FACTORY
 } from '@modules/finished-goods/domain/interfaces/epc-change-stream.factory.interface'
 import { IEpcChangeStream } from '@modules/finished-goods/domain/interfaces/epc-change-stream.interface'
-import { Inject } from '@nestjs/common'
-import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
 import { CreateEpcChangeStreamCommand } from './create-epc-change-stream.command'
 
 @CommandHandler(CreateEpcChangeStreamCommand)

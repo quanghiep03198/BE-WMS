@@ -3,6 +3,7 @@ import { getDataSourceToken } from '@nestjs/typeorm'
 import { Queue, QueueEvents, Worker } from 'bullmq'
 import Redis from 'ioredis'
 import { randomUUID } from 'node:crypto'
+
 import { MssqlCircuitService } from '../mssql-circuit.service'
 import { MssqlQueueGuard } from '../mssql-queue-guard.service'
 

@@ -1,3 +1,8 @@
+import { BadRequestException } from '@nestjs/common'
+import { EXCEPTION_FILTERS_METADATA, INTERCEPTORS_METADATA } from '@nestjs/common/constants'
+import mongoose from 'mongoose'
+import { createRequire } from 'node:module'
+
 import { BulkWriteInventoryHandler } from '@modules/finished-goods/application/commands/bulk-write-inventory/bulk-write-inventory.handler'
 import { GetScanningEpcsBySizeQuery } from '@modules/finished-goods/application/queries/get-scanning-epcs-by-size/get-scanning-epcs-by-size.query'
 import { GetScanningEpcsHandler } from '@modules/finished-goods/application/queries/get-scanning-epcs/get-scanning-ecps.handler'
@@ -9,10 +14,6 @@ import { FinishedGoodsEpcSchema } from '@modules/finished-goods/infrastructure/p
 import { ImportInoutboundEpcsConsumer } from '@modules/finished-goods/infrastructure/queues/consumers/import-inoutbound-epcs.consumer'
 import { RFIDController } from '@modules/finished-goods/presentation/controllers/rfid.controller'
 import { uploadDataValidator } from '@modules/finished-goods/presentation/dto/rfid-shared.dto'
-import { BadRequestException } from '@nestjs/common'
-import { EXCEPTION_FILTERS_METADATA, INTERCEPTORS_METADATA } from '@nestjs/common/constants'
-import mongoose from 'mongoose'
-import { createRequire } from 'node:module'
 
 const header = 'ant,direction,epc,firstAnt,firstTime,humString,lastTime,rssi,tempString,tid,victoryAnt'
 const valid = `3034${'A'.repeat(20)}`

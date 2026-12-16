@@ -1,7 +1,8 @@
 import childProcess from 'node:child_process'
-import { createHash, generateKeyPairSync, type KeyObject, sign } from 'node:crypto'
+import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
+
 import { validateIsolatedNetwork } from './isolated-network'
 import type { TestDatabaseTargets } from './test-environment'
 

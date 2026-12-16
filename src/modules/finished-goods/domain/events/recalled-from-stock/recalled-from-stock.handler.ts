@@ -1,5 +1,6 @@
 import { EventsHandler, IEventHandler } from '@nestjs/cqrs'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
 import { RecalledFromStockEvent } from './recalled-from-stock.event'
 
 @EventsHandler(RecalledFromStockEvent)

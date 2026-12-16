@@ -1,5 +1,6 @@
 import { EventsHandler, IEventHandler } from '@nestjs/cqrs'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
 import { ExchangedManufacturingOrderEvent } from './exchanged-manufacturing-order.event'
 
 @EventsHandler(ExchangedManufacturingOrderEvent)

@@ -1,5 +1,6 @@
-import { DATABASE_SCHEMA, DATABASE_SYSCLOUD } from '@databases/constants'
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm'
+
+import { DATABASE_SCHEMA, DATABASE_SYSCLOUD } from '@databases/constants'
 
 @Entity({
 	database: DATABASE_SYSCLOUD,

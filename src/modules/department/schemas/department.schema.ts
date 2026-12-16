@@ -1,7 +1,8 @@
-import { BaseAbstractSchema } from '@modules/_base/base.abstract.schema'
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
 import { HydratedDocument, PaginateModel } from 'mongoose'
 import { SoftDeleteModel } from 'mongoose-delete'
+
+import { BaseAbstractSchema } from '@modules/_base/base.abstract.schema'
 import { DepartmentGroup } from '../constants'
 
 export const DEPARTMENT_COLLECTION = 'departments'

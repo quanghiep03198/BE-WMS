@@ -1,6 +1,7 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq'
 import { Job } from 'bullmq'
 import { I18nService } from 'nestjs-i18n'
+
 import { ManifestExportWriter } from '../helpers/manifest-export-writer'
 import { manifestTitle } from '../helpers/manifest-title'
 import { ManifestRepository, ManifestRow } from '../repositories/manifest.repository'

@@ -1,6 +1,7 @@
 ﻿import { InjectQueue } from '@nestjs/bullmq'
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
 import { Queue } from 'bullmq'
+
 import { SYNC_DISPATCH_ORDER_QUEUE } from '../../../infrastructure/queues'
 import { SyncDispatchOrderToMssqlCommand } from './sync-dispatch-order-to-mssql.command'
 

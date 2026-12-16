@@ -1,9 +1,10 @@
-import { EventListener } from '@common/decorators'
-import { IEventListener } from '@common/interfaces/listener.interface'
-import { DATA_SOURCE_SYSCLOUD } from '@databases/constants'
 import { InjectRepository } from '@nestjs/typeorm'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { Repository } from 'typeorm'
+
+import { EventListener } from '@common/decorators'
+import { IEventListener } from '@common/interfaces/listener.interface'
+import { DATA_SOURCE_SYSCLOUD } from '@databases/constants'
 import { CREATED_USER_EVENT, CreatedUserEvent } from '../../domain/events/created-user.event'
 import { UserEntity } from '../persistence/mssql/entities/user.entity'
 

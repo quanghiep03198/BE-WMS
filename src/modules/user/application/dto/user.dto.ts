@@ -1,4 +1,5 @@
 import { z } from 'zod'
+
 import { UserRole } from '../../domain/constants'
 
 export const createUserValidator = z.object({

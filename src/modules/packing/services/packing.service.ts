@@ -1,7 +1,8 @@
-import { DATA_SOURCE_DATA_LAKE_CENTRAL } from '@databases/constants'
 import { Injectable, NotFoundException } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
 import { Brackets, Repository } from 'typeorm'
+
+import { DATA_SOURCE_DATA_LAKE_CENTRAL } from '@databases/constants'
 import { BulkUpdatePackingWeightDTO, UpdatePackingWeightDTO } from '../dto/update-packing.dto'
 import { PackingEntity } from '../entities/packing.entity'
 

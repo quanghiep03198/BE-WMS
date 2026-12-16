@@ -1,3 +1,5 @@
+import { Column, Entity } from 'typeorm'
+
 import { DATABASE_DATA_LAKE, DATABASE_SCHEMA } from '@databases/constants'
 import { BoolBitTransformer } from '@databases/transformers/bool.transformer'
 import { BaseAbstractEntity } from '@modules/_base/base.abstract.entity'
@@ -9,7 +11,6 @@ import {
 	DefectiveGoodsUnit,
 	DefectiveLocation
 } from '@modules/defective-goods/domain/constants'
-import { Column, Entity } from 'typeorm'
 
 @Entity({
 	database: DATABASE_DATA_LAKE,

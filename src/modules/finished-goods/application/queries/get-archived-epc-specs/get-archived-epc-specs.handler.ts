@@ -1,3 +1,6 @@
+import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
+import { InjectModel } from '@nestjs/mongoose'
+
 import { FALLBACK_VALUE } from '@common/constants'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
@@ -5,8 +8,6 @@ import {
 	FinishedGoodsEpc,
 	FinishedGoodsEpcModel
 } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
-import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
-import { InjectModel } from '@nestjs/mongoose'
 import { GetDeletedEpcSpecsQuery as GetArchivedEpcSpecsQuery } from './get-archived-epc-specs.query'
 
 @QueryHandler(GetArchivedEpcSpecsQuery)

@@ -2,6 +2,7 @@ import { InjectQueue } from '@nestjs/bullmq'
 import { Logger } from '@nestjs/common'
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
 import { Queue } from 'bullmq'
+
 import { DEFECTIVE_GOODS_SYNC_QUEUE } from '../../../infrastructure/queues'
 import { SyncDefectiveGoodsCommand } from './sync-defective-goods.command'
 

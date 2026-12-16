@@ -1,7 +1,8 @@
+import { Body, Controller, HttpStatus, Param, Query } from '@nestjs/common'
+
 import { HttpMethod, Public, RequestUser, RequireAuthorized, RouteHandler, TRequestUser } from '@common/decorators'
 import { ZodValidationPipe } from '@common/pipes'
 import { UserRole } from '@modules/user/domain/constants'
-import { Body, Controller, HttpStatus, Param, Query } from '@nestjs/common'
 import {
 	BulkUpdatePackingWeightDTO,
 	bulkUpdatePackingWeightValidator,

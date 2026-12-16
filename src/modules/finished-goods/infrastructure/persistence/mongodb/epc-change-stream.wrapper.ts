@@ -1,6 +1,7 @@
+import { mongo } from 'mongoose'
+
 import { IEpcChangeStream } from '@modules/finished-goods/domain/interfaces/epc-change-stream.interface'
 import { FinishedGoodsEpcDocument } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
-import { mongo } from 'mongoose'
 
 /**
  * Wrapper for MongoDB ChangeStream that implements domain interface

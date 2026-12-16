@@ -1,7 +1,8 @@
-import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { DynamicModule, Global, Module, Provider } from '@nestjs/common'
 import { DiscoveryModule } from '@nestjs/core'
 import { MongooseModule } from '@nestjs/mongoose'
+
+import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { CDC_PROVISION_CONFIGS } from './constants'
 import { CDC_QUARANTINE_COLLECTION, CdcQuarantine, CdcQuarantineSchema } from './schemas/cdc-quarantine.schema'
 import { CdcBootstrapService } from './services/cdc-bootstrap.service'

@@ -1,5 +1,6 @@
-import { TRequestUser } from '@common/decorators'
 import { Command } from '@nestjs/cqrs'
+
+import { TRequestUser } from '@common/decorators'
 
 export class UpdateInventorySupplementalQtyCommand extends Command<void> {
 	constructor(

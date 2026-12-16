@@ -1,4 +1,5 @@
 import { AggregateRoot } from '@nestjs/cqrs'
+
 import { FinishedGoodsEpcStatus } from '../constants'
 import { ExchangedManufacturingOrderEvent } from '../events/exchanged-manufacturing-order/exchanged-manufacturing-order.event'
 import { ExcessInboundOrderException } from '../exceptions/excess-order.exception'

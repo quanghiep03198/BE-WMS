@@ -1,3 +1,8 @@
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
+import { InjectModel } from '@nestjs/mongoose'
+import { Types } from 'mongoose'
+import { I18nContext, I18nService } from 'nestjs-i18n'
+
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { BaseMongoRepository } from '@modules/_base/repositories/base-mongo.abstract.repository'
 import {
@@ -6,10 +11,6 @@ import {
 } from '@modules/warehouse/application/dto/storage-location.dto'
 import { IStorageLocationRepository } from '@modules/warehouse/application/ports/storage-location.repository.port'
 import { IStorageLocation } from '@modules/warehouse/domain/interfaces/storage-location.interface'
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
-import { InjectModel } from '@nestjs/mongoose'
-import { Types } from 'mongoose'
-import { I18nContext, I18nService } from 'nestjs-i18n'
 import { StorageLocation, StorageLocationDocument, StorageLocationModel } from '../schemas/storage-location.schema'
 
 @Injectable()

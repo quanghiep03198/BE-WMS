@@ -2,6 +2,7 @@ import { faker } from '@faker-js/faker'
 import { Logger } from '@nestjs/common'
 import { DataSource } from 'typeorm'
 import { Seeder } from 'typeorm-extension'
+
 import { SampleEntity } from './sample.entity'
 
 export default class SampleSeeder implements Seeder {

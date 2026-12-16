@@ -1,7 +1,8 @@
-import { RequestUser, RequireAuthenticated } from '@common/decorators'
 import { BadRequestException, Controller, Get, Headers, Param, Post, Req, Res } from '@nestjs/common'
 import { FastifyReply, FastifyRequest } from 'fastify'
 import { Types } from 'mongoose'
+
+import { RequestUser, RequireAuthenticated } from '@common/decorators'
 import { FilesService, MAX_IMAGE_SIZE } from './files.service'
 
 @Controller()

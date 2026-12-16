@@ -1,4 +1,5 @@
 import { ConfigFactory } from '@nestjs/config'
+
 import bullmqConfig, { BULLMQ_CONFIG_TOKEN } from './bullmq.config'
 import cacheConfig, { CACHE_CONFIG_TOKEN } from './cache.config'
 import cdcConfig, { CDC_CONFIG_TOKEN } from './cdc.config'

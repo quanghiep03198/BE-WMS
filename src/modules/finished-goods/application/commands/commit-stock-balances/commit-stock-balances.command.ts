@@ -1,6 +1,7 @@
+import { Command } from '@nestjs/cqrs'
+
 import { StockFlow } from '@modules/finished-goods/domain/types'
 import { ElectronicProductCode } from '@modules/finished-goods/domain/value-objects/epc.vo'
-import { Command } from '@nestjs/cqrs'
 
 export class CommitStockBalancesCommand extends Command<void> {
 	constructor(

@@ -1,3 +1,8 @@
+import { Body, Controller, HttpStatus, Inject, Param } from '@nestjs/common'
+import { EventEmitter2 } from '@nestjs/event-emitter'
+import { ParseObjectIdPipe } from '@nestjs/mongoose'
+import { Types } from 'mongoose'
+
 import { HttpMethod, RequestUser, RequireAuthorized, RouteHandler } from '@common/decorators'
 import { ZodValidationPipe } from '@common/pipes'
 import {
@@ -17,10 +22,6 @@ import {
 	UpdatedRFIDDeviceEvent
 } from '@modules/rfid-device/domain/events/updated-rfid-device.event'
 import { UserRole } from '@modules/user/domain/constants'
-import { Body, Controller, HttpStatus, Inject, Param } from '@nestjs/common'
-import { EventEmitter2 } from '@nestjs/event-emitter'
-import { ParseObjectIdPipe } from '@nestjs/mongoose'
-import { Types } from 'mongoose'
 import {
 	CreateRFIDDeviceDTO,
 	createRFIDDeviceValidator,

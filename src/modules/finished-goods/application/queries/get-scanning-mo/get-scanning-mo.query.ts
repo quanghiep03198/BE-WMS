@@ -1,5 +1,6 @@
-import { StockFlow } from '@modules/finished-goods/domain/types'
 import { IQuery } from '@nestjs/cqrs'
+
+import { StockFlow } from '@modules/finished-goods/domain/types'
 
 export class GetScanningMosQuery implements IQuery {
 	constructor(

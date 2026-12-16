@@ -1,5 +1,6 @@
 import { AggregateRoot } from '@nestjs/cqrs'
 import { addMonths, format } from 'date-fns'
+
 import { InventoryClosureStatus } from '../constants'
 import { CheckedOutInventoryEvent } from '../events/checked-out-inventory/checked-out-inventory.event'
 import { AlreadyCheckedOutException, CheckoutTimeNotElapsedException } from '../exceptions'

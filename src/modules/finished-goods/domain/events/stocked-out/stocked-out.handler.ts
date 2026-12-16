@@ -1,5 +1,6 @@
 import { EventsHandler, IEventHandler } from '@nestjs/cqrs'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
+
 import { StockedOutEvent } from './stocked-out.event'
 
 @EventsHandler(StockedOutEvent)

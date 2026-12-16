@@ -1,6 +1,7 @@
-import { BaseAbstractSchema } from '@modules/_base/base.abstract.schema'
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
 import { type HydratedDocument, type Model } from 'mongoose'
+
+import { BaseAbstractSchema } from '@modules/_base/base.abstract.schema'
 
 export const REFRESH_TOKENS_COLLECTION = 'refresh_tokens'
 

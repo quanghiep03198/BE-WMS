@@ -1,3 +1,8 @@
+import { Injectable } from '@nestjs/common'
+import { InjectModel } from '@nestjs/mongoose'
+import { ClientSession, Types } from 'mongoose'
+import { createHash } from 'node:crypto'
+
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { formatReportDate } from '@modules/defective-goods/application/helpers/format-report-date'
 import {
@@ -11,10 +16,6 @@ import {
 	DefectiveGoodsStockedOutEvent
 } from '@modules/defective-goods/domain/events/defective-goods.events'
 import { StockFlow } from '@modules/finished-goods/domain/types'
-import { Injectable } from '@nestjs/common'
-import { InjectModel } from '@nestjs/mongoose'
-import { ClientSession, Types } from 'mongoose'
-import { createHash } from 'node:crypto'
 import {
 	DefectiveGoodsDailyReport,
 	DefectiveGoodsDailyReportModel

@@ -1,9 +1,10 @@
 // flush-cache.interceptor.ts
 import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
-import { InjectRedisClient } from '@redis/decorators'
 import { Redis } from 'ioredis'
 import { Observable } from 'rxjs'
+
+import { InjectRedisClient } from '@redis/decorators'
 
 export const FLUSH_CACHE_PATTERNS = 'flush_cache_patterns'
 

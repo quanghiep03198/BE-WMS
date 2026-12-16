@@ -1,8 +1,9 @@
+import { Injectable } from '@nestjs/common'
+import { Redis } from 'ioredis'
+
 import { generateCacheKey } from '@common/helpers/generate-cache-key.helper'
 import { IDefectiveGoodsProps } from '@modules/defective-goods/domain/models/defective-goods.model'
-import { Injectable } from '@nestjs/common'
 import { InjectRedisClient } from '@redis/decorators'
-import { Redis } from 'ioredis'
 
 @Injectable()
 export class TruckloadDeliveryCacheRepository {

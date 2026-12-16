@@ -1,4 +1,5 @@
 import { Worksheet } from 'exceljs'
+
 import { ExcelColorPalette } from '../constants/excel-color-palette'
 
 export type AutoFitColumnOptions = { minWidth: number; excludeColumns?: string[] }

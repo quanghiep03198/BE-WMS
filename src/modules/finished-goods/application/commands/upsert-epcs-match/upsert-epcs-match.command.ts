@@ -1,5 +1,6 @@
-import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import { Command } from '@nestjs/cqrs'
+
+import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 
 export class UpsertEpcsMatchCommand extends Command<void> {
 	constructor(

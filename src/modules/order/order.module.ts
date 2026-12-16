@@ -1,8 +1,9 @@
-import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import { FinishedGoodsModule } from '@modules/finished-goods/finished-goods.module'
 import { forwardRef, Module } from '@nestjs/common'
 import { InjectModel, MongooseModule } from '@nestjs/mongoose'
 import { PinoLogger } from 'nestjs-pino'
+
+import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { FinishedGoodsModule } from '@modules/finished-goods/finished-goods.module'
 import { ORDER_REPOSITORY } from './order.constant'
 import { OrderController } from './order.controller'
 import { OrderRepository } from './order.repository'

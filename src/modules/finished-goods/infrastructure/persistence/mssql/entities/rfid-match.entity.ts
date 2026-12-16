@@ -1,6 +1,7 @@
+import { Column, Entity, Index } from 'typeorm'
+
 import { DATABASE_DATA_LAKE, DATABASE_SCHEMA } from '@databases/constants'
 import { BaseAbstractEntity } from '@modules/_base/base.abstract.entity'
-import { Column, Entity, Index } from 'typeorm'
 
 /**
  * @description RFID Customer Match Entity - Describes the details of customer EPC (which commonly starts with "3034")

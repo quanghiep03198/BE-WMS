@@ -1,3 +1,7 @@
+import { Inject, Injectable } from '@nestjs/common'
+import { InjectConnection } from '@nestjs/mongoose'
+import { Connection } from 'mongoose'
+
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { DEFECTIVE_GOODS_REPORT_REPOSITORY } from '@modules/defective-goods/application/ports/defective-goods-report.repository.port'
 import {
@@ -5,9 +9,6 @@ import {
 	IDefectiveGoodsStockUnitOfWork
 } from '@modules/defective-goods/application/ports/defective-goods-stock-unit-of-work.port'
 import { DEFECTIVE_GOODS_REPOSITORY } from '@modules/defective-goods/application/ports/defective-goods.repository.port'
-import { Inject, Injectable } from '@nestjs/common'
-import { InjectConnection } from '@nestjs/mongoose'
-import { Connection } from 'mongoose'
 import { DefectiveGoodsReportRepository } from './repositories/defective-goods-report.repository'
 import { DefectiveGoodsRepository } from './repositories/defective-goods.repository'
 

@@ -1,10 +1,11 @@
-import { UpsertEpcsMatchData } from '@modules/finished-goods/domain/types'
-import { COMMIT_UPSERT_EPC_MATCH_QUEUE } from '@modules/finished-goods/infrastructure/queues'
 import { InjectQueue } from '@nestjs/bullmq'
 import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
 import { Queue } from 'bullmq'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { randomUUID } from 'node:crypto'
+
+import { UpsertEpcsMatchData } from '@modules/finished-goods/domain/types'
+import { COMMIT_UPSERT_EPC_MATCH_QUEUE } from '@modules/finished-goods/infrastructure/queues'
 import { CommitUpsertEpcsMatchCommand } from './commit-upsert-epcs-match.command'
 
 @CommandHandler(CommitUpsertEpcsMatchCommand)
