@@ -359,6 +359,7 @@ describe('MO revision during inventory writes', () => {
 			findOne: jest.fn().mockResolvedValue(null)
 		}
 		const collection = {
+			findOne: jest.fn().mockResolvedValue(null),
 			find: () => ({ toArray: jest.fn().mockResolvedValue([{ inventory_closure_status: 'pending' }]) }),
 			updateMany
 		}
