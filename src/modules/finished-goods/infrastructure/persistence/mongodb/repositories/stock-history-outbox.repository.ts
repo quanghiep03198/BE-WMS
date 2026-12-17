@@ -42,6 +42,18 @@ end
 return 1
 `
 
+/**
+ * @author [quanghiep03198](https://github.com/quanghiep03198)
+ * @description
+ * Repository để quản lý các thao tác lưu trữ lịch sử tồn kho theo transaction ID.
+ * Cung cấp các phương thức để thêm mới và đánh dấu void các bản ghi lịch sử tồn kho.
+ * Sử dụng Redis để đảm bảo các thao tác trên danh sách lịch sử tồn kho được thực hiện theo transaction ID.
+ *
+ * **Vì sao cần repository này:**
+ * - Đảm bảo các thao tác trên lịch sử tồn kho được thực hiện theo transaction ID.
+ * - Tránh việc bỏ sót hoặc thực hiện trùng lặp các thao tác khi có nhiều worker cùng xử lý.
+ * - Quản lý thời hạn sống của các bản ghi lịch sử tồn kho để tránh lưu trữ lâu dài không cần thiết.
+ */
 @Injectable()
 export class StockHistoryOutboxRepository {
 	constructor(
@@ -49,6 +61,12 @@ export class StockHistoryOutboxRepository {
 		private readonly model: Model<StockHistoryOutbox>
 	) {}
 
+	/**
+	 * @description Thêm một giao dịch vào hàng đợi lịch sử tồn kho.
+	 * @param direction
+	 * @param transaction
+	 * @param session
+	 */
 	async enqueue<T extends StockHistoryDirection>(
 		direction: T,
 		transaction: IInoutboundTransaction<T>,
@@ -72,6 +90,12 @@ export class StockHistoryOutboxRepository {
 		)
 	}
 
+	/**
+	 * @description Đánh dấu một giao dịch trong hàng đợi lịch sử tồn kho là hủy (voided).
+	 * @param direction
+	 * @param transactionId
+	 * @param session
+	 */
 	async enqueueVoid(direction: StockHistoryDirection, transactionId: string, session: ClientSession): Promise<void> {
 		const now = new Date()
 		await this.model.updateOne(
@@ -86,7 +110,7 @@ export class StockHistoryOutboxRepository {
 
 	private historyDeadline(now: Date): Date {
 		const deadline = new Date(now)
-		deadline.setHours(23, 0, 0, 0)
+		deadline.setHours(23, 59, 59, 999)
 		if (deadline <= now) deadline.setDate(deadline.getDate() + 1)
 		return deadline
 	}
@@ -138,7 +162,6 @@ export class StockHistoryOutboxWorker {
 				await this.model.updateOne(revision, { $set: { nextAttemptAt: new Date(Date.now() + 5000) } })
 				return
 			}
-			// A concurrent rollback can replace the pending revision while this worker is sending it.
 			await this.model.deleteOne(revision)
 		}
 	}
