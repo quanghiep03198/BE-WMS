@@ -1,14 +1,8 @@
-import { Logger } from '@nestjs/common'
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
 import { InjectModel } from '@nestjs/mongoose'
 import { format } from 'date-fns'
-import Redis from 'ioredis'
-import isEqual from 'lodash/isEqual'
 import orderBy from 'lodash/orderBy'
-import pick from 'lodash/pick'
-import sortBy from 'lodash/sortBy'
 
-import { SuperJson } from '@common/utils'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { IDepartment } from '@modules/department/department.repository.interface'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
@@ -21,15 +15,12 @@ import {
 	FinishedGoodsEpcModel
 } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
 import { IStorageLocation } from '@modules/warehouse/domain/interfaces/storage-location.interface'
-import { InjectRedisClient } from '@redis/decorators'
 import { ISizeLedgerFluctuation } from '../../../ports/inventory-ledger.repository.port'
 import { IInoutboundTransaction, StockTxType } from '../../../types'
 import { GetCurrentStockTxQuery } from '../impl/get-current-stock-tx.query'
 
 @QueryHandler(GetCurrentStockTxQuery)
 export class GetCurrentStockTxHandler implements IQueryHandler<GetCurrentStockTxQuery> {
-	private readonly logger = new Logger(GetCurrentStockTxHandler.name)
-
 	constructor(
 		@InjectModel(FinishedGoodsEpc.name, DATA_WAREHOUSE_CONNECTION)
 		private readonly finishedGoodsEpcModel: FinishedGoodsEpcModel,
@@ -38,12 +29,27 @@ export class GetCurrentStockTxHandler implements IQueryHandler<GetCurrentStockTx
 	) {}
 
 	public async execute(): Promise<IInoutboundTransaction<'inbound'>[]> {
+		const currentStockTx = await this.dailyMoInventoryLedgerModel
+			.find({ date: format(new Date(), 'yyyy-MM-dd') })
+			.populate([
+				{
+					path: 'transaction_history.$*.assembly_line',
+					select: 'name'
+				},
+				{
+					path: 'transaction_history.$*.storage_location',
+					select: 'name'
+				}
+			])
+
+		if (currentStockTx.length === 0) return []
+
 		const from = new Date()
 		from.setHours(0, 0, 0, 0)
 		const to = new Date()
 		to.setHours(23, 59, 59, 999)
 
-		const persistedCurrentTx = await this.finishedGoodsEpcModel.aggregate<{
+		const persistedCurrentTx = await this.finishedGoodsEpcModel.aggregateWithDeleted<{
 			id: string
 			tx_type: StockTxType
 			mo_no: string
@@ -52,7 +58,6 @@ export class GetCurrentStockTxHandler implements IQueryHandler<GetCurrentStockTx
 			{
 				$match: {
 					scannable: true,
-					deleted: false,
 					status: { $in: [FinishedGoodsEpcStatus.IN_STOCK, FinishedGoodsEpcStatus.RECALLED] },
 					inbound_times: { $gte: 1 },
 					$or: [
@@ -101,14 +106,14 @@ export class GetCurrentStockTxHandler implements IQueryHandler<GetCurrentStockTx
 					},
 					total_recall_tx: {
 						$sum: {
-							$cond: [{ $eq: ['$status', 'recalled'] }, 1, 0]
+							$cond: [{ $eq: ['$status', FinishedGoodsEpcStatus.RECALLED] }, 1, 0]
 						}
 					},
 					total_return_tx: {
 						$sum: {
 							$cond: [
 								{
-									$and: [{ $eq: ['$status', 'instock'] }, { $gt: ['$inbound_times', 1] }]
+									$and: [{ $eq: ['$status', FinishedGoodsEpcStatus.IN_STOCK] }, { $gt: ['$inbound_times', 1] }]
 								},
 								1,
 								0
@@ -147,20 +152,7 @@ export class GetCurrentStockTxHandler implements IQueryHandler<GetCurrentStockTx
 			}
 		])
 
-		const dailyLedger = await this.dailyMoInventoryLedgerModel
-			.find({ date: format(new Date(), 'yyyy-MM-dd') })
-			.populate([
-				{
-					path: 'transaction_history.$*.assembly_line',
-					select: 'name'
-				},
-				{
-					path: 'transaction_history.$*.storage_location',
-					select: 'name'
-				}
-			])
-
-		const transactions = dailyLedger.flatMap((item) => {
+		const transactions = currentStockTx.flatMap((item) => {
 			const tx = item.transaction_history.entries().map(([id, tx]) => {
 				const persistedChanges = persistedCurrentTx.find((item) => item.id === id)?.changes
 
@@ -173,13 +165,7 @@ export class GetCurrentStockTxHandler implements IQueryHandler<GetCurrentStockTx
 					qty: tx.size_ledger
 						.values()
 						.reduce(
-							(sum, changes) =>
-								sum +
-								(tx.tx_type === 'stock_in'
-									? changes.stocked_in_qty + changes.total_return_tx
-									: tx.tx_type === 'recall'
-										? changes.total_recall_tx
-										: 0),
+							(sum, changes) => sum + changes.stocked_in_qty + changes.total_return_tx - changes.total_recall_tx,
 							0
 						),
 					tx_type: tx.tx_type,
