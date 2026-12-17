@@ -71,7 +71,6 @@ export class StockOutTransaction extends AggregateRoot {
 			throw new ExcessOutboundOrderException('Outbound order already excessed', { cause: excessedSizes })
 	}
 
-
 	/**
 	 * @description Kiểm tra xem tồn kho MO có đủ để xuất kho hay không.
 	 * @author [quanghiep03198](https://github.com/quanghiep03198)
