@@ -1,8 +1,8 @@
 import { defineConfig } from '@rspack/cli'
-import { type Configuration, type Plugins, rspack } from '@rspack/core'
-import path from 'path'
+import { rspack, type Configuration, type Plugins } from '@rspack/core'
 import { RunScriptWebpackPlugin } from 'run-script-webpack-plugin'
 import nodeExternals from 'webpack-node-externals'
+import path from 'path'
 
 export default defineConfig((): Configuration => {
 	const isDev = process.env.NODE_ENV !== 'production'
@@ -11,7 +11,8 @@ export default defineConfig((): Configuration => {
 		new rspack.CopyRspackPlugin({
 			patterns: [
 				{
-					from: path.resolve(import.meta.dirname, 'src/i18n'),
+					from: path.resolve(import.meta.dirname, 'src/i18n/**/*.json'),
+					context: path.resolve(import.meta.dirname, 'src/i18n'),
 					to: path.resolve(import.meta.dirname, 'dist/i18n')
 				}
 			]

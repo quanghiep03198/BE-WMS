@@ -1,3 +1,4 @@
+import { RequestMethod } from '@nestjs/common'
 import { registerAs } from '@nestjs/config'
 import { type Params } from 'nestjs-pino'
 
@@ -7,6 +8,7 @@ export const LOGGER_CONFIG_TOKEN = Symbol('logger')
 
 export default registerAs(LOGGER_CONFIG_TOKEN, (): Params => ({
 	renameContext: 'WMS-API',
+	forRoutes: [{ path: '/{*path}', method: RequestMethod.ALL }],
 	pinoHttp: {
 		name: 'WMS API',
 		customLevels: {

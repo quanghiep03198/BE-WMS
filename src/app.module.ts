@@ -13,10 +13,8 @@ import { ScheduleModule } from '@nestjs/schedule'
 import { ThrottlerModule } from '@nestjs/throttler'
 import { getDataSourceToken } from '@nestjs/typeorm'
 import { ClsModule } from 'nestjs-cls'
-import { AcceptLanguageResolver, HeaderResolver, I18nModule, QueryResolver } from 'nestjs-i18n'
 import { LoggerModule, Params } from 'nestjs-pino'
 
-// Schedule Tasks
 import { AllExceptionsFilter } from '@common/filters'
 import { BULLMQ_CONFIG_TOKEN, LOGGER_CONFIG_TOKEN } from '@configs/index'
 import { AppController } from './app.controller'
@@ -24,7 +22,6 @@ import {
 	AppConfig,
 	CACHE_CONFIG_TOKEN,
 	CDC_CONFIG_TOKEN,
-	I18N_CONFIG_TOKEN,
 	IApplicationConfigFactory,
 	THROTTLER_CONFIG_TOKEN
 } from './configs/index'
@@ -35,8 +32,8 @@ import {
 	DATA_SOURCE_SYSCLOUD,
 	DATA_WAREHOUSE_CONNECTION
 } from './databases/constants'
+import { I18nHttpModule } from './i18n/i18n-http.module'
 import { MetricsModule } from './metrics/metrics.module'
-// Feature modules
 import { AuthModule } from './modules/auth/auth.module'
 import { DefectiveGoodsModule } from './modules/defective-goods/defective-goods.module'
 import { DepartmentModule } from './modules/department/department.module'
@@ -114,16 +111,7 @@ import { ScheduleTasks } from './tasks'
 				})
 			]
 		}),
-		I18nModule.forRootAsync({
-			inject: [ConfigService],
-			useFactory: (configService: ConfigService<IApplicationConfigFactory>) =>
-				configService.getOrThrow(I18N_CONFIG_TOKEN),
-			resolvers: [
-				{ use: QueryResolver, options: ['lng'] },
-				new HeaderResolver(['X-Language']),
-				AcceptLanguageResolver
-			]
-		}),
+		I18nHttpModule,
 		CacheModule.registerAsync({
 			isGlobal: true,
 			inject: [ConfigService],

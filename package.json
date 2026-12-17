@@ -192,8 +192,8 @@
 			]
 		},
 		"transformIgnorePatterns": [
-			"node_modules/.pnpm/(?!(flat|nanoid)@)",
-			"node_modules/(?!.pnpm|flat|nanoid)"
+			"node_modules/.pnpm/(?!(flat|nanoid|path-to-regexp|cookie)@)",
+			"node_modules/(?!.pnpm|flat|nanoid|path-to-regexp|cookie)"
 		]
 	},
 	"lint-staged": {
