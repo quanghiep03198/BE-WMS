@@ -22,7 +22,7 @@ export class StockInTransaction extends AggregateRoot {
 
 	/**
 	 * @description Kiểm tra các EPC nhập kho so với tồn kho MO, sau đó phát sinh sự kiện StockedInEvent.
-	 * @author quanghiep03198
+	 * @author [quanghiep03198](https://github.com/quanghiep03198)
 	 * @returns {string} Mã giao dịch nhập kho
 	 * @throws {NoEligibleInStockEpcException} nếu không có EPC nào đủ điều kiện để nhập kho
 	 * @throws {ExcessInboundOrderException} nếu số lượng nhập kho vượt quá số lượng sản lượng quy định

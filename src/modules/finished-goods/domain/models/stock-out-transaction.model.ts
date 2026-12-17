@@ -21,6 +21,10 @@ type SizeShippedQty = { size_numcode: SizeNumber; shipped_out_qty: number }
 
 const MO_SIZE_KEY_SEPARATOR = '/'
 
+/**
+ * @description Đại diện cho một giao dịch xuất kho, kiểm tra tiến độ PO và tồn kho MO trước khi phát sinh sự kiện xuất kho.
+ * @author [quanghiep03198](https://github.com/quanghiep03198)
+ */
 export class StockOutTransaction extends AggregateRoot {
 	constructor(
 		private readonly id: string,
@@ -32,11 +36,11 @@ export class StockOutTransaction extends AggregateRoot {
 	}
 
 	/**
-	 * @description Validates the outgoing EPCs against the PO progress and MO inventories, then raises StockedOutEvent.
-	 * @author quanghiep03198
-	 * @returns the transaction id
-	 * @throws ExcessOutboundOrderException if any size would exceed the purchase order quantity
-	 * @throws InsufficientInventoryException if any MO/size has insufficient stock
+	 * @description Kiểm tra các EPC xuất kho so với tiến độ PO và tồn kho MO, sau đó phát sinh sự kiện StockedOutEvent.
+	 * @author [quanghiep03198](https://github.com/quanghiep03198)
+	 * @returns {string} Mã giao dịch xuất kho
+	 * @throws {ExcessOutboundOrderException} Nếu bất kỳ kích thước nào vượt quá tiến độ PO
+	 * @throws {InsufficientInventoryException} Nếu bất kỳ MO/kích thước nào có tồn kho không đủ
 	 */
 	public stockOut(): string {
 		this.assertNoExcessPurchaseOrder()
@@ -45,6 +49,11 @@ export class StockOutTransaction extends AggregateRoot {
 		return this.id
 	}
 
+	/**
+	 * @description Kiểm tra xem tiến độ PO có bị vượt quá hay không trước khi xuất kho.
+	 * @author [quanghiep03198](https://github.com/quanghiep03198)
+	 * @throws {ExcessOutboundOrderException} Nếu bất kỳ kích thước nào có số lượng xuất vướt quá số lượng đặt đơn của size trong PO
+	 */
 	private assertNoExcessPurchaseOrder(): void {
 		const shippedBySize = this.getShippedQtyBySize()
 
@@ -62,6 +71,12 @@ export class StockOutTransaction extends AggregateRoot {
 			throw new ExcessOutboundOrderException('Outbound order already excessed', { cause: excessedSizes })
 	}
 
+
+	/**
+	 * @description Kiểm tra xem tồn kho MO có đủ để xuất kho hay không.
+	 * @author [quanghiep03198](https://github.com/quanghiep03198)
+	 * @throws {InsufficientInventoryException} Nếu bất kỳ MO/kích thước nào có tồn kho không đủ
+	 */
 	private assertSufficientMoInventory(): void {
 		const invalidMoSizes: Array<{ mo_no: string; size_numcode: string; xf_deficit: number }> = []
 

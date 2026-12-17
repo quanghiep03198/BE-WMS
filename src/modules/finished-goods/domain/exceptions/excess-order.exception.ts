@@ -1,10 +1,10 @@
 /**
- * @author quanghiep03198
+ * @author [quanghiep03198](https://github.com/quanghiep03198)
  * @since 2026-08-14
  */
 
 /**
- * @author quanghiep03198
+ * @author [quanghiep03198](https://github.com/quanghiep03198)
  * @description Ngoại lệ được ném ra khi đơn hàng nhập hoặc xuất vượt quá giới hạn cho phép.
  */
 

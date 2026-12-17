@@ -1,5 +1,5 @@
 /**
- * @author quanghiep03198
+ * @author [quanghiep03198](https://github.com/quanghiep03198)
  * @since 2026-11-30
  */
 
