@@ -445,11 +445,15 @@ export class RFIDController {
 	})
 	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF)
 	async deleteScanningMo(
+		@Headers(CommonRequestHeader.RFID_READER_ID) deviceSerialNumber: string,
 		@Param('stockFlow') stockFlow: StockFlow,
 		@Param('manufacturingOrder') manufacturingOrder: string,
-		@Query('rescannable', new DefaultValuePipe(false), ParseBoolPipe) rescannable: boolean
+		@Query('rescannable', new DefaultValuePipe(false), ParseBoolPipe) rescannable: boolean,
+		@Query('previous_status') previousStatus?: FinishedGoodsEpcStatus | null
 	) {
-		return await this.commandBus.execute(new DeleteScanningMoCommand(stockFlow, manufacturingOrder, rescannable))
+		return await this.commandBus.execute(
+			new DeleteScanningMoCommand(stockFlow, manufacturingOrder, rescannable, previousStatus, deviceSerialNumber)
+		)
 	}
 
 	@RouteHandler({
