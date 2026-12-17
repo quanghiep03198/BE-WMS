@@ -40,6 +40,23 @@ describe('MO revision during inventory writes', () => {
 		)
 	})
 
+	it.each([
+		['instock', 'instock'],
+		[undefined, null]
+	])('filters inbound MO deletion by literal previous_status %s', async (previousStatus, expected) => {
+		const updateMany = jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(undefined) })
+
+		await new DeleteScanningMoHandler({ updateMany } as never).execute({
+			stockFlow: 'inbound',
+			manufacturingOrder: 'MO-1',
+			rescannable: false,
+			previousStatus,
+			deviceSerialNumber: 'SN-1'
+		})
+
+		expect(updateMany.mock.calls[0][0].previous_status).toEqual({ $eq: expected })
+	})
+
 	it('increments EPC and match revisions during the existing MO exchange write', async () => {
 		jest.spyOn(TransactionHost, 'getInstance').mockReturnValue({
 			withTransaction: (_propagation: unknown, _options: unknown, callback: () => unknown) => callback()
@@ -267,9 +284,7 @@ describe('MO revision during inventory writes', () => {
 			{} as never
 		)
 
-		await repository.stockOut('tx', 'PO-1', [
-			{ getStockKeepingUnit: () => 'EPC-1', getPurchaseOrder: () => 'PO-1' } as never
-		])
+		await repository.stockOut('tx', [{ getStockKeepingUnit: () => 'EPC-1', getPurchaseOrder: () => 'PO-1' } as never])
 
 		expect(bulkWrite.mock.calls[0][0][0].updateOne.update).toEqual(expect.objectContaining({ $inc: { revision: 1 } }))
 	})

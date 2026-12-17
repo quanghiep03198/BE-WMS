@@ -159,11 +159,11 @@ describe('StockTransactionMongoRepository concurrent stock flows with MongoDB', 
 
 		const results = await withStaleProgressSnapshot(firstEpc, secondEpc, (markFirstCommitted) => {
 			const firstRequest = stockTransactionRepository
-				.stockOut(id('XF'), po, [outboundEpc(firstEpc, moOne, po)])
+				.stockOut(id('XF'), [outboundEpc(firstEpc, moOne, po)])
 				.finally(markFirstCommitted)
 			return Promise.allSettled([
 				firstRequest,
-				stockTransactionRepository.stockOut(id('XF'), po, [outboundEpc(secondEpc, moTwo, po)])
+				stockTransactionRepository.stockOut(id('XF'), [outboundEpc(secondEpc, moTwo, po)])
 			])
 		})
 		const rejected = getRejectedResult(results)
@@ -268,9 +268,9 @@ describe('StockTransactionMongoRepository concurrent stock flows with MongoDB', 
 		await createMo(mo, { orderQty: 40, stockedInQty: 41, shippedOutQty: 40 })
 		await createPo(po, { orderQty: 60, shippedOutQty: 40 })
 		await createEpc(epc, mo, FinishedGoodsEpcStatus.SCANNING, 1, po)
-		await expect(
-			stockTransactionRepository.stockOut(id('XF'), po, [outboundEpc(epc, mo, po)])
-		).rejects.toBeInstanceOf(InsufficientInventoryException)
+		await expect(stockTransactionRepository.stockOut(id('XF'), [outboundEpc(epc, mo, po)])).rejects.toBeInstanceOf(
+			InsufficientInventoryException
+		)
 		expect((await purchaseOrderModel.findOne({ po }).lean()).shipping_progress['8'].shipped_out_qty).toBe(40)
 		expect(await dailyPoShippingProgressModel.countDocuments({ po })).toBe(0)
 		expect((await finishedGoodsEpcModel.findOne({ epc }).lean()).status).toBe(FinishedGoodsEpcStatus.SCANNING)
@@ -359,7 +359,7 @@ describe('StockTransactionMongoRepository concurrent stock flows with MongoDB', 
 		await createMo(outboundMo, { orderQty: 1, stockedInQty: 1 })
 		await createEpc(outboundEpcId, outboundMo, FinishedGoodsEpcStatus.SCANNING, 1, po)
 		await expect(
-			stockTransactionRepository.stockOut(id('XF'), po, [outboundEpc(outboundEpcId, outboundMo, po)])
+			stockTransactionRepository.stockOut(id('XF'), [outboundEpc(outboundEpcId, outboundMo, po)])
 		).rejects.toBeInstanceOf(ExcessOutboundOrderException)
 		expect(await purchaseOrderModel.countDocuments({ po })).toBe(0)
 		expect(

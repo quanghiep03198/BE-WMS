@@ -45,10 +45,13 @@ export class StockOutHandler implements ICommandHandler<StockOutCommand> {
 		)
 		const moInventories = await this.getManufacturingOrderInventories(manufacturingOrders)
 		const outboundProgress = await this.shippingProgressMongoRepository.getPoOutboundProgress(purchaseOrder)
+
 		const id = await this.transactionIdGenerator.nextId('stock_out')
 		const stockOutTransaction = new StockOutTransaction(id, pendingOutboundEpcs, moInventories, outboundProgress)
+
 		const transactionId = stockOutTransaction.stockOut()
-		await this.stockTransactionMongoRepository.stockOut(transactionId, purchaseOrder, pendingOutboundEpcs)
+		await this.stockTransactionMongoRepository.stockOut(transactionId, pendingOutboundEpcs)
+
 		this.eventPublisher.mergeObjectContext(stockOutTransaction)
 		stockOutTransaction.commit()
 	}

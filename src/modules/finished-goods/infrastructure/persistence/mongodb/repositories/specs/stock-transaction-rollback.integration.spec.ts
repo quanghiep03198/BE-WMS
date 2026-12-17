@@ -300,7 +300,7 @@ describe('StockTransactionMongoRepository rollback with MongoDB', () => {
 		await createPo(po, { orderQty: 1, shippedOutQty: 0 })
 		await createMo(moNo, { orderQty: 1, stockedInQty: 1, shippedOutQty: 0 })
 		await createEpc(epc, moNo, FinishedGoodsEpcStatus.SCANNING, 1, po)
-		await stockTransactionRepository.stockOut(transactionId, po, [outboundEpc(epc, moNo, po)])
+		await stockTransactionRepository.stockOut(transactionId, [outboundEpc(epc, moNo, po)])
 
 		const rolledBack = await stockTransactionRepository.rollbackOutboundTransaction(transactionId)
 		const repeatedRollback = await stockTransactionRepository.rollbackOutboundTransaction(transactionId)
