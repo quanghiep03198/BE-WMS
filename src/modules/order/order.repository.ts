@@ -155,13 +155,12 @@ export class OrderRepository implements IOrderRepository {
 										{ $ifNull: ['$ledger.v.total_return_tx', 0] }
 									]
 								},
-								{ $ifNull: ['$ledger.v.total_recall_tx', 0] }
-								// {
-								// 	$add: [
-								// 		{ $ifNull: ['$ledger.v.total_recall_tx', 0] },
-								// 		{ $ifNull: ['$ledger.v.shipped_out_qty', 0] }
-								// 	]
-								// }
+								{
+									$add: [
+										{ $ifNull: ['$ledger.v.total_recall_tx', 0] },
+										{ $ifNull: ['$ledger.v.shipped_out_qty', 0] }
+									]
+								}
 							]
 						}
 					}
