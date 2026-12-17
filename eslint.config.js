@@ -75,8 +75,7 @@ export default defineConfig(
 					tabWidth: 3,
 					semi: false,
 					printWidth: 120,
-					endOfLine: 'auto',
-					plugins: ['prettier-plugin-organize-imports']
+					endOfLine: 'auto'
 				}
 			]
 		}
