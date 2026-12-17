@@ -109,7 +109,7 @@ describe('StockTransactionMongoRepository rollback with MongoDB', () => {
 			shippingProgressRepository,
 			txHost,
 			new StockHistoryOutboxRepository(outboxModel),
-			{} as never
+			{}
 		)
 
 		await Promise.all([

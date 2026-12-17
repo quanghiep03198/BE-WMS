@@ -80,7 +80,7 @@ describe('StockTransactionMongoRepository concurrent stock flows with MongoDB', 
 			shippingProgressRepository,
 			txHost,
 			new StockHistoryOutboxRepository(outboxModel),
-			{} as never
+			{}
 		)
 
 		await Promise.all([

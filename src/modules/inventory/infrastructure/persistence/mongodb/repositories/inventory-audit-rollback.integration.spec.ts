@@ -43,7 +43,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 
 	beforeAll(async () => {
 		connection = await mongoose
-			.createConnection(uri!, {
+			.createConnection(uri, {
 				dbName: `inventory_rollback_${randomUUID().replaceAll('-', '')}_test`
 			})
 			.asPromise()

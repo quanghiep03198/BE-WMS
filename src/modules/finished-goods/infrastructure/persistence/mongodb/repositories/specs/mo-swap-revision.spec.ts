@@ -226,8 +226,8 @@ describe('MO revision during inventory writes', () => {
 			} as never,
 			{} as never,
 			{ tx: {} } as never,
-			{ enqueueVoid: jest.fn().mockResolvedValue(undefined) } as never,
-			{} as never
+			{ enqueueVoid: jest.fn().mockResolvedValue(undefined) },
+			{}
 		)
 
 		if (inbound) await repository.rollbackInboundTransaction('tx')
@@ -250,8 +250,8 @@ describe('MO revision during inventory writes', () => {
 			{ commitInventoryLedgerOnStockIn: jest.fn().mockResolvedValue({ mo_no: 'MO-1', size_ledger: {} }) } as never,
 			{} as never,
 			{ tx: {} } as never,
-			{ enqueue: jest.fn().mockResolvedValue(undefined) } as never,
-			{} as never
+			{ enqueue: jest.fn().mockResolvedValue(undefined) },
+			{}
 		)
 
 		await repository.stockIn('tx', [
@@ -280,8 +280,8 @@ describe('MO revision during inventory writes', () => {
 			{ commitInventoryLedgerOnStockOut: jest.fn().mockResolvedValue([]) } as never,
 			{ applyShippingProgressForStockOut: jest.fn().mockResolvedValue(undefined) } as never,
 			{ tx: {} } as never,
-			{ enqueue: jest.fn().mockResolvedValue(undefined) } as never,
-			{} as never
+			{ enqueue: jest.fn().mockResolvedValue(undefined) },
+			{}
 		)
 
 		await repository.stockOut('tx', [{ getStockKeepingUnit: () => 'EPC-1', getPurchaseOrder: () => 'PO-1' } as never])
@@ -299,8 +299,8 @@ describe('MO revision during inventory writes', () => {
 			{ commitInventoryLedgerOnRecall: jest.fn().mockResolvedValue({ mo_no: 'MO-1', size_ledger: {} }) } as never,
 			{} as never,
 			{ tx: {} } as never,
-			{ enqueue: jest.fn().mockResolvedValue(undefined) } as never,
-			{} as never
+			{ enqueue: jest.fn().mockResolvedValue(undefined) },
+			{}
 		)
 
 		await repository.recallFromStock('tx', [{ getStockKeepingUnit: () => 'EPC-1' } as never])
