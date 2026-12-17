@@ -85,6 +85,11 @@ Những điều **luôn phải đúng**. Mỗi quy tắc có mã để tham chi�
       <td>Chưa quét &amp; lưu nhập kho, thì không bao giờ được lưu xuất/ thu hồi kho</td>
       <td><a href='./domain/models/stock-out-transaction.model.ts#sym:stockOut'><code>stockOut</code></a> &amp; <a href='./domain/models/recall-transaction.model.ts#sym:recallFromStock'><code>recallFromStock</code></a></td>
     </tr>
+    <tr>
+      <td><code>BR-07</code></td>
+      <td>Lịch sử xuất chỉ hiển thị có thể đảo ngược khi giao dịch chưa void và EPC đã xuất còn khớp đầy đủ PO, MO, size và số lượng; kết quả chỉ là trạng thái tại thời điểm đọc, lệnh rollback vẫn kiểm tra lại.</td>
+      <td><a href='./application/queries/get-current-tx/handlers/get-current-shipping-tx.handler.ts'><code>GetCurrentShippingTxHandler</code></a></td>
+    </tr>
 
   </tbody>
 </table>
@@ -138,7 +143,7 @@ Các đường dẫn dưới đây lấy từ controller, chưa bao gồm global
 | PUT    | `/recall`                                 | Thu hồi EPC khỏi kho                      | 201             |
 | PUT    | `/stock-out`                              | Lưu xuất theo PO, MO và size              | 201             |
 | PATCH  | `/resolve-ineligible-restock-epcs`        | Xử lý EPC không đủ điều kiện nhập lại     | 201             |
-| GET    | `/transactions/:stockFlow`                | Đọc lịch sử giao dịch từ Redis projection | 200             |
+| GET    | `/transactions/:stockFlow`                | Đọc lịch sử giao dịch trong ngày          | 200             |
 | DELETE | `/transactions/:stockFlow/:transactionId` | Rollback giao dịch theo lịch sử MongoDB   | 204             |
 
 **Đổi MO / bổ sung thông tin EPC** — [MoExchangeController](./presentation/controllers/mo-exchange.controller.ts), prefix `/finished-goods`:
@@ -297,7 +302,7 @@ Phần này mô tả ba luồng nhập, thu hồi và xuất ở mục 7.1–7.3
 - **Bất biến theo từng MO/size:** lấy trần từ `manufacturing_orders.size_ledger.<size>.order_qty`, không bù số lượng giữa các size. Với `nhập_hiệu_lực = stocked_in_qty + total_return_tx - total_recall_tx` và `tồn = nhập_hiệu_lực - shipped_out_qty`, trạng thái sau ghi phải thỏa `0 <= shipped_out_qty <= nhập_hiệu_lực <= order_qty`. Size hoặc hạn mức thiếu/không hợp lệ bị từ chối. Ví dụ MO đặt size 05 là 60 và size 06 là 40 thì nhập 50/50 bị từ chối dù tổng bằng 100.
 - **Tính nguyên tử:** cập nhật EPC, MO, PO (khi xuất), ledger, audit và outbox sử dụng cùng MongoDB transaction/session. Một EPC, MO hoặc size không đạt guard thì toàn bộ thay đổi bị hủy, không lưu một phần của batch.
 - **Outbox sau commit:** [StockHistoryOutboxRepository và StockHistoryOutboxWorker](./infrastructure/persistence/mongodb/repositories/stock-history-outbox.repository.ts) ghi intent vào MongoDB trong transaction; worker đọc từ primary mỗi giây, tối đa 50 bản ghi/lượt, rồi dùng Redis Lua cập nhật `transactions:inbound` hoặc `transactions:outbound`. Lua chống trùng theo transaction ID và không để bản ghi cũ bỏ trạng thái `voided`; worker chỉ xóa intent đúng revision đã xử lý. Lỗi Redis được ghi log và lên lịch thử lại sau 5 giây; intent hết hạn vào mốc 23:00 kế tiếp theo giờ ứng dụng.
-- **MongoDB là nguồn có thẩm quyền:** transaction bị abort không tạo lịch sử Redis. Redis lỗi sau commit không đảo ngược kết quả nghiệp vụ đã lưu; rollback dựa vào lịch sử MongoDB và cờ `voided`, không dựa vào Redis. API đọc lịch sử `GET /finished-goods/transactions/:stockFlow` có thể thấy dữ liệu trễ; dùng `inbound` cho nhập/thu hồi, `outbound` cho xuất và poll lại thay vì gửi lại lệnh thay đổi tồn kho.
+- **MongoDB là nguồn có thẩm quyền:** transaction bị abort không tạo lịch sử Redis. Redis lỗi sau commit không đảo ngược kết quả nghiệp vụ đã lưu; rollback dựa vào lịch sử MongoDB và cờ `voided`, không dựa vào Redis. API `GET /finished-goods/transactions/outbound` đọc lịch sử xuất trong ngày từ MongoDB; cờ `reversible` là kết quả đối soát tại thời điểm đọc. Redis projection có thể cập nhật trễ; không gửi lại lệnh thay đổi tồn kho chỉ vì projection chưa đồng bộ.
 
 ### 7.5 Đổi lệnh sản xuất (`exchange-mo`)
 

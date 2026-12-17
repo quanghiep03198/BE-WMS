@@ -2,9 +2,7 @@ import { InjectTransactionHost, Transactional, TransactionHost } from '@nestjs-c
 import { TransactionalAdapterMongoose } from '@nestjs-cls/transactional-adapter-mongoose'
 import { Inject, Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
-import { format } from 'date-fns'
 import { AnyBulkWriteOperation, mongo, type MongooseBulkWriteOptions } from 'mongoose'
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { NoStockTransactionRolledbackException } from '@modules/finished-goods/application/exceptions/no-stock-transaction-rolledback.exception'
@@ -18,7 +16,6 @@ import { ElectronicProductCode } from '@modules/finished-goods/domain/value-obje
 import { FinishedGoodsEpc, FinishedGoodsEpcDocument, FinishedGoodsEpcModel } from '../schemas/finished-goods-epc.schema'
 import { InventoryLedgerRepository } from './inventory-ledger.repository'
 import { ShippingProgressMongoRepository } from './shipping-progress-mongo.repository'
-import { StockHistoryOutboxRepository } from './stock-history-outbox.repository'
 
 type RollbackEpc = {
 	epc: string
@@ -44,11 +41,7 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 		@Inject(SHIPPING_PROGRESS_REPOSITORY)
 		private readonly shippingProgressMongoRepository: ShippingProgressMongoRepository,
 		@InjectTransactionHost(DATA_WAREHOUSE_CONNECTION)
-		private readonly txHost: TransactionHost<TransactionalAdapterMongoose>,
-		private readonly stockHistoryOutboxRepository: StockHistoryOutboxRepository,
-
-		@InjectPinoLogger(StockTransactionMongoRepository.name)
-		private readonly logger: PinoLogger
+		private readonly txHost: TransactionHost<TransactionalAdapterMongoose>
 	) {}
 
 	@Transactional<TransactionalAdapterMongoose>(DATA_WAREHOUSE_CONNECTION)
@@ -144,35 +137,11 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 		if (epcUpdate.matchedCount !== pendingStockInEpcs.length)
 			throw new UpdateFinishedGoodsEpcsConflictException('One or more EPCs are no longer eligible for stock-in')
 
-		const balances = await this.inventoryLedgerMongoRepository.commitInventoryLedgerOnStockIn(
-			transactionId,
-			pendingStockInEpcs
-		)
-
-		await this.stockHistoryOutboxRepository.enqueue(
-			'inbound',
-			{
-				id: transactionId,
-				mo_no: balances.mo_no,
-				qty: Object.values(balances.size_ledger).reduce((sum, item) => {
-					const stockedInQty = item.stocked_in_qty || item.total_return_tx
-					return sum + stockedInQty
-				}, 0),
-				changes: balances.size_ledger,
-				tx_at: format(new Date(), 'yyyy-MM-dd HH:mm:ss'),
-				tx_type: 'stock_in',
-				voided: false
-			},
-			this.txHost.tx
-		)
+		await this.inventoryLedgerMongoRepository.commitInventoryLedgerOnStockIn(transactionId, pendingStockInEpcs)
 	}
 
 	@Transactional<TransactionalAdapterMongoose>(DATA_WAREHOUSE_CONNECTION)
-	public async stockOut(
-		transactionId: string,
-		purchaseOrder: string,
-		pendingShipOutEpcs: Array<ElectronicProductCode>
-	): Promise<void> {
+	public async stockOut(transactionId: string, pendingShipOutEpcs: Array<ElectronicProductCode>): Promise<void> {
 		const bulkWriteOperations: AnyBulkWriteOperation<FinishedGoodsEpcDocument>[] = pendingShipOutEpcs.map((epc) => ({
 			updateOne: {
 				filter: {
@@ -207,32 +176,6 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 
 		const balances = await this.inventoryLedgerMongoRepository.commitInventoryLedgerOnStockOut(pendingShipOutEpcs)
 		await this.shippingProgressMongoRepository.applyShippingProgressForStockOut(transactionId, balances)
-
-		await this.stockHistoryOutboxRepository.enqueue(
-			'outbound',
-			{
-				id: transactionId,
-				po: purchaseOrder,
-				qty: balances.reduce(
-					(sum, item) =>
-						sum + Object.values(item.size_ledger).reduce((subSum, curr) => subSum + curr.shipped_out_qty, 0),
-					0
-				),
-				changes: balances.map((item) => ({
-					mo_no: item.mo_no,
-					size_ledger: Object.fromEntries(
-						Object.entries(item.size_ledger).map(([size, fluctuation]) => [
-							size,
-							{ shipped_out_qty: fluctuation.shipped_out_qty }
-						])
-					)
-				})),
-				tx_at: format(new Date(), 'yyyy-MM-dd HH:mm:ss'),
-				tx_type: 'stock_out',
-				voided: false
-			},
-			this.txHost.tx
-		)
 	}
 
 	@Transactional<TransactionalAdapterMongoose>(DATA_WAREHOUSE_CONNECTION)
@@ -261,24 +204,7 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 		if (epcUpdate.matchedCount !== pendingRecallEpcs.length)
 			throw new UpdateFinishedGoodsEpcsConflictException('One or more EPCs are no longer eligible for recall')
 
-		const balances = await this.inventoryLedgerMongoRepository.commitInventoryLedgerOnRecall(
-			transactionId,
-			pendingRecallEpcs
-		)
-
-		await this.stockHistoryOutboxRepository.enqueue(
-			'inbound',
-			{
-				id: transactionId,
-				mo_no: balances.mo_no,
-				qty: Object.values(balances.size_ledger).reduce((sum, item) => sum + item.total_recall_tx, 0),
-				changes: balances.size_ledger,
-				tx_at: format(new Date(), 'yyyy-MM-dd HH:mm:ss'),
-				tx_type: 'recall',
-				voided: false
-			},
-			this.txHost.tx
-		)
+		await this.inventoryLedgerMongoRepository.commitInventoryLedgerOnRecall(transactionId, pendingRecallEpcs)
 	}
 
 	public async rollbackInboundTransaction(
@@ -361,7 +287,6 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 			throw new NoStockTransactionRolledbackException('Inbound EPCs changed before rollback could complete')
 
 		await this.inventoryLedgerMongoRepository.rollbackInboundFluctuation(transaction)
-		await this.stockHistoryOutboxRepository.enqueueVoid('inbound', transactionId, this.txHost.tx)
 		return epcs.map(({ epc, last_tx, status }) => ({ epc, last_tx, status }))
 	}
 
@@ -411,7 +336,6 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 			throw new NoStockTransactionRolledbackException('Outbound EPCs changed before rollback could complete')
 
 		await this.inventoryLedgerMongoRepository.rollbackOutboundFluctuation(transaction)
-		await this.stockHistoryOutboxRepository.enqueueVoid('outbound', transactionId, this.txHost.tx)
 		return epcs.map(({ epc, last_tx, status }) => ({ epc, last_tx, status }))
 	}
 

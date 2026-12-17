@@ -35,10 +35,6 @@ import { MoSwapUnitOfWorkRepository } from './infrastructure/persistence/mongodb
 import { MoSyncCdcReceiptRepository } from './infrastructure/persistence/mongodb/repositories/mo-sync-cdc-receipt.repository'
 import { MoSyncOutboxRepository } from './infrastructure/persistence/mongodb/repositories/mo-sync-outbox.repository'
 import { ShippingProgressMongoRepository } from './infrastructure/persistence/mongodb/repositories/shipping-progress-mongo.repository'
-import {
-	StockHistoryOutboxRepository,
-	StockHistoryOutboxWorker
-} from './infrastructure/persistence/mongodb/repositories/stock-history-outbox.repository'
 import { StockTransactionIdMongoGenerator } from './infrastructure/persistence/mongodb/repositories/stock-transaction-id-mongo.generator'
 import { StockTransactionMongoRepository } from './infrastructure/persistence/mongodb/repositories/stock-transaction-mongo.repository'
 import {
@@ -176,8 +172,6 @@ import { FinishedGoodsGateway } from './presentation/gateways/finished-goods.gat
 	],
 	controllers: FinishedGoodsControllers,
 	providers: [
-		StockHistoryOutboxRepository,
-		StockHistoryOutboxWorker,
 		MoSyncOutboxRepository,
 		MoSyncOutboxWorker,
 		MoSyncCdcRecovery,
