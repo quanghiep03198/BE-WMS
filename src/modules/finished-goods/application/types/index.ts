@@ -19,4 +19,5 @@ export interface IInoutboundTransaction<T extends StockFlow> {
 		? Array<{ mo_no: string; size_ledger: Record<string, Pick<ISizeLedgerFluctuation, 'shipped_out_qty'>> }>
 		: Record<string, Omit<ISizeLedgerFluctuation, 'shipped_out_qty'>>
 	voided: boolean
+	reversible: boolean
 }

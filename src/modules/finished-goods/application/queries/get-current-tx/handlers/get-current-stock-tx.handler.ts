@@ -1,15 +1,26 @@
+import { Logger } from '@nestjs/common'
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
 import { InjectModel } from '@nestjs/mongoose'
+import { format } from 'date-fns'
 import Redis from 'ioredis'
 import isEqual from 'lodash/isEqual'
+import orderBy from 'lodash/orderBy'
 import pick from 'lodash/pick'
+import sortBy from 'lodash/sortBy'
 
 import { SuperJson } from '@common/utils'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { IDepartment } from '@modules/department/department.repository.interface'
+import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
+import {
+	DailyMoInventoryLedger,
+	DailyMoInventoryLedgerModel
+} from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/daily-mo-inventory-ledger.schema'
 import {
 	FinishedGoodsEpc,
 	FinishedGoodsEpcModel
 } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
+import { IStorageLocation } from '@modules/warehouse/domain/interfaces/storage-location.interface'
 import { InjectRedisClient } from '@redis/decorators'
 import { ISizeLedgerFluctuation } from '../../../ports/inventory-ledger.repository.port'
 import { IInoutboundTransaction, StockTxType } from '../../../types'
@@ -17,14 +28,16 @@ import { GetCurrentStockTxQuery } from '../impl/get-current-stock-tx.query'
 
 @QueryHandler(GetCurrentStockTxQuery)
 export class GetCurrentStockTxHandler implements IQueryHandler<GetCurrentStockTxQuery> {
+	private readonly logger = new Logger(GetCurrentStockTxHandler.name)
+
 	constructor(
-		@InjectRedisClient() private readonly redisClient: Redis,
 		@InjectModel(FinishedGoodsEpc.name, DATA_WAREHOUSE_CONNECTION)
-		private readonly finishedGoodsEpcModel: FinishedGoodsEpcModel
+		private readonly finishedGoodsEpcModel: FinishedGoodsEpcModel,
+		@InjectModel(DailyMoInventoryLedger.name, DATA_WAREHOUSE_CONNECTION)
+		private readonly dailyMoInventoryLedgerModel: DailyMoInventoryLedgerModel
 	) {}
 
 	public async execute(): Promise<IInoutboundTransaction<'inbound'>[]> {
-		const currentStockTx = await this.redisClient.lrange(`transactions:inbound`, 0, -1)
 		const from = new Date()
 		from.setHours(0, 0, 0, 0)
 		const to = new Date()
@@ -34,24 +47,24 @@ export class GetCurrentStockTxHandler implements IQueryHandler<GetCurrentStockTx
 			id: string
 			tx_type: StockTxType
 			mo_no: string
-			changes: Record<string, ISizeLedgerFluctuation>
+			changes: Record<string, Omit<ISizeLedgerFluctuation, 'shipped_out_qty'>>
 		}>([
 			{
 				$match: {
 					scannable: true,
 					deleted: false,
-					status: { $in: ['instock', 'recalled'] },
+					status: { $in: [FinishedGoodsEpcStatus.IN_STOCK, FinishedGoodsEpcStatus.RECALLED] },
 					inbound_times: { $gte: 1 },
 					$or: [
 						{
-							status: 'instock',
+							status: FinishedGoodsEpcStatus.IN_STOCK,
 							inbound_at: {
 								$gte: from,
 								$lt: to
 							}
 						},
 						{
-							status: 'recalled',
+							status: FinishedGoodsEpcStatus.RECALLED,
 							recalled_at: {
 								$gte: from,
 								$lt: to
@@ -79,7 +92,7 @@ export class GetCurrentStockTxHandler implements IQueryHandler<GetCurrentStockTx
 						$sum: {
 							$cond: [
 								{
-									$and: [{ $eq: ['$status', 'instock'] }, { $eq: ['$inbound_times', 1] }]
+									$and: [{ $eq: ['$status', FinishedGoodsEpcStatus.IN_STOCK] }, { $eq: ['$inbound_times', 1] }]
 								},
 								1,
 								0
@@ -134,16 +147,59 @@ export class GetCurrentStockTxHandler implements IQueryHandler<GetCurrentStockTx
 			}
 		])
 
-		const persistedCurrentTxMap = new Map(persistedCurrentTx.map((item) => [item.id, item]))
+		const dailyLedger = await this.dailyMoInventoryLedgerModel
+			.find({ date: format(new Date(), 'yyyy-MM-dd') })
+			.populate([
+				{
+					path: 'transaction_history.$*.assembly_line',
+					select: 'name'
+				},
+				{
+					path: 'transaction_history.$*.storage_location',
+					select: 'name'
+				}
+			])
 
-		return currentStockTx.map((item) => {
-			const tx = SuperJson.parse<IInoutboundTransaction<'inbound'>>(item)
+		const transactions = dailyLedger.flatMap((item) => {
+			const tx = item.transaction_history.entries().map(([id, tx]) => {
+				const persistedChanges = persistedCurrentTx.find((item) => item.id === id)?.changes
 
-			const isConsistent =
-				persistedCurrentTxMap.has(tx.id) &&
-				isEqual(persistedCurrentTxMap.get(tx.id), pick(tx, ['id', 'tx_type', 'mo_no', 'changes']))
-
-			return { ...tx, reversible: isConsistent }
+				return {
+					id,
+					mo_no: item.mo_no,
+					tx_at: tx.time,
+					assembly_line: tx.assembly_line as IDepartment,
+					storage_location: tx.storage_location as IStorageLocation,
+					qty: tx.size_ledger
+						.values()
+						.reduce(
+							(sum, changes) =>
+								sum +
+								(tx.tx_type === 'stock_in'
+									? changes.stocked_in_qty + changes.total_return_tx
+									: tx.tx_type === 'recall'
+										? changes.total_recall_tx
+										: 0),
+							0
+						),
+					tx_type: tx.tx_type,
+					changes: Object.fromEntries(tx.size_ledger) as Record<string, ISizeLedgerFluctuation>,
+					voided: tx.voided,
+					reversible: !persistedChanges
+						? false
+						: !tx.voided &&
+							tx.size_ledger.entries().every(([size, changes]) => {
+								return (
+									changes.stocked_in_qty === persistedChanges[size].stocked_in_qty &&
+									changes.total_recall_tx === persistedChanges[size].total_recall_tx &&
+									changes.total_return_tx === persistedChanges[size].total_return_tx
+								)
+							})
+				} satisfies IInoutboundTransaction<'inbound'>
+			})
+			return tx.toArray()
 		})
+
+		return orderBy(transactions, (item) => item.tx_at, 'desc')
 	}
 }
