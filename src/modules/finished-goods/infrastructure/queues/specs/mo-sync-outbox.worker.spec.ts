@@ -148,9 +148,7 @@ describe('MO sync outbox worker', () => {
 		}
 		const runner = {
 			connect: jest.fn().mockResolvedValue(undefined),
-			query: jest.fn(async (sql: string, _params: unknown[] = []) =>
-				sql.includes('sp_getapplock') ? [{ result: 0 }] : []
-			),
+			query: jest.fn(async (sql: string) => (sql.includes('sp_getapplock') ? [{ result: 0 }] : [])),
 			startTransaction: jest.fn().mockResolvedValue(undefined),
 			commitTransaction: jest.fn().mockResolvedValue(undefined),
 			rollbackTransaction: jest.fn().mockResolvedValue(undefined),

@@ -392,7 +392,7 @@ describe('MO revision during inventory writes', () => {
 		)
 
 		const month = format(subMonths(new Date(), 1), 'yyyy-MM')
-		await repository.checkoutInventoryAudit(month, 'automatic')
+		await repository.persistCheckout(month, format(new Date(), 'yyyy-MM'), [], false)
 
 		expect(updateMany).toHaveBeenCalledWith(
 			expect.objectContaining({ year_month: month, inventory_closure_status: 'pending' }),
