@@ -133,8 +133,7 @@ export declare global {
 		}
 	}
 
-	// eslint-disable-next-line unused-imports/no-unused-vars
-	type FirstParameter<T> = T extends (first: infer FirstArgument, ...args: any[]) => infer T ? FirstArgument : never
+	type FirstParameter<T> = T extends (first: infer FirstArgument, ...args: any[]) => any ? FirstArgument : never
 
 	type ArrayElement<T> = T extends (infer U)[] ? U : T
 
