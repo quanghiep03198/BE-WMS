@@ -4,10 +4,17 @@ import { In, Repository } from 'typeorm'
 
 import { CdcEchoRegistryService } from '@databases/cdc/services/cdc-echo-registery.service'
 import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
-import { ISignatureStorage, SIGNATURE_STORAGE } from '../../../../application/ports/signature-storage.port'
-import { ITruckloadDeliveryAuditRepository } from '../../../../application/ports/truckload-delivery.rmdbs.repository.port'
-import { DISPATCH_ORDER_SIGNATURE_FIELDS } from '../../../../domain/constants'
-import { DispatchOrderProps } from '../../../../domain/models/dispatch-order.model'
+import {
+	ISignatureStorage,
+	SIGNATURE_STORAGE
+} from '@modules/truckload-delivery/application/ports/signature-storage.port'
+import { ITruckloadDeliveryAuditRepository } from '@modules/truckload-delivery/application/ports/truckload-delivery.rmdbs.repository.port'
+import { DISPATCH_ORDER_SIGNATURE_FIELDS } from '@modules/truckload-delivery/domain/constants'
+import { DispatchOrderProps } from '@modules/truckload-delivery/domain/models/dispatch-order.model'
+import {
+	getDeletedRowEchoKey,
+	TRUCKLOAD_DELIVERY_TABLE
+} from '@modules/truckload-delivery/infrastructure/cdc/truckload-delivery.cdc'
 import { TruckloadDeliveryEntity } from '../entities/truckload-delivery.entity'
 
 const getPackingIdFromSyncId = (dispatchOrder: string, syncId: string | null): string | undefined => {
@@ -38,14 +45,14 @@ export class TruckloadDeliveryAuditRepository implements ITruckloadDeliveryAudit
 		const desired = snapshot?.packing ?? []
 
 		if (!snapshot || desired.length === 0) {
-			// for (const row of existing) {
-			// 	await this.cdcEchoRegistry.registerOrigin(
-			// 		DATA_SOURCE_DATA_LAKE,
-			// 		'dbo',
-			// 		TRUCKLOAD_DELIVERY_TABLE,
-			// 		getDeletedRowEchoKey(dispatchOrder, row.po)
-			// 	)
-			// }
+			for (const row of existing) {
+				await this.cdcEchoRegistry.registerOrigin(
+					DATA_SOURCE_DATA_LAKE,
+					'dbo',
+					TRUCKLOAD_DELIVERY_TABLE,
+					getDeletedRowEchoKey(dispatchOrder, row.po)
+				)
+			}
 			if (existing.length > 0) await this.repository.delete({ dispatch_order: dispatchOrder })
 			return
 		}
