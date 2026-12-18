@@ -5,8 +5,11 @@ import { Connection, mongo, Types } from 'mongoose'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import { ISignatureStorage, StoredSignature } from '../../../../application/ports/signature-storage.port'
-import { SIGNATURE_BUCKET_NAME } from '../../../../domain/constants'
+import {
+	ISignatureStorage,
+	StoredSignature
+} from '@modules/truckload-delivery/application/ports/signature-storage.port'
+import { SIGNATURE_BUCKET_NAME } from '@modules/truckload-delivery/domain/constants'
 
 const DATA_URL_PATTERN = /^data:(image\/[\w.+-]+);base64,/
 const DEFAULT_CONTENT_TYPE = 'image/png'
