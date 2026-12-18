@@ -44,6 +44,8 @@ export default defineConfig(
 			'unused-imports': unusedImports
 		},
 		rules: {
+			'no-unused-vars': 'off',
+			'@typescript-eslint/no-unused-vars': 'off',
 			'@typescript-eslint/explicit-function-return-type': 'off',
 			'@typescript-eslint/explicit-module-boundary-types': 'off',
 			'@typescript-eslint/no-explicit-any': 'off',
@@ -56,6 +58,7 @@ export default defineConfig(
 			'@typescript-eslint/no-unnecessary-type-assertion': 'warn', // auto-fix: bỏ `as`/`!` thừa
 			'unused-imports/no-unused-imports': 'off',
 			'no-useless-escape': 'off',
+			'unused-imports/no-unused-imports': 'warn',
 			'unused-imports/no-unused-vars': [
 				'warn',
 				{
@@ -65,7 +68,6 @@ export default defineConfig(
 					argsIgnorePattern: '^_'
 				}
 			],
-
 			'prettier/prettier': [
 				'warn',
 				{
