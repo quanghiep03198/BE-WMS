@@ -8,7 +8,7 @@ entrypoints:
    - src/modules/finished-goods/presentation/controllers/index.ts
    - src/modules/finished-goods/presentation/gateways/finished-goods.gateway.ts
 depends_on: [InventoryModule, OrderModule, WarehouseModule, DepartmentModule, ThirdPartyApiModule]
-used_by: [<module-c>]
+used_by: [ThirdPartyApiModule, InventoryModule, OrderModule, StatisticModule]
 last_reviewed: 2026-12-07
 ---
 
@@ -137,14 +137,14 @@ Các đường dẫn dưới đây lấy từ controller, chưa bao gồm global
 
 **Lệnh tồn kho** — [StockController](./presentation/controllers/stock.controller.ts), prefix `/finished-goods`:
 
-| Method | Đường dẫn tương đối                       | Mục đích                                  | HTTP thành công |
-| ------ | ----------------------------------------- | ----------------------------------------- | --------------- |
-| PUT    | `/stock-in`                               | Lưu nhập kho cho EPC đủ điều kiện         | 201             |
-| PUT    | `/recall`                                 | Thu hồi EPC khỏi kho                      | 201             |
-| PUT    | `/stock-out`                              | Lưu xuất theo PO, MO và size              | 201             |
-| PATCH  | `/resolve-ineligible-restock-epcs`        | Xử lý EPC không đủ điều kiện nhập lại     | 201             |
-| GET    | `/transactions/:stockFlow`                | Đọc lịch sử giao dịch trong ngày          | 200             |
-| DELETE | `/transactions/:stockFlow/:transactionId` | Rollback giao dịch theo lịch sử MongoDB   | 204             |
+| Method | Đường dẫn tương đối                       | Mục đích                                | HTTP thành công |
+| ------ | ----------------------------------------- | --------------------------------------- | --------------- |
+| PUT    | `/stock-in`                               | Lưu nhập kho cho EPC đủ điều kiện       | 201             |
+| PUT    | `/recall`                                 | Thu hồi EPC khỏi kho                    | 201             |
+| PUT    | `/stock-out`                              | Lưu xuất theo PO, MO và size            | 201             |
+| PATCH  | `/resolve-ineligible-restock-epcs`        | Xử lý EPC không đủ điều kiện nhập lại   | 201             |
+| GET    | `/transactions/:stockFlow`                | Đọc lịch sử giao dịch trong ngày        | 200             |
+| DELETE | `/transactions/:stockFlow/:transactionId` | Rollback giao dịch theo lịch sử MongoDB | 204             |
 
 **Đổi MO / bổ sung thông tin EPC** — [MoExchangeController](./presentation/controllers/mo-exchange.controller.ts), prefix `/finished-goods`:
 
@@ -353,14 +353,6 @@ Các script migration ghi MO, EPC, match hoặc audit chỉ được chạy khi 
 - Ledger và bộ đếm theo MO/PO/size lưu sẵn tiến độ nghiệp vụ, giảm nhu cầu tổng hợp lại toàn bộ EPC cho mỗi lần kiểm tra tồn hoặc hạn mức. Đây là lựa chọn về mô hình dữ liệu và cách truy vấn, không phải khẳng định MongoDB luôn nhanh hơn MSSQL.
 - MSSQL vẫn phục vụ tích hợp và lưu dữ liệu RFID qua [FinishedGoodsAuditRepository](./infrastructure/persistence/mssql/repositories/finished-goods-audit.repository.ts). Phạm vi nguồn trạng thái có thẩm quyền ở đây là luồng tồn kho của module, không có nghĩa MongoDB thay thế nguồn dữ liệu nghiệp vụ của toàn bộ MES/ERP.
 - **Đánh đổi:** MongoDB transaction yêu cầu replica set; MongoDB và MSSQL không nằm trong một transaction chung. Đồng bộ qua [InoutboundSaga](./application/sagas/inoutbound.saga.ts) và các command/job liên quan có thể trễ hoặc lỗi độc lập; không được coi hai hệ thống luôn đồng nhất tức thời. Các kết luận về tải CPU, số bản ghi hoặc tốc độ truy vấn cần số liệu đo thực tế, không dùng làm giả định kiến trúc.
-
-### 9.3 Redis là projection lịch sử, không quyết định kết quả giao dịch
-
-- Redis cung cấp danh sách lịch sử nhập/xuất để đọc nhanh, nhưng không phải nguồn để xác định tồn kho hoặc giao dịch có được rollback hay không. Lịch sử MongoDB và cờ `voided` mới là căn cứ.
-- [Transactional outbox](./infrastructure/persistence/mongodb/repositories/stock-history-outbox.repository.ts) ghi intent cùng transaction nghiệp vụ; worker chỉ cập nhật Redis sau MongoDB commit. Cách này tránh lịch sử Redis của giao dịch bị abort và cho phép thử lại khi Redis lỗi mà không đảo ngược nghiệp vụ đã commit.
-- `mo_sync_outbox` lưu tuần tự intent exchange/upsert và receipt CDC; worker SQL giữ transaction-owned application lock đến SQL commit, ack/delete intent sau đó. Delivery at-least-once: SQL marker/guard làm replay idempotent, nhưng một head lỗi chặn intent sau và worker defer head để thử lại. Receipt CDC không hết hạn tự động và không được xóa tùy tiện.
-- Trước rollout, cần dừng các writer liên quan, drain/xác minh legacy BullMQ exchange/upsert queues cùng retry/failed jobs và triển khai writer có cùng revision/ordering protocol. Third-party hoặc writer không dùng lock/version có thể vượt ngoài bảo đảm này; không coi mock test là bằng chứng an toàn production.
-- **Đánh đổi và giới hạn:** lịch sử Redis nhất quán cuối cùng, có thể hiển thị trễ. Worker có thể gửi lại nên projection phải chống trùng và bảo vệ trạng thái `voided`. `StockHistoryOutbox` chỉ phục vụ Redis; đồng bộ MO/MSSQL dùng `mo_sync_outbox` với thứ tự, retry và điều kiện cutover riêng. Hai outbox không phải event store chung hay nhật ký replay vô thời hạn.
 
 ## 10. Hướng dẫn cho AI agent / người mới sửa module
 
