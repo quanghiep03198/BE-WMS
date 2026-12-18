@@ -1,4 +1,4 @@
-import { mergeRollbackInventory } from './inventory-audit-rollback-merge'
+import { mergeRollbackInventory } from '@modules/inventory/domain/models/inventory-audit-rollback-merge'
 
 it('preserves pre-rollback movements and applies newer adjustments without counting them twice', () => {
 	const result = mergeRollbackInventory(

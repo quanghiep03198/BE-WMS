@@ -8,9 +8,11 @@ import { FinishedGoodsModule } from '@modules/finished-goods/finished-goods.modu
 import { OrderModule } from '../order/order.module'
 import { InventoryAuditCommandHandlers } from './application/commands'
 import { INVENTORY_AUDIT_REPOSITORY } from './application/ports/inventory-audit.repository.port'
+import { INVENTORY_CLOSURE_REPOSITORY } from './application/ports/inventory-closure.repository.port'
 import { INVENTORY_RECONCILIATION_AUDIT_REPOSITORY } from './application/ports/inventory-reconciliation-audit.repository.port'
 import { PRODUCTION_INVENTORY_REPOSITORY } from './application/ports/production-inventory.repository.port'
 import { InventoryAuditQueryHandlers } from './application/queries'
+import { InventoryClosureService } from './application/services/inventory-closure.service'
 import { InventoryAuditEventHandlers } from './domain/events'
 import { InventoryAuditRepository } from './infrastructure/persistence/mongodb/repositories/inventory-audit.repository'
 import { ProductInventoryRepository } from './infrastructure/persistence/mongodb/repositories/product-inventory.repository'
@@ -57,6 +59,8 @@ import { InventoryController } from './presentation/controllers/inventory.contro
 	controllers: [InventoryController],
 	providers: [
 		{ provide: INVENTORY_AUDIT_REPOSITORY, useClass: InventoryAuditRepository },
+		{ provide: INVENTORY_CLOSURE_REPOSITORY, useExisting: INVENTORY_AUDIT_REPOSITORY },
+		InventoryClosureService,
 		{ provide: INVENTORY_RECONCILIATION_AUDIT_REPOSITORY, useClass: InventoryReconciliationAuditRepository },
 		{ provide: PRODUCTION_INVENTORY_REPOSITORY, useClass: ProductInventoryRepository },
 		InventoryAuditClosureScheduler,

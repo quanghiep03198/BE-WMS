@@ -7,12 +7,28 @@ export interface InventoryAuditSize {
 	supplemental_shipped_out_qty: number
 }
 
+export type InventoryAuditSizeWithNullableBeginning = Omit<InventoryAuditSize, 'beginning_inventory_qty'> & {
+	beginning_inventory_qty: number | null
+}
+
 export function mergeRollbackInventory(
 	recalculated: InventoryAuditSize,
 	snapshot: InventoryAuditSize,
 	changes: InventoryAuditSize,
 	edited: Partial<Record<'supplemental_stocked_in_qty' | 'supplemental_shipped_out_qty', boolean>>
-): InventoryAuditSize {
+): InventoryAuditSize
+export function mergeRollbackInventory(
+	recalculated: InventoryAuditSizeWithNullableBeginning,
+	snapshot: InventoryAuditSizeWithNullableBeginning,
+	changes: InventoryAuditSizeWithNullableBeginning,
+	edited: Partial<Record<'supplemental_stocked_in_qty' | 'supplemental_shipped_out_qty', boolean>>
+): InventoryAuditSizeWithNullableBeginning
+export function mergeRollbackInventory(
+	recalculated: InventoryAuditSizeWithNullableBeginning,
+	snapshot: InventoryAuditSizeWithNullableBeginning,
+	changes: InventoryAuditSizeWithNullableBeginning,
+	edited: Partial<Record<'supplemental_stocked_in_qty' | 'supplemental_shipped_out_qty', boolean>>
+): InventoryAuditSizeWithNullableBeginning {
 	return {
 		order_qty: recalculated.order_qty,
 		beginning_inventory_qty: recalculated.beginning_inventory_qty,

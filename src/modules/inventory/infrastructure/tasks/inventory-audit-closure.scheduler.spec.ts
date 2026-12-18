@@ -1,8 +1,8 @@
 import { Test } from '@nestjs/testing'
 import { getLoggerToken } from 'nestjs-pino'
 
+import { InventoryClosureService } from '../../application/services/inventory-closure.service'
 import { InventoryAuditClosureScheduler } from './inventory-audit-closure.scheduler'
-import { INVENTORY_AUDIT_REPOSITORY } from './ports/inventory-audit.repository.port'
 
 describe('InventoryAuditClosureScheduler', () => {
 	const repository = { runScheduledCheckout: jest.fn() }
@@ -14,7 +14,7 @@ describe('InventoryAuditClosureScheduler', () => {
 		const module = await Test.createTestingModule({
 			providers: [
 				InventoryAuditClosureScheduler,
-				{ provide: INVENTORY_AUDIT_REPOSITORY, useValue: repository },
+				{ provide: InventoryClosureService, useValue: repository },
 				{ provide: getLoggerToken(InventoryAuditClosureScheduler.name), useValue: logger }
 			]
 		}).compile()

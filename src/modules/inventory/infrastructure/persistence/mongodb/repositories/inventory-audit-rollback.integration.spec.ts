@@ -6,7 +6,19 @@ import mongoose from 'mongoose'
 import { randomUUID } from 'node:crypto'
 
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { InventoryClosureService } from '@modules/inventory/application/services/inventory-closure.service'
+import {
+	ClosureLockExpiredException,
+	DuplicatedCheckoutProcessException,
+	EarlierInventoryMonthPendingException,
+	InventoryNotEligibleForCheckoutException,
+	ManualCheckoutRequiresRollbackException,
+	NextInventoryMonthCompletedException,
+	RollbackNotAvailableException
+} from '@modules/inventory/domain/exceptions'
+import { CheckOutInventoryAuditModel } from '@modules/inventory/domain/models/checkout-inventory-audit.model'
 import * as closureSchedule from '@modules/inventory/domain/models/inventory-closure-schedule'
+import { InventoryAuditCheckoutPipelineBuilder } from '../builders/inventory-audit-checkout-pipeline.builder'
 import { MoInventoryAudit, MoInventoryAuditSchema } from '../schemas/inventory-audit.schema'
 import { guardInventoryAuditWrites } from './inventory-audit-write-guard'
 import { InventoryAuditRepository } from './inventory-audit.repository'
@@ -26,6 +38,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 	let connection: mongoose.Connection
 	let audits: mongoose.Model<any>
 	let repository: InventoryAuditRepository
+	let closure: InventoryClosureService
 	let txHost: TransactionHost<TransactionalAdapterMongoose>
 	const previous = format(subMonths(new Date(), 1), 'yyyy-MM')
 	const current = format(new Date(), 'yyyy-MM')
@@ -64,6 +77,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			connection.model('FinishedGoodsEpc') as never,
 			{} as never
 		)
+		closure = new InventoryClosureService(repository)
 	})
 
 	afterAll(async () => {
@@ -75,6 +89,8 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 		await audits.deleteMany({})
 		await connection.model('ManufacturingOrder').deleteMany({})
 		await connection.collection('manufacturing_orders').deleteMany({})
+		await connection.collection('daily_mo_inventory_ledger').deleteMany({})
+		await connection.collection('daily_po_shipping_progress').deleteMany({})
 		await connection.model('FinishedGoodsEpc').deleteMany({})
 		await connection.collection('inventory_audit_rollback_snapshot').deleteMany({})
 		await connection.collection('inventory_audit_control').deleteMany({})
@@ -83,6 +99,237 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 	})
 
 	afterEach(() => jest.clearAllMocks())
+
+	it('matches the original pipeline when calculating from raw checkout data', async () => {
+		const audit = { mo_no: 'MO-RAW', year_month: previous, inventory_closure_status: 'pending', size_ledger: ledger }
+		const order = { mo_no: 'MO-RAW', order_qty: 100, size_ledger: { '8': { shipped_out_qty: 5 } } }
+		const daily = {
+			mo_no: 'MO-RAW',
+			date: `${current}-01`,
+			size_ledger: { '8': { stocked_in_qty: 7, total_return_tx: 2, total_recall_tx: 1 } }
+		}
+		const before = { date: `${previous}-01`, shipping_progress: { 'MO-RAW': { '8': 2 } } }
+		const after = { date: `${current}-01`, shipping_progress: { 'MO-RAW': { '8': { shipped_out_qty: 4 } } } }
+		await audits.collection.insertOne(audit)
+		await connection.collection('manufacturing_orders').insertOne(order)
+		await connection.collection('daily_mo_inventory_ledger').insertOne(daily)
+		await connection.collection('daily_po_shipping_progress').insertMany([before, after])
+
+		const expected = await audits.collection
+			.aggregate(
+				InventoryAuditCheckoutPipelineBuilder.build({
+					checkoutMonth: previous,
+					nextMonth: current,
+					mergeOutput: false
+				})
+			)
+			.toArray()
+		const actual = CheckOutInventoryAuditModel.generateNextMonthRecords({
+			nextMonth: current,
+			includeCompletedOrders: false,
+			audits: [{ ...audit, inventory_closure_status: 'pending' }],
+			orders: [order],
+			dailyStock: [daily],
+			previousShipping: [before],
+			currentShipping: [after]
+		})
+		expect(actual).toEqual(expected)
+	})
+
+	it('checks out using raw inbound and shipping records, including MO names beginning with $', async () => {
+		jest
+			.mocked(closureSchedule.inventoryClosureNow)
+			.mockReturnValue(new Date(reviewDay.getFullYear(), reviewDay.getMonth(), 1, 12))
+		const mo = '$MO-RAW'
+		await audits.collection.insertOne({
+			mo_no: mo,
+			year_month: previous,
+			inventory_closure_status: 'pending',
+			size_ledger: ledger
+		})
+		await connection.collection('manufacturing_orders').insertOne({
+			mo_no: mo,
+			order_qty: 100,
+			size_ledger: { '8': { shipped_out_qty: 5 } }
+		})
+		await connection.collection('daily_mo_inventory_ledger').insertOne({
+			mo_no: mo,
+			date: `${current}-01`,
+			size_ledger: { '8': { stocked_in_qty: 7, total_return_tx: 2, total_recall_tx: 1 } }
+		})
+		await connection.collection('daily_po_shipping_progress').insertMany([
+			{ date: `${previous}-01`, shipping_progress: { [mo]: { '8': 2 } } },
+			{ date: `${current}-01`, shipping_progress: { [mo]: { '8': { shipped_out_qty: 4 } } } }
+		])
+
+		await closure.checkoutInventoryAudit(previous)
+		const result = await audits.collection.findOne({ mo_no: mo, year_month: current })
+		expect(result?.size_ledger['8']).toMatchObject({
+			beginning_inventory_qty: 15,
+			stocked_in_qty: 8,
+			shipped_out_qty: 4,
+			supplemental_stocked_in_qty: 0,
+			supplemental_shipped_out_qty: 0
+		})
+	})
+
+	it('matches the original pipeline when a daily ledger has no size data', async () => {
+		const audit = {
+			mo_no: 'MO-EMPTY',
+			year_month: previous,
+			inventory_closure_status: 'pending',
+			size_ledger: ledger
+		}
+		await audits.collection.insertOne(audit)
+		await connection.collection('daily_mo_inventory_ledger').insertOne({ mo_no: 'MO-EMPTY', date: `${current}-01` })
+		const expected = await audits.collection
+			.aggregate(
+				InventoryAuditCheckoutPipelineBuilder.build({
+					checkoutMonth: previous,
+					nextMonth: current,
+					mergeOutput: false
+				})
+			)
+			.toArray()
+		const actual = CheckOutInventoryAuditModel.generateNextMonthRecords({
+			nextMonth: current,
+			includeCompletedOrders: false,
+			audits: await repository.getClosureRecords(previous),
+			...(await repository.getCheckoutSources(previous, current, ['MO-EMPTY']))
+		})
+		expect(actual).toEqual(expected)
+	})
+
+	it('matches the original pipeline for a legacy audit with a missing quantity', async () => {
+		await audits.collection.insertOne({
+			mo_no: 'MO-LEGACY',
+			year_month: previous,
+			inventory_closure_status: 'pending',
+			size_ledger: { '8': { ...ledger['8'], supplemental_stocked_in_qty: null } }
+		})
+		const expected = await audits.collection
+			.aggregate(
+				InventoryAuditCheckoutPipelineBuilder.build({
+					checkoutMonth: previous,
+					nextMonth: current,
+					mergeOutput: false
+				})
+			)
+			.toArray()
+		const actual = CheckOutInventoryAuditModel.generateNextMonthRecords({
+			nextMonth: current,
+			includeCompletedOrders: false,
+			audits: await repository.getClosureRecords(previous),
+			...(await repository.getCheckoutSources(previous, current, ['MO-LEGACY']))
+		})
+		expect(actual).toEqual(expected)
+	})
+
+	it('preserves the original arithmetic ordering for fractional quantities', async () => {
+		await audits.collection.insertOne({
+			mo_no: 'MO-FRACTION',
+			year_month: previous,
+			inventory_closure_status: 'pending',
+			size_ledger: {
+				'8': {
+					order_qty: 10,
+					beginning_inventory_qty: 0.1,
+					stocked_in_qty: 0.2,
+					supplemental_stocked_in_qty: 0.3,
+					shipped_out_qty: 0.1,
+					supplemental_shipped_out_qty: 0.2
+				}
+			}
+		})
+		const expected = await audits.collection
+			.aggregate(
+				InventoryAuditCheckoutPipelineBuilder.build({
+					checkoutMonth: previous,
+					nextMonth: current,
+					mergeOutput: false
+				})
+			)
+			.toArray()
+		const actual = CheckOutInventoryAuditModel.generateNextMonthRecords({
+			nextMonth: current,
+			includeCompletedOrders: false,
+			audits: await repository.getClosureRecords(previous),
+			...(await repository.getCheckoutSources(previous, current, ['MO-FRACTION']))
+		})
+		expect(actual).toEqual(expected)
+	})
+
+	it('matches the original pipeline when daily movements have widely different magnitudes', async () => {
+		await audits.collection.insertOne({
+			mo_no: 'MO-PRECISION',
+			year_month: previous,
+			inventory_closure_status: 'pending',
+			size_ledger: ledger
+		})
+		await connection.collection('daily_mo_inventory_ledger').insertMany(
+			[1e16, 1, -1e16].map((qty, index) => ({
+				mo_no: 'MO-PRECISION',
+				date: `${current}-0${index + 1}`,
+				size_ledger: { '8': { stocked_in_qty: qty, total_return_tx: 0, total_recall_tx: 0 } }
+			}))
+		)
+		const expected = await audits.collection
+			.aggregate(
+				InventoryAuditCheckoutPipelineBuilder.build({
+					checkoutMonth: previous,
+					nextMonth: current,
+					mergeOutput: false
+				})
+			)
+			.toArray()
+		const actual = CheckOutInventoryAuditModel.generateNextMonthRecords({
+			nextMonth: current,
+			includeCompletedOrders: false,
+			audits: await repository.getClosureRecords(previous),
+			...(await repository.getCheckoutSources(previous, current, ['MO-PRECISION']))
+		})
+		expect(actual).toEqual(expected)
+	})
+
+	it('matches the original pipeline when summing fractional daily movements', async () => {
+		await audits.collection.insertOne({
+			mo_no: 'MO-DECIMALS',
+			year_month: previous,
+			inventory_closure_status: 'pending',
+			size_ledger: ledger
+		})
+		await connection.collection('daily_mo_inventory_ledger').insertMany(
+			[0.1, 0.2, 0.3].map((qty, index) => ({
+				mo_no: 'MO-DECIMALS',
+				date: `${current}-0${index + 1}`,
+				size_ledger: { '8': { stocked_in_qty: qty, total_return_tx: 0, total_recall_tx: 0 } }
+			}))
+		)
+		await connection.collection('daily_po_shipping_progress').insertMany(
+			[previous, current].flatMap((month) =>
+				[0.1, 0.2, 0.3].map((qty, index) => ({
+					date: `${month}-0${index + 1}`,
+					shipping_progress: { 'MO-DECIMALS': { '8': qty } }
+				}))
+			)
+		)
+		const expected = await audits.collection
+			.aggregate(
+				InventoryAuditCheckoutPipelineBuilder.build({
+					checkoutMonth: previous,
+					nextMonth: current,
+					mergeOutput: false
+				})
+			)
+			.toArray()
+		const actual = CheckOutInventoryAuditModel.generateNextMonthRecords({
+			nextMonth: current,
+			includeCompletedOrders: false,
+			audits: await repository.getClosureRecords(previous),
+			...(await repository.getCheckoutSources(previous, current, ['MO-DECIMALS']))
+		})
+		expect(actual).toEqual(expected)
+	})
 
 	it('reopens the previous month and removes current audit records on day two', async () => {
 		await audits.collection.insertMany([
@@ -96,7 +343,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			{ mo_no: 'MO-1', year_month: current, inventory_closure_status: 'pending', size_ledger: ledger }
 		])
 
-		await txHost.withTransaction(() => repository.rollbackCheckoutInventoryAudit(previous))
+		await txHost.withTransaction(() => closure.rollbackCheckoutInventoryAudit(previous))
 
 		expect((await audits.collection.findOne({ mo_no: 'MO-1', year_month: previous }))?.inventory_closure_status).toBe(
 			'pending'
@@ -120,8 +367,8 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			.mockReturnValue(new Date(reviewDay.getFullYear(), reviewDay.getMonth(), 3))
 
 		await expect(
-			txHost.withTransaction(() => repository.rollbackCheckoutInventoryAudit(previous))
-		).rejects.toBeInstanceOf(ConflictException)
+			txHost.withTransaction(() => closure.rollbackCheckoutInventoryAudit(previous))
+		).rejects.toBeInstanceOf(RollbackNotAvailableException)
 
 		expect((await audits.collection.findOne({ mo_no: 'MO-2', year_month: previous }))?.inventory_closure_status).toBe(
 			'completed'
@@ -140,7 +387,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			},
 			{ mo_no: 'MO-3', year_month: current, inventory_closure_status: 'pending', size_ledger: ledger }
 		])
-		await txHost.withTransaction(() => repository.rollbackCheckoutInventoryAudit(previous))
+		await txHost.withTransaction(() => closure.rollbackCheckoutInventoryAudit(previous))
 		await audits.collection.insertOne({
 			mo_no: 'MO-3',
 			year_month: current,
@@ -158,7 +405,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			supplemental_edit_fields: { '8': { supplemental_stocked_in_qty: true } }
 		})
 
-		await txHost.withTransaction(() => repository.checkoutInventoryAudit(previous))
+		await txHost.withTransaction(() => closure.checkoutInventoryAudit(previous))
 
 		const result = await audits.collection.findOne({ mo_no: 'MO-3', year_month: current })
 		expect(result?.inventory_closure_status).toBe('pending')
@@ -213,7 +460,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 				storage_locations: [location]
 			}
 		])
-		await txHost.withTransaction(() => repository.rollbackCheckoutInventoryAudit(previous))
+		await txHost.withTransaction(() => closure.rollbackCheckoutInventoryAudit(previous))
 
 		const report = await repository.getMonthlyInventoryAudit(current, ['MO-5'])
 		expect(report.values[0].total_stocked_in_qty).toBe(5)
@@ -226,7 +473,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 				new mongoose.Types.ObjectId()
 			)
 		)
-		await txHost.withTransaction(() => repository.checkoutInventoryAudit(previous))
+		await txHost.withTransaction(() => closure.checkoutInventoryAudit(previous))
 		const restored = await audits.collection.findOne({ mo_no: 'MO-5', year_month: current })
 		expect(restored?.size_ledger['8']).toMatchObject({
 			stocked_in_qty: 5,
@@ -249,8 +496,8 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 		])
 
 		const results = await Promise.allSettled([
-			txHost.withTransaction(() => repository.rollbackCheckoutInventoryAudit(previous)),
-			txHost.withTransaction(() => repository.rollbackCheckoutInventoryAudit(previous))
+			txHost.withTransaction(() => closure.rollbackCheckoutInventoryAudit(previous)),
+			txHost.withTransaction(() => closure.rollbackCheckoutInventoryAudit(previous))
 		])
 
 		expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1)
@@ -274,14 +521,14 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			},
 			{ mo_no: 'MO-7', year_month: current, inventory_closure_status: 'pending', size_ledger: ledger }
 		])
-		await txHost.withTransaction(() => repository.rollbackCheckoutInventoryAudit(previous))
+		await txHost.withTransaction(() => closure.rollbackCheckoutInventoryAudit(previous))
 		await audits.collection.updateOne(
 			{ mo_no: 'MO-7', year_month: previous },
 			{ $set: { inventory_closure_status: 'completed' } }
 		)
 
-		await expect(txHost.withTransaction(() => repository.checkoutInventoryAudit(previous))).rejects.toBeInstanceOf(
-			ConflictException
+		await expect(txHost.withTransaction(() => closure.checkoutInventoryAudit(previous))).rejects.toBeInstanceOf(
+			InventoryNotEligibleForCheckoutException
 		)
 		expect(
 			await connection.collection('inventory_audit_rollback_snapshot').countDocuments({ rollback_month: previous })
@@ -328,7 +575,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 		])
 
 		await Promise.all([
-			txHost.withTransaction(() => repository.rollbackCheckoutInventoryAudit(previous)),
+			txHost.withTransaction(() => closure.rollbackCheckoutInventoryAudit(previous)),
 			txHost.withTransaction(async () => {
 				const session = txHost.tx
 				await guardInventoryAuditWrites(connection, session, [current], ['MO-8'])
@@ -349,7 +596,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 				)
 			})
 		])
-		await txHost.withTransaction(() => repository.checkoutInventoryAudit(previous))
+		await txHost.withTransaction(() => closure.checkoutInventoryAudit(previous))
 
 		const restored = await audits.collection.findOne({ mo_no: 'MO-8', year_month: current })
 		expect(restored?.size_ledger['8'].stocked_in_qty).toBe(7)
@@ -372,15 +619,15 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 		])
 
 		await Promise.all([
-			repository.rollbackCheckoutInventoryAudit(previous),
+			closure.rollbackCheckoutInventoryAudit(previous),
 			txHost.withTransaction(() =>
 				repository.updateInventoryAuditFluctuation({
 					mo_no: 'MO-REAL-RACE',
-					size_ledger: { '8': { stocked_in_qty: 2, shipped_out_qty: 1 } }
+					size_ledger: { '8': { stocked_in_qty: 2, shipped_out_qty: 1, total_recall_tx: 0, total_return_tx: 0 } }
 				})
 			)
 		])
-		await repository.checkoutInventoryAudit(previous)
+		await closure.checkoutInventoryAudit(previous)
 
 		const restored = await audits.collection.findOne({ mo_no: 'MO-REAL-RACE', year_month: current })
 		expect(restored?.size_ledger['8']).toMatchObject({ stocked_in_qty: 7, shipped_out_qty: 2 })
@@ -400,11 +647,11 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 		])
 
 		await Promise.all([
-			repository.checkoutInventoryAudit(previous),
+			closure.checkoutInventoryAudit(previous),
 			txHost.withTransaction(() =>
 				repository.updateInventoryAuditFluctuation({
 					mo_no: 'MO-CHECKOUT-RACE',
-					size_ledger: { '8': { stocked_in_qty: 2, shipped_out_qty: 1 } }
+					size_ledger: { '8': { stocked_in_qty: 2, shipped_out_qty: 1, total_recall_tx: 0, total_return_tx: 0 } }
 				})
 			)
 		])
@@ -447,9 +694,9 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			},
 			{ mo_no: 'MO-9', year_month: current, inventory_closure_status: 'pending', size_ledger: ledger }
 		])
-		await txHost.withTransaction(() => repository.rollbackCheckoutInventoryAudit(previous))
+		await txHost.withTransaction(() => closure.rollbackCheckoutInventoryAudit(previous))
 
-		await txHost.withTransaction(() => repository.checkoutInventoryAudit(previous, 'automatic'))
+		await txHost.withTransaction(() => closure.checkoutInventoryAudit(previous, 'automatic'))
 		expect((await audits.collection.findOne({ mo_no: 'MO-9', year_month: previous }))?.inventory_closure_status).toBe(
 			'pending'
 		)
@@ -457,13 +704,13 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 		jest
 			.mocked(closureSchedule.inventoryClosureNow)
 			.mockReturnValue(new Date(reviewDay.getFullYear(), reviewDay.getMonth(), 3))
-		await txHost.withTransaction(() => repository.checkoutInventoryAudit(previous, 'automatic'))
+		await txHost.withTransaction(() => closure.checkoutInventoryAudit(previous, 'automatic'))
 		expect((await audits.collection.findOne({ mo_no: 'MO-9', year_month: previous }))?.inventory_closure_status).toBe(
 			'completed'
 		)
 		await expect(
-			txHost.withTransaction(() => repository.rollbackCheckoutInventoryAudit(previous))
-		).rejects.toBeInstanceOf(ConflictException)
+			txHost.withTransaction(() => closure.rollbackCheckoutInventoryAudit(previous))
+		).rejects.toBeInstanceOf(RollbackNotAvailableException)
 	})
 
 	it('allows another rollback after re-checkout during the review day', async () => {
@@ -477,14 +724,14 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			},
 			{ mo_no: 'MO-REPEAT', year_month: current, inventory_closure_status: 'pending', size_ledger: ledger }
 		])
-		await repository.rollbackCheckoutInventoryAudit(previous)
-		await repository.checkoutInventoryAudit(previous)
+		await closure.rollbackCheckoutInventoryAudit(previous)
+		await closure.checkoutInventoryAudit(previous)
 		expect((await repository.getMonthlyInventoryAudit(previous)).canRollback).toBe(true)
-		await repository.rollbackCheckoutInventoryAudit(previous)
+		await closure.rollbackCheckoutInventoryAudit(previous)
 		expect(
 			(await audits.collection.findOne({ mo_no: 'MO-REPEAT', year_month: previous }))?.inventory_closure_status
 		).toBe('pending')
-		await repository.checkoutInventoryAudit(previous)
+		await closure.checkoutInventoryAudit(previous)
 		expect(
 			(await audits.collection.findOne({ mo_no: 'MO-REPEAT', year_month: previous }))?.inventory_closure_status
 		).toBe('completed')
@@ -496,13 +743,15 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			{ mo_no: 'MO-10', year_month: current, inventory_closure_status: 'pending', size_ledger: ledger }
 		])
 
-		await expect(repository.checkoutInventoryAudit(previous)).rejects.toBeInstanceOf(ConflictException)
-		await repository.runScheduledCheckout()
+		await expect(closure.checkoutInventoryAudit(previous)).rejects.toBeInstanceOf(
+			ManualCheckoutRequiresRollbackException
+		)
+		await closure.runScheduledCheckout()
 		expect(
 			(await audits.collection.findOne({ mo_no: 'MO-10', year_month: previous }))?.inventory_closure_status
 		).toBe('completed')
-		await txHost.withTransaction(() => repository.rollbackCheckoutInventoryAudit(previous))
-		await repository.runScheduledCheckout()
+		await txHost.withTransaction(() => closure.rollbackCheckoutInventoryAudit(previous))
+		await closure.runScheduledCheckout()
 		expect(
 			(await audits.collection.findOne({ mo_no: 'MO-10', year_month: previous }))?.inventory_closure_status
 		).toBe('pending')
@@ -510,7 +759,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 		jest
 			.mocked(closureSchedule.inventoryClosureNow)
 			.mockReturnValue(new Date(reviewDay.getFullYear(), reviewDay.getMonth(), 3))
-		await repository.runScheduledCheckout()
+		await closure.runScheduledCheckout()
 		expect(
 			(await audits.collection.findOne({ mo_no: 'MO-10', year_month: previous }))?.inventory_closure_status
 		).toBe('completed')
@@ -537,7 +786,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			}
 		])
 
-		await repository.runScheduledCheckout()
+		await closure.runScheduledCheckout()
 
 		const records = await audits.collection.find({ mo_no: 'MO-CATCHUP' }).toArray()
 		const byMonth = new Map(records.map((record) => [record.year_month, record]))
@@ -567,7 +816,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			{ mo_no: 'MO-DAY-ONE', year_month: previous, inventory_closure_status: 'pending', size_ledger: ledger }
 		])
 
-		await repository.runScheduledCheckout()
+		await closure.runScheduledCheckout()
 
 		expect(
 			(await audits.collection.findOne({ mo_no: 'MO-DAY-ONE', year_month: oldest }))?.inventory_closure_status
@@ -592,7 +841,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			{ mo_no: 'MO-HISTORICAL', year_month: previous, inventory_closure_status: 'pending', size_ledger: ledger }
 		])
 
-		await repository.runScheduledCheckout()
+		await closure.runScheduledCheckout()
 
 		expect(
 			(await audits.collection.findOne({ mo_no: 'MO-HISTORICAL', year_month: previous }))?.size_ledger['8']
@@ -610,7 +859,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			{ mo_no: 'MO-STOP', year_month: previous, inventory_closure_status: 'completed', size_ledger: ledger }
 		])
 
-		await expect(repository.runScheduledCheckout()).rejects.toBeInstanceOf(ConflictException)
+		await expect(closure.runScheduledCheckout()).rejects.toBeInstanceOf(NextInventoryMonthCompletedException)
 		expect(
 			(await audits.collection.findOne({ mo_no: 'MO-STOP', year_month: oldest }))?.inventory_closure_status
 		).toBe('pending')
@@ -630,9 +879,9 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			},
 			{ mo_no: 'MO-ROLLBACK-GAP', year_month: current, inventory_closure_status: 'pending', size_ledger: ledger }
 		])
-		await repository.rollbackCheckoutInventoryAudit(previous)
+		await closure.rollbackCheckoutInventoryAudit(previous)
 
-		await repository.runScheduledCheckout()
+		await closure.runScheduledCheckout()
 
 		expect(
 			(await audits.collection.findOne({ mo_no: 'MO-ROLLBACK-GAP', year_month: oldest }))?.inventory_closure_status
@@ -643,7 +892,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 		jest
 			.mocked(closureSchedule.inventoryClosureNow)
 			.mockReturnValue(new Date(reviewDay.getFullYear(), reviewDay.getMonth(), 3))
-		await repository.runScheduledCheckout()
+		await closure.runScheduledCheckout()
 
 		expect(
 			(await audits.collection.findOne({ mo_no: 'MO-ROLLBACK-GAP', year_month: previous }))?.inventory_closure_status
@@ -664,7 +913,9 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			{ mo_no: 'MO-ORDER', year_month: previous, inventory_closure_status: 'pending', size_ledger: ledger }
 		])
 
-		await expect(repository.checkoutInventoryAudit(previous)).rejects.toBeInstanceOf(ConflictException)
+		await expect(closure.checkoutInventoryAudit(previous)).rejects.toBeInstanceOf(
+			EarlierInventoryMonthPendingException
+		)
 		expect(
 			(await audits.collection.findOne({ mo_no: 'MO-ORDER', year_month: previous }))?.inventory_closure_status
 		).toBe('pending')
@@ -695,15 +946,15 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			await blocked
 			await actual.guardInventoryAuditWrites(...args)
 		})
-		const first = repository.rollbackCheckoutInventoryAudit(previous)
+		const first = closure.rollbackCheckoutInventoryAudit(previous)
 		await ready
 		let second: Promise<unknown> | undefined
 		try {
 			expect((await repository.getMonthlyInventoryAudit(previous)).canRollback).toBe(false)
 			second =
 				action === 'checkout'
-					? repository.checkoutInventoryAudit(previous)
-					: repository.rollbackCheckoutInventoryAudit(previous)
+					? closure.checkoutInventoryAudit(previous)
+					: closure.rollbackCheckoutInventoryAudit(previous)
 			const outcome = await Promise.race([
 				second.then(
 					() => 'fulfilled',
@@ -711,7 +962,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 				),
 				new Promise<string>((resolve) => setTimeout(() => resolve('timed out'), 1000))
 			])
-			expect(outcome).toBeInstanceOf(ConflictException)
+			expect(outcome).toBeInstanceOf(DuplicatedCheckoutProcessException)
 		} finally {
 			unblock()
 			await first
@@ -744,14 +995,17 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			await blocked
 			await actual.guardInventoryAuditWrites(...args)
 		})
-		const operation = repository.rollbackCheckoutInventoryAudit(previous)
+		const operation = closure.rollbackCheckoutInventoryAudit(previous)
 		await ready
 		await connection
 			.collection('inventory_audit_operation_lock')
-			.updateOne({ _id: 'checkout' }, { $set: { owner: 'new-owner', expires_at: new Date(Date.now() + 300_000) } })
+			.updateOne(
+				{ _id: 'checkout' as any },
+				{ $set: { owner: 'new-owner', expires_at: new Date(Date.now() + 300_000) } }
+			)
 		unblock()
 
-		await expect(operation).rejects.toBeInstanceOf(ConflictException)
+		await expect(operation).rejects.toBeInstanceOf(ClosureLockExpiredException)
 		expect(
 			(await audits.collection.findOne({ mo_no: 'MO-12', year_month: previous }))?.inventory_closure_status
 		).toBe('completed')

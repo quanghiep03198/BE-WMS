@@ -23,12 +23,6 @@ export interface IInventoryAuditRepository {
 		>,
 		updatedBy: TObjectId
 	): Promise<void>
-
-	checkoutInventoryAudit(month: string, mode?: 'manual' | 'automatic'): Promise<any[]>
-
-	rollbackCheckoutInventoryAudit(month: string): Promise<void>
-
-	runScheduledCheckout(): Promise<void>
 }
 
 export const INVENTORY_AUDIT_REPOSITORY = Symbol('IInventoryAuditRepository')
