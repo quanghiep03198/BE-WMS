@@ -13,7 +13,10 @@
 		"**/i18n.generated.ts": true,
 		"pnpm-lock.yaml": true
 	},
-	"editor.codeActionsOnSave": { "source.organizeImports": "explicit" },
+	"editor.codeActionsOnSave": {
+		"source.organizeImports": "explicit",
+		"source.fixAll.eslint": "explicit"
+	},
 	"[yaml]": {
 		"editor.defaultFormatter": "redhat.vscode-yaml"
 	},
