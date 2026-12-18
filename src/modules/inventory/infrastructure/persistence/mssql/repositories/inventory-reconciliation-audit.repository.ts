@@ -42,6 +42,8 @@ export class InventoryReconciliationAuditRepository implements IInventoryReconci
 		} catch (error) {
 			await queryRunner.rollbackTransaction()
 			throw error
+		} finally {
+			await queryRunner.release()
 		}
 	}
 
