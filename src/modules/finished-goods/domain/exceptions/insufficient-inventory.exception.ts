@@ -9,7 +9,7 @@
 export class InsufficientInventoryException extends Error {
 	constructor(message = 'Insufficient inventory', options?: ErrorOptions) {
 		super(message, options)
-		this.name = 'InsufficientInventoryException'
+		this.name = InsufficientInventoryException.name
 		Object.setPrototypeOf(this, new.target.prototype)
 	}
 }

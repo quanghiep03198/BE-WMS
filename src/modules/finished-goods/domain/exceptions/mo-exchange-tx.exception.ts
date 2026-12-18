@@ -4,7 +4,7 @@
 export class NoExchangableEpcException extends Error {
 	constructor(message = 'No exchangeable EPC found', options?: ErrorOptions) {
 		super(message, options)
-		this.name = 'NoExchangableEpcException'
+		this.name = NoExchangableEpcException.name
 		Object.setPrototypeOf(this, new.target.prototype)
 	}
 }
@@ -15,7 +15,7 @@ export class NoExchangableEpcException extends Error {
 export class NoExchangableMoException extends Error {
 	constructor(message = 'No exchangeable Manufacturing Order found', options?: ErrorOptions) {
 		super(message, options)
-		this.name = 'NoExchangableMoException'
+		this.name = NoExchangableMoException.name
 		Object.setPrototypeOf(this, new.target.prototype)
 	}
 }
@@ -26,7 +26,7 @@ export class NoExchangableMoException extends Error {
 export class MismatchingMoSpecsException extends Error {
 	constructor(message = "Manufacturing order's specs mismatch", options?: ErrorOptions) {
 		super(message, options)
-		this.name = 'MismatchingMoSpecsException'
+		this.name = MismatchingMoSpecsException.name
 		Object.setPrototypeOf(this, new.target.prototype)
 	}
 }
@@ -37,7 +37,7 @@ export class MismatchingMoSpecsException extends Error {
 export class MismatchingSizeNumberException extends Error {
 	constructor(message = 'Size number mismatch', options?: ErrorOptions) {
 		super(message, options)
-		this.name = 'MismatchingSizeNumberException'
+		this.name = MismatchingSizeNumberException.name
 		Object.setPrototypeOf(this, new.target.prototype)
 	}
 }

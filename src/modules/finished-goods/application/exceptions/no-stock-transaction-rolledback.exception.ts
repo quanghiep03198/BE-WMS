@@ -9,7 +9,7 @@
 export class NoStockTransactionRolledbackException extends Error {
 	constructor(message: string = 'Stock transaction was not rolled back') {
 		super(message)
-		this.name = 'NoStockTransactionRolledbackException'
+		this.name = NoStockTransactionRolledbackException.name
 		Object.setPrototypeOf(this, new.target.prototype)
 	}
 }
