@@ -67,7 +67,7 @@ export class WarehouseRepository extends BaseMongoRepository<WarehouseDocument> 
 		payload: UpdateWarehouseDTO
 	): Promise<{ prev: IWarehouse; update: IWarehouse }> {
 		const existed = await this.warehouseModel.findOne({ name: payload.name })
-		if (existed && existed.name === payload.name && existed._id.toString() !== id.toString())
+		if (existed?.name === payload.name && existed._id.toString() !== id.toString())
 			throw new ConflictException(
 				this.i18nService.t('warehouse.errors.warehouse_name_conflict', { lang: I18nContext.current()?.lang })
 			)
