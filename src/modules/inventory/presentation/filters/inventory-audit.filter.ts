@@ -8,9 +8,19 @@ import { ResponseBody } from '@common/helpers'
 import { I18nTranslations } from '@generated/i18n.generated'
 import {
 	AlreadyCheckedOutException,
+	CheckoutNotRollbackableException,
 	CheckoutTimeNotElapsedException,
+	ClosureLockExpiredException,
+	EarlierInventoryMonthPendingException,
+	EarlierRollbackUnresolvedException,
+	InventoryNotEligibleForCheckoutException,
+	ManualCheckoutRequiresRollbackException,
+	NextInventoryMonthCompletedException,
+	RollbackNotAvailableException,
 	SupplementalQtyExcessException
 } from '@modules/inventory/domain/exceptions'
+import { CheckoutNotAvailableException } from '@modules/inventory/domain/exceptions/checkout-not-available.exception'
+import { DuplicatedCheckoutProcessException } from '@modules/inventory/domain/exceptions/duplicated-checkout-process.exception'
 
 @Catch()
 export class InventoryAuditExceptionFilter implements ExceptionFilter {
@@ -27,59 +37,117 @@ export class InventoryAuditExceptionFilter implements ExceptionFilter {
 
 		const ctx = host.switchToHttp()
 
-		let message: string = i18n.t('common.internal_server_error', { lang: i18n.lang }),
-			statusCode: HttpStatus = HttpStatus.INTERNAL_SERVER_ERROR,
-			cause: unknown = undefined
+		const response = {
+			message: exception instanceof Error ? exception.message : 'Internal server error',
+			statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
+			stack: exception instanceof Error ? exception.stack : undefined,
+			cause: exception instanceof Error ? (exception as Error & { cause?: unknown }).cause : undefined,
+			path: httpAdapter.getRequestUrl(ctx.getRequest()),
+			timestamp: new Date().toISOString()
+		}
 
 		switch (true) {
 			case exception instanceof HttpException: {
-				message = exception.message
-				statusCode = exception.getStatus()
-				cause = exception.cause
+				response.message = exception.message
+				response.statusCode = exception.getStatus()
+				response.cause = exception.cause
 				break
 			}
 			case exception instanceof CheckoutTimeNotElapsedException: {
-				message = i18n.t('inventory.exceptions.time_not_elapsed', { lang: i18n.lang })
-				statusCode = HttpStatus.BAD_REQUEST
-				cause = exception.cause
-
+				response.message = i18n.t('inventory.exceptions.time_not_elapsed', { lang: i18n.lang })
+				response.statusCode = HttpStatus.BAD_REQUEST
+				response.cause = exception.cause
+				break
+			}
+			case exception instanceof CheckoutNotAvailableException: {
+				response.message = i18n.t('inventory.exceptions.checkout_not_available', { lang: i18n.lang })
+				response.statusCode = HttpStatus.BAD_REQUEST
+				response.cause = exception.cause
 				break
 			}
 			case exception instanceof AlreadyCheckedOutException: {
-				message = i18n.t('inventory.exceptions.already_checkout', { lang: i18n.lang })
-				statusCode = HttpStatus.CONFLICT
-				cause = exception.cause
+				response.message = i18n.t('inventory.exceptions.already_checkout', { lang: i18n.lang })
+				response.statusCode = HttpStatus.CONFLICT
+				response.cause = exception.cause
+				break
+			}
+			case exception instanceof DuplicatedCheckoutProcessException: {
+				response.message = i18n.t('inventory.exceptions.duplicate_checkout_process', { lang: i18n.lang })
+				response.statusCode = HttpStatus.CONFLICT
+				response.cause = exception.cause
+				break
+			}
+			case exception instanceof RollbackNotAvailableException: {
+				response.message = i18n.t('inventory.exceptions.rollback_not_available', { lang: i18n.lang })
+				response.statusCode = HttpStatus.CONFLICT
+				response.cause = exception.cause
+				break
+			}
+			case exception instanceof CheckoutNotRollbackableException: {
+				response.message = i18n.t('inventory.exceptions.checkout_not_rollbackable', { lang: i18n.lang })
+				response.statusCode = HttpStatus.CONFLICT
+				response.cause = exception.cause
+				break
+			}
+			case exception instanceof EarlierRollbackUnresolvedException: {
+				response.message = i18n.t('inventory.exceptions.earlier_rollback_unresolved', { lang: i18n.lang })
+				response.statusCode = HttpStatus.CONFLICT
+				response.cause = exception.cause
+				break
+			}
+			case exception instanceof ManualCheckoutRequiresRollbackException: {
+				response.message = i18n.t('inventory.exceptions.manual_checkout_requires_rollback', { lang: i18n.lang })
+				response.statusCode = HttpStatus.CONFLICT
+				response.cause = exception.cause
+				break
+			}
+			case exception instanceof EarlierInventoryMonthPendingException: {
+				response.message = i18n.t('inventory.exceptions.earlier_inventory_month_pending', { lang: i18n.lang })
+				response.statusCode = HttpStatus.CONFLICT
+				response.cause = exception.cause
+				break
+			}
+			case exception instanceof InventoryNotEligibleForCheckoutException: {
+				response.message = i18n.t('inventory.exceptions.inventory_not_eligible_for_checkout', { lang: i18n.lang })
+				response.statusCode = HttpStatus.CONFLICT
+				response.cause = exception.cause
+				break
+			}
+			case exception instanceof NextInventoryMonthCompletedException: {
+				response.message = i18n.t('inventory.exceptions.next_inventory_month_completed', {
+					lang: i18n.lang,
+					args: { month: exception.month, nextMonth: exception.nextMonth }
+				})
+				response.statusCode = HttpStatus.CONFLICT
+				break
+			}
+			case exception instanceof ClosureLockExpiredException: {
+				response.message = i18n.t('inventory.exceptions.closure_lock_expired', { lang: i18n.lang })
+				response.statusCode = HttpStatus.CONFLICT
 				break
 			}
 			case exception instanceof SupplementalQtyExcessException: {
-				message = i18n.t('inventory.exceptions.supplemental_qty_excess', { lang: i18n.lang })
-				statusCode = HttpStatus.BAD_REQUEST
-				cause = exception.cause
+				response.message = i18n.t('inventory.exceptions.supplemental_qty_excess', { lang: i18n.lang })
+				response.statusCode = HttpStatus.BAD_REQUEST
+				response.cause = exception.cause
 				break
 			}
 			case exception instanceof TokenExpiredError: {
-				message = i18n.t('common.unauthorized', { lang: i18n.lang })
-				statusCode = HttpStatus.UNAUTHORIZED
-				cause = exception.cause
+				response.message = i18n.t('common.unauthorized', { lang: i18n.lang })
+				response.statusCode = HttpStatus.UNAUTHORIZED
+				response.cause = exception.cause
 				break
 			}
 			default:
 				break
 		}
 
-		const responseBody = new ResponseBody({
-			message: message,
-			statusCode: statusCode,
-			stack: exception instanceof Error ? exception.stack : undefined,
-			cause: exception instanceof Error ? (exception as Error & { cause?: unknown }).cause : undefined,
-			timestamp: new Date().toISOString(),
-			path: httpAdapter.getRequestUrl(ctx.getRequest())
-		})
+		const responseBody = new ResponseBody(response)
 
-		if (statusCode === HttpStatus.INTERNAL_SERVER_ERROR) {
+		if (response.statusCode === HttpStatus.INTERNAL_SERVER_ERROR) {
 			this.logger.error({ exception, responseBody }, 'Inventory audit exception occurred')
 		}
 
-		httpAdapter.reply(ctx.getResponse(), responseBody, statusCode)
+		httpAdapter.reply(ctx.getResponse(), responseBody, response.statusCode)
 	}
 }
