@@ -51,8 +51,6 @@ import { WarehouseController } from './presentation/controllers/warehouse.contro
 		RmdbsStorageLocationRepository,
 		WarehouseCdcHandler,
 		StorageLocationCdcHandler
-
-		// StorageLocationSubscriber
 	],
 	exports: [STORAGE_LOCATION_REPOSITORY]
 })
