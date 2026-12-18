@@ -2041,8 +2041,8 @@
 		"list": [
 			{
 				"current": {
-					"text": ["10.30.146.60:3001"],
-					"value": ["10.30.146.60:3001"]
+					"text": ["127.0.0.1:3001"],
+					"value": ["127.0.0.1:3001"]
 				},
 				"datasource": "{{dataSourceId}}",
 				"definition": "label_values(nodejs_version_info, instance)",
@@ -2086,7 +2086,7 @@
 	"timepicker": {},
 	"timezone": "",
 	"title": "Backend WMS",
-	"uid": "PTSqcpJWk",
+	"uid": "{{dashboardUid}}",
 	"version": 5,
 	"weekStart": ""
 }
