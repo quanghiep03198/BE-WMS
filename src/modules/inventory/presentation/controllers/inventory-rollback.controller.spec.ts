@@ -9,6 +9,18 @@ import { getLoggerToken, PinoLogger } from 'nestjs-pino'
 
 import { UserRole } from '@modules/user/domain/constants'
 import { RollbackCheckoutInventoryAuditCommand } from '../../application/commands/rollback-checkout-inventory-audit/rollback-checkout-inventory-audit.command'
+import {
+	CheckoutNotAvailableException,
+	CheckoutNotRollbackableException,
+	ClosureLockExpiredException,
+	EarlierInventoryMonthPendingException,
+	EarlierRollbackUnresolvedException,
+	InventoryNotEligibleForCheckoutException,
+	ManualCheckoutRequiresRollbackException,
+	NextInventoryMonthCompletedException,
+	RollbackNotAvailableException
+} from '../../domain/exceptions'
+import { DuplicatedCheckoutProcessException } from '../../domain/exceptions/duplicated-checkout-process.exception'
 import { InventoryAuditExceptionFilter } from '../filters/inventory-audit.filter'
 import { InventoryController } from './inventory.controller'
 
@@ -99,5 +111,47 @@ describe('inventory rollback API', () => {
 			headers: { cookie: 'access-token=manager' }
 		})
 		expect(response.statusCode).toBe(409)
+	})
+
+	it('returns a localized conflict for a concurrent checkout or rollback', async () => {
+		execute.mockRejectedValue(new DuplicatedCheckoutProcessException())
+		const response = await app.inject({
+			method: 'PUT',
+			url: '/inventory/audit/checkout/2026-11/rollback',
+			headers: { cookie: 'access-token=manager' }
+		})
+		expect(response.statusCode).toBe(409)
+		expect(response.json().message).toBe('inventory.exceptions.duplicate_checkout_process')
+	})
+
+	it('localizes a checkout that is outside its allowed time', async () => {
+		execute.mockRejectedValue(new CheckoutNotAvailableException())
+		const response = await app.inject({
+			method: 'PUT',
+			url: '/inventory/audit/checkout/2026-11/rollback',
+			headers: { cookie: 'access-token=manager' }
+		})
+		expect(response.statusCode).toBe(400)
+		expect(response.json().message).toBe('inventory.exceptions.checkout_not_available')
+	})
+
+	it.each([
+		['rollback_not_available', new RollbackNotAvailableException()],
+		['checkout_not_rollbackable', new CheckoutNotRollbackableException()],
+		['earlier_rollback_unresolved', new EarlierRollbackUnresolvedException()],
+		['manual_checkout_requires_rollback', new ManualCheckoutRequiresRollbackException()],
+		['earlier_inventory_month_pending', new EarlierInventoryMonthPendingException()],
+		['inventory_not_eligible_for_checkout', new InventoryNotEligibleForCheckoutException()],
+		['next_inventory_month_completed', new NextInventoryMonthCompletedException('2026-11', '2026-12')],
+		['closure_lock_expired', new ClosureLockExpiredException()]
+	])('returns a localized conflict for %s', async (key, error) => {
+		execute.mockRejectedValue(error)
+		const response = await app.inject({
+			method: 'PUT',
+			url: '/inventory/audit/checkout/2026-11/rollback',
+			headers: { cookie: 'access-token=manager' }
+		})
+		expect(response.statusCode).toBe(409)
+		expect(response.json().message).toBe(`inventory.exceptions.${key}`)
 	})
 })
