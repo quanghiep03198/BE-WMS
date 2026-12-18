@@ -273,7 +273,7 @@ export class CdcWatcherService {
 		const candidates: Array<{ record: FilteredRecord; originId?: string }> = []
 
 		for (const row of rows) {
-			const { __$operation, __$update_mask, __$seqval, __$command_id, __$start_lsn, __origin_changed, ...data } = row
+			const { __$operation, __$seqval, __$command_id, __$start_lsn, __origin_changed, ...data } = row
 
 			// all_changes trả cả before-image (3) và after-image (4) cho update; handler chỉ dùng after-image.
 			if (!supportsNetChanges && __$operation === 3) continue
