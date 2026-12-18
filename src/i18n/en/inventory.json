@@ -1,6 +1,16 @@
 {
 	"exceptions": {
 		"already_checkout": "Inventory audit has already been completed. Please check again.",
+		"duplicate_checkout_process": "Another inventory checkout or rollback is in progress. Please try again later.",
+		"rollback_not_available": "Inventory checkout cannot be rolled back at this time.",
+		"checkout_not_rollbackable": "This inventory checkout is not eligible for rollback.",
+		"earlier_rollback_unresolved": "An earlier inventory rollback must be resolved first.",
+		"manual_checkout_requires_rollback": "On the second day, manual checkout is only available after rollback.",
+		"earlier_inventory_month_pending": "An earlier inventory month must be checked out first.",
+		"inventory_not_eligible_for_checkout": "The inventory is not eligible for checkout.",
+		"next_inventory_month_completed": "Cannot check out {month}: {nextMonth} is already completed.",
+		"closure_lock_expired": "The checkout or rollback lock has expired. Please try again.",
+		"checkout_not_available": "Inventory audit cannot be completed at this time. Please try again later.",
 		"supplemental_qty_excess": "The supplemental quantity exceeds the current inventory quantity.",
 		"time_not_elapsed": "Inventory audit cannot be completed at this time. Please try again later."
 	}

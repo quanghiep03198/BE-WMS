@@ -1,6 +1,16 @@
 {
 	"exceptions": {
 		"already_checkout": "Đơn hàng đã được kết. Vui lòng kiểm tra lại.",
+		"duplicate_checkout_process": "Một tiến trình kết hoặc hoàn tác kiểm kê khác đang diễn ra. Vui lòng thử lại sau.",
+		"rollback_not_available": "Không thể hoàn tác kết kiểm kê vào thời điểm này.",
+		"checkout_not_rollbackable": "Kỳ kiểm kê này không đủ điều kiện hoàn tác.",
+		"earlier_rollback_unresolved": "Cần xử lý kỳ kiểm kê đã hoàn tác trước đó trước.",
+		"manual_checkout_requires_rollback": "Trong ngày thứ hai, chỉ có thể kết kiểm kê thủ công sau khi hoàn tác.",
+		"earlier_inventory_month_pending": "Cần kết kỳ kiểm kê trước đó trước.",
+		"inventory_not_eligible_for_checkout": "Kỳ kiểm kê không đủ điều kiện để kết.",
+		"next_inventory_month_completed": "Không thể kết kỳ {month} vì kỳ {nextMonth} đã được kết.",
+		"closure_lock_expired": "Khóa kết hoặc hoàn tác kiểm kê đã hết hạn. Vui lòng thử lại.",
+		"checkout_not_available": "Chưa đến thời gian kết đơn. Vui lòng thử lại sau.",
 		"supplemental_qty_excess": "Số lượng bổ sung vượt quá số lượng tồn kho hiện tại.",
 		"time_not_elapsed": "Chưa đến thời gian kết đơn. Vui lòng thử lại sau."
 	}

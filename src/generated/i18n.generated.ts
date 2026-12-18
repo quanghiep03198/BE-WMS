@@ -219,6 +219,16 @@ export type I18nTranslations = {
     "inventory": {
         "exceptions": {
             "already_checkout": string;
+            "duplicate_checkout_process": string;
+            "rollback_not_available": string;
+            "checkout_not_rollbackable": string;
+            "earlier_rollback_unresolved": string;
+            "manual_checkout_requires_rollback": string;
+            "earlier_inventory_month_pending": string;
+            "inventory_not_eligible_for_checkout": string;
+            "next_inventory_month_completed": string;
+            "closure_lock_expired": string;
+            "checkout_not_available": string;
             "supplemental_qty_excess": string;
             "time_not_elapsed": string;
         };

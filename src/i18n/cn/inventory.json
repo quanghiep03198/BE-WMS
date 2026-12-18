@@ -1,6 +1,16 @@
 {
 	"exceptions": {
 		"already_checkout": "库存盘点已完成.请重新检查.",
+		"duplicate_checkout_process": "另一个库存结转或回滚正在进行中，请稍后再试。",
+		"rollback_not_available": "当前无法回滚库存结转。",
+		"checkout_not_rollbackable": "此库存结转不符合回滚条件。",
+		"earlier_rollback_unresolved": "请先处理之前回滚的库存期间。",
+		"manual_checkout_requires_rollback": "第二天只能在回滚后手动结转。",
+		"earlier_inventory_month_pending": "请先结转之前的库存期间。",
+		"inventory_not_eligible_for_checkout": "此库存期间不符合结转条件。",
+		"next_inventory_month_completed": "无法结转 {month}：{nextMonth} 已完成结转。",
+		"closure_lock_expired": "结转或回滚锁已过期，请重试。",
+		"checkout_not_available": "当前无法完成库存盘点.请稍后再试.",
 		"supplemental_qty_excess": "补充数量超过当前库存数量.",
 		"time_not_elapsed": "当前无法完成库存盘点.请稍后再试."
 	}
