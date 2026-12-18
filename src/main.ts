@@ -1,3 +1,5 @@
+import 'dotenv/config'
+
 import { RequestMethod, VersioningType } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { NestFactory } from '@nestjs/core'
