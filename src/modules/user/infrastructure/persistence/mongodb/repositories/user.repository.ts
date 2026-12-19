@@ -15,6 +15,18 @@ export class UserRepository extends BaseMongoRepository<UserDocument> implements
 		super(userModel)
 	}
 
+	override async createOne(payload: Partial<UserDocument>) {
+		const hashedPassword = hashSync(
+			payload.password,
+			env<number>('SALT_ROUND', { serialize: (value) => Number.parseInt(value) })
+		)
+
+		payload.password = hashedPassword
+
+		const user = await super.createOne(payload)
+		return await this.findOne({ _id: user._id })
+	}
+
 	override async findAll() {
 		return await super.findAll(
 			{ is_system_user: false },
