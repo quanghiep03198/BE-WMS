@@ -1,4 +1,6 @@
+import { format } from 'date-fns'
 import type { mongo } from 'mongoose'
+
 import { streamMssqlRows, type MssqlStreamRequest } from '../helpers/mssql-stream.ts'
 
 const MO_INVENTORY_AUDIT_SQL = /* SQL */ `
@@ -205,6 +207,7 @@ export async function runMoInventoryAuditStep(
 						storage_locations: parseStorageLocations(row.storage_locations),
 						size_ledger: parseSizeLedger(row.size_ledger, moNo),
 						year_month: yearMonth,
+						inventory_closure_status: format(new Date(), 'yyyy-MM') === yearMonth ? 'pending' : 'completed',
 						updated_at: now
 					},
 					$setOnInsert: { created_at: now }
