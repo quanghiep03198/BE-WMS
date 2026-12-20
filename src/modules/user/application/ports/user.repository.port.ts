@@ -1,7 +1,7 @@
 import { IBaseRepository } from '@modules/_base/interfaces/base.abstract.repository.interface'
 import { IUser } from '../../domain/interfaces'
 
-export interface IUserRepository extends IBaseRepository<IUser, TObjectId | string> {
+export interface IUserRepository extends IBaseRepository<IUser, TObjectId> {
 	findByIds(ids: TObjectId[] | string[]): Promise<IUser[]>
 	updateOneById(id: TObjectId | string, payload: Partial<IUser>): Promise<IUser>
 	findOrCreate(payload: { username: string; password: string }): Promise<IUser>

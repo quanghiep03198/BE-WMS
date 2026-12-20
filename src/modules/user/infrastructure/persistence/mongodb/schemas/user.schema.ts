@@ -47,6 +47,8 @@ export class User {
 	@Prop({ type: Array })
 	roles: Array<UserRole>
 
+	deleted: boolean
+
 	authenticate(password: string) {
 		return compareSync(password, this.password)
 	}

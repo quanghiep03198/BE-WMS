@@ -7,6 +7,7 @@ import { env } from '@common/utils'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { BaseMongoRepository } from '@modules/_base/repositories/base-mongo.abstract.repository'
 import { IUserRepository } from '@modules/user/application/ports/user.repository.port'
+import { IUser } from '@modules/user/domain/interfaces'
 import { User, UserDocument, UserModel } from '../schemas/user.schema'
 
 @Injectable()
@@ -41,8 +42,8 @@ export class UserRepository extends BaseMongoRepository<UserDocument> implements
 	}
 
 	public async findOrCreate(payload: { username: string; password: string }) {
-		const user = await super.findOne({ username: payload.username })
-		if (user) return user
+		const user = await this.userModel.findOneWithDeleted({ username: payload.username })
+		if (user) return user as unknown as IUser
 		return await super.createOne({
 			...payload,
 			password: hashSync(
@@ -58,6 +59,14 @@ export class UserRepository extends BaseMongoRepository<UserDocument> implements
 		const user = await this.userModel.findById(id)
 		if (!user) throw new NotFoundException('User not found')
 		user.password = hashSync(newPassword, env<number>('SALT_ROUND', { serialize: (value) => Number.parseInt(value) }))
-		return await user.save()
+		const updatedUser = await user.save()
+		return {
+			_id: updatedUser._id,
+			username: updatedUser.username,
+			display_name: updatedUser.display_name,
+			roles: updatedUser.roles,
+			is_system_user: updatedUser.is_system_user,
+			deleted: updatedUser.deleted
+		}
 	}
 }
