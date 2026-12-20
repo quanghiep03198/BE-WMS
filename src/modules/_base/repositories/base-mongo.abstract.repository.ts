@@ -12,14 +12,14 @@ import {
 export type BaseMongooseModel<TDocument extends Document> = PaginateModel<TDocument> & SoftDeleteModel<TDocument>
 
 /**
+ * @abstract
+ * @template TDocument
+ * @implements `IBaseMongooseService<TDocument>`
  * @description
  * Base Abstract Mongoose Service
  * - Provides common CRUD operations for mongoose documents
  * - Requires the model to have `mongoose-paginate-v2` and `mongoose-delete` plugins registered
- * @export
- * @abstract
- * @template TDocument
- * @implements `IBaseMongooseService<TDocument>`
+ * @author [quanghiep03198](https://github.com/quanghiep03198)
  */
 @Injectable()
 export abstract class BaseMongoRepository<TDocument extends Document> implements IBaseMongoRepository<TDocument> {
