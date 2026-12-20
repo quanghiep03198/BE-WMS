@@ -1,5 +1,5 @@
-import { EarlierRollbackUnresolvedException, ManualCheckoutRequiresRollbackException } from '../exceptions'
-import { CheckOutInventoryAuditModel } from './checkout-inventory-audit.model'
+import { EarlierRollbackUnresolvedException, ManualCheckoutRequiresRollbackException } from '../../exceptions'
+import { CheckOutInventoryAuditModel } from '../checkout-inventory-audit.model'
 
 describe('checkout inventory audit calculation', () => {
 	it('preserves the rollback review-day checkout rules', () => {

@@ -30,7 +30,6 @@ import {
 } from '@common/decorators'
 import { HttpExceptionFilter } from '@common/filters'
 import { ZodValidationPipe } from '@common/pipes'
-// import { SYNC_INVENTORY_AUDIT_QUEUE } from '../../domain/constants'
 import { CheckoutInventoryAuditCommand } from '@modules/inventory/application/commands/checkout-inventory-audit/checkout-inventory-audit.command'
 import { RollbackCheckoutInventoryAuditCommand } from '@modules/inventory/application/commands/rollback-checkout-inventory-audit/rollback-checkout-inventory-audit.command'
 import { UpdateInventorySupplementalQtyCommand } from '@modules/inventory/application/commands/update-inventory-supplemental-qty/update-inventory-supplemental-qty.command'

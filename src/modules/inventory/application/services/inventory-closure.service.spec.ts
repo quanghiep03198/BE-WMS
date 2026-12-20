@@ -8,6 +8,7 @@ it('does not write checkout records when day-two review has not been rolled back
 		withClosureLock: async <T>(run: (owner: string) => Promise<T>) => run('owner'),
 		withClosureTransaction: async <T>(run: () => Promise<T>) => run(),
 		prepareClosure: jest.fn().mockResolvedValue(undefined),
+		getInventoryAuditClosureStatus: jest.fn(),
 		getClosureState: jest.fn().mockResolvedValue(null),
 		persistCheckout,
 		findOldestPendingMonth: jest.fn(),

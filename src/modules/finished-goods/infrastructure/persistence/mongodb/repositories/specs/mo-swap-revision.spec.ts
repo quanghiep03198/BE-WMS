@@ -340,12 +340,18 @@ describe('MO revision during inventory writes', () => {
 			session: () => ({ exec: jest.fn().mockResolvedValue({ matchedCount: 1, upsertedCount: 0 }) })
 		})
 		const db = { collection: () => ({ bulkWrite: jest.fn(), findOne: jest.fn().mockResolvedValue(null) }) }
+		const control = { findOne: () => ({ session: () => ({ lean: () => ({ exec: async () => null }) }) }) }
 		const repository = new InventoryAuditRepository(
 			{ tx: {} } as never,
 			{ updateOne, db } as never,
 			{} as never,
 			{} as never,
-			{} as never
+			{} as never,
+			{} as never,
+			control as never,
+			{} as never,
+			{} as never,
+			{ bulkWrite: jest.fn() } as never
 		)
 
 		await repository.saveSupplementalQty(
@@ -384,8 +390,14 @@ describe('MO revision during inventory writes', () => {
 			{
 				db: { collection: () => control },
 				collection,
+				updateMany,
 				aggregate: jest.fn().mockReturnValue({ session: () => ({ exec: jest.fn().mockResolvedValue([]) }) })
 			} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			control as never,
 			{} as never,
 			{} as never,
 			{} as never
@@ -417,7 +429,12 @@ describe('MO revision during inventory writes', () => {
 				})
 			} as never,
 			{ aggregate: jest.fn().mockResolvedValue([]) } as never,
-			{} as never
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{ bulkWrite: jest.fn() } as never
 		)
 
 		await repository.updateInventoryAuditFluctuation({
@@ -453,7 +470,8 @@ describe('MO revision during inventory writes', () => {
 				db: { collection: () => ({ bulkWrite: jest.fn() }) },
 				findOne: jest.fn().mockReturnValue(result(null)),
 				updateOne: auditUpdate
-			} as never
+			} as never,
+			{ bulkWrite: jest.fn() } as never
 		)
 
 		await repository.reconcile(

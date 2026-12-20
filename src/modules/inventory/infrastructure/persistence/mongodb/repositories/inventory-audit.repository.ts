@@ -5,16 +5,24 @@ import { InjectModel } from '@nestjs/mongoose'
 import { addMonths, format } from 'date-fns'
 import omit from 'lodash/omit'
 import { AnyBulkWriteOperation, mongo, Types, type ClientSession } from 'mongoose'
-import { I18nService } from 'nestjs-i18n'
 import { randomUUID } from 'node:crypto'
 
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { IPendingInventoryFluctuation } from '@modules/finished-goods/application/ports/inventory-ledger.repository.port'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import {
+	DailyMoInventoryLedger,
+	DailyMoInventoryLedgerModel
+} from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/daily-mo-inventory-ledger.schema'
+import {
+	DailyPoShippingProgress,
+	DailyPoShippingProgressModel
+} from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/daily-po-shipping-progress.schema'
+import {
 	FinishedGoodsEpc,
 	FinishedGoodsEpcModel
 } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
+import { IInventoryReportResponse, IManufacturingOrderInventoryLedger } from '@modules/inventory/application/interfaces'
 import { IInventoryAuditRepository } from '@modules/inventory/application/ports/inventory-audit.repository.port'
 import { IInventoryClosureRepository } from '@modules/inventory/application/ports/inventory-closure.repository.port'
 import { InventoryClosureStatus } from '@modules/inventory/domain/constants'
@@ -35,8 +43,17 @@ import {
 	inventoryClosureNow
 } from '@modules/inventory/domain/models/inventory-closure-schedule'
 import { ManufacturingOrder, ManufacturingOrderModel } from '@modules/order/schemas/manufacturing-order.schema'
-import { IInventoryReportResponse } from '../../../../application/interfaces'
 import { MoInventoryAudit, MoInventoryAuditDocument, MoInventoryAuditModel } from '../schemas/inventory-audit.schema'
+import {
+	InventoryAuditControl,
+	InventoryAuditControlModel,
+	InventoryAuditOperationLock,
+	InventoryAuditOperationLockModel,
+	InventoryAuditRollbackSnapshot,
+	InventoryAuditRollbackSnapshotModel,
+	InventoryAuditWriteGuard,
+	InventoryAuditWriteGuardModel
+} from '../schemas/inventory-closure.schema'
 import { guardInventoryAuditWrites } from './inventory-audit-write-guard'
 
 interface RollbackAuditRecord extends CheckoutInventoryRecord {
@@ -55,13 +72,6 @@ interface RollbackAuditRecord extends CheckoutInventoryRecord {
 	revision?: number
 }
 
-interface InventoryClosureLock {
-	_id: string
-	owner?: string
-	expires_at?: Date
-	fenced_at?: Date
-}
-
 @Injectable()
 export class InventoryAuditRepository implements IInventoryAuditRepository, IInventoryClosureRepository {
 	constructor(
@@ -73,21 +83,26 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 		private readonly manufacturingOrderModel: ManufacturingOrderModel,
 		@InjectModel(FinishedGoodsEpc.name, DATA_WAREHOUSE_CONNECTION)
 		private readonly finishedGoodsEpcModel: FinishedGoodsEpcModel,
-		private readonly i18nService: I18nService
+		@InjectModel(DailyMoInventoryLedger.name, DATA_WAREHOUSE_CONNECTION)
+		private readonly dailyMoInventoryLedgerModel: DailyMoInventoryLedgerModel,
+		@InjectModel(DailyPoShippingProgress.name, DATA_WAREHOUSE_CONNECTION)
+		private readonly dailyPoShippingProgressModel: DailyPoShippingProgressModel,
+		@InjectModel(InventoryAuditControl.name, DATA_WAREHOUSE_CONNECTION)
+		private readonly controlModel: InventoryAuditControlModel,
+		@InjectModel(InventoryAuditRollbackSnapshot.name, DATA_WAREHOUSE_CONNECTION)
+		private readonly snapshotModel: InventoryAuditRollbackSnapshotModel,
+		@InjectModel(InventoryAuditOperationLock.name, DATA_WAREHOUSE_CONNECTION)
+		private readonly lockModel: InventoryAuditOperationLockModel,
+		@InjectModel(InventoryAuditWriteGuard.name, DATA_WAREHOUSE_CONNECTION)
+		private readonly writeGuardModel: InventoryAuditWriteGuardModel
 	) {}
 
 	public async getMonthlyInventoryAudit(
 		month: string,
 		manufacturingOrders: Array<string> = []
 	): Promise<IInventoryReportResponse> {
-		let isPlaceholder = false
+		const isPlaceholder = false
 		const currentYearMonth = format(inventoryClosureNow(), 'yyyy-MM')
-		const allYearMonths = await this.moInventoryAuditModel.findOne(
-			{},
-			{ _id: 0, year_month: 1 },
-			{ sort: { year_month: -1 }, lean: true }
-		)
-		const latestYearMonth = allYearMonths?.year_month
 
 		let data = await this.moInventoryAuditModel
 			.find({
@@ -107,17 +122,15 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 			.exec()
 
 		if (month === currentYearMonth) {
-			const state = await this.moInventoryAuditModel.db
-				.collection<{ _id: string; rollback_month?: string }>('inventory_audit_control')
-				.findOne({ _id: 'checkout' })
+			const state = await this.controlModel.findOne({ _id: 'checkout' }).lean().exec()
 			if (state?.rollback_month) {
-				const snapshots = await this.moInventoryAuditModel.db
-					.collection('inventory_audit_rollback_snapshot')
-					.find<(typeof data)[number]>({
+				const snapshots = await this.snapshotModel
+					.find({
 						rollback_month: state.rollback_month,
 						...(manufacturingOrders.length > 0 && { mo_no: { $in: manufacturingOrders } })
 					})
-					.toArray()
+					.lean<typeof data>()
+					.exec()
 				await this.moInventoryAuditModel.populate(snapshots, [
 					{
 						path: 'mo_specification',
@@ -157,26 +170,6 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 				})
 				data = [...combined, ...liveByMo.values()]
 			}
-		}
-
-		if (data.length === 0 && month === currentYearMonth) {
-			isPlaceholder = true
-			data = await this.moInventoryAuditModel
-				.find({
-					year_month: latestYearMonth,
-					...(manufacturingOrders.length > 0 && { mo_no: { $in: manufacturingOrders } })
-				})
-				.lean({ virtuals: true })
-				.populate([
-					{
-						path: 'mo_specification',
-						select: 'brand_name factory_code_produce factory_shoes_style cust_shoes_style color_sn order_qty'
-					},
-					{
-						path: 'storage_locations'
-					}
-				])
-				.exec()
 		}
 
 		const mappedData = data
@@ -225,78 +218,84 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 					final_inventory_qty:
 						totalBeginningInventoryQty + totalStockedInQty - totalShippedOutQty + totalSupplementalStockedInQty,
 					size_ledger: sizeLedger
-				}
+				} satisfies IManufacturingOrderInventoryLedger
 			})
-			.filter(
-				(item) =>
-					item.beginning_inventory_qty !== 0 ||
-					item.total_stocked_in_qty !== 0 ||
-					item.total_stocked_in_qty !== 0 ||
-					item.total_supplemental_qty !== 0 ||
-					item.final_inventory_qty !== 0
+			.filter((item) =>
+				isPlaceholder
+					? item.final_inventory_qty !== 0
+					: item.beginning_inventory_qty !== 0 ||
+						item.total_stocked_in_qty !== 0 ||
+						item.total_stocked_in_qty !== 0 ||
+						item.total_supplemental_qty !== 0 ||
+						item.final_inventory_qty !== 0
 			)
 
-		let canRollback = !isPlaceholder && (await this.canRollbackCheckout(month, inventoryClosureNow()))
-		if (canRollback) {
-			const activeLock = await this.moInventoryAuditModel.db
-				.collection<InventoryClosureLock>('inventory_audit_operation_lock')
+		let isRollbackEligible = !isPlaceholder && (await this.canRollbackCheckout(month, inventoryClosureNow()))
+		if (isRollbackEligible) {
+			const activeLock = await this.lockModel
 				.findOne({ _id: 'checkout', owner: { $exists: true }, expires_at: { $gt: new Date() } })
-			canRollback = activeLock === null
+				.lean()
+				.exec()
+			isRollbackEligible = activeLock === null
 		}
-		return { values: mappedData, isPlaceholder, canRollback }
+		const isClosed = mappedData.every((item) => item.inventory_closure_status === 'completed')
+
+		return { values: mappedData, isClosed, isPlaceholder, isRollbackEligible }
 	}
 
 	private async canRollbackCheckout(month: string, now: Date, session?: ClientSession): Promise<boolean> {
-		const records = await this.moInventoryAuditModel.collection
-			.find<Pick<RollbackAuditRecord, 'inventory_closure_status' | 'checked_out_at'>>(
-				{ year_month: month },
-				{ session, projection: { inventory_closure_status: 1, checked_out_at: 1 } }
-			)
-			.toArray()
+		const records = await this.moInventoryAuditModel
+			.find({ year_month: month }, { inventory_closure_status: 1, checked_out_at: 1 })
+			.session(session)
+			.lean<Array<Pick<RollbackAuditRecord, 'inventory_closure_status' | 'checked_out_at'>>>()
+			.exec()
 		return CheckOutInventoryAuditModel.canRollback(month, now, records)
 	}
 
 	public async getInventoryAuditClosureStatus(month: string): Promise<InventoryClosureStatus[]> {
 		const statuses = await this.moInventoryAuditModel
 			.distinct('inventory_closure_status', { year_month: month })
+			.session(this.txHost.tx)
 			.exec()
 		return statuses as InventoryClosureStatus[]
 	}
 
 	public async findOldestPendingMonth(throughMonth: string): Promise<string | undefined> {
-		const oldest = await this.moInventoryAuditModel.collection.findOne(
-			{ inventory_closure_status: InventoryClosureStatus.PENDING, year_month: { $lte: throughMonth } },
-			{ sort: { year_month: 1 }, projection: { year_month: 1 } }
-		)
+		const oldest = await this.moInventoryAuditModel
+			.findOne({ inventory_closure_status: InventoryClosureStatus.PENDING, year_month: { $lte: throughMonth } })
+			.select({ year_month: 1 })
+			.sort({ year_month: 1 })
+			.lean()
+			.exec()
 		return oldest?.year_month
 	}
 
 	public async getClosureState(): Promise<{ rollback_month?: string } | null> {
-		return this.moInventoryAuditModel.db
-			.collection<{ _id: string; rollback_month?: string }>('inventory_audit_control')
-			.findOne({ _id: 'checkout' }, { session: this.txHost.tx })
+		return this.controlModel.findOne({ _id: 'checkout' }).session(this.txHost.tx).lean().exec()
 	}
 
 	public async hasEarlierPendingMonth(month: string): Promise<boolean> {
-		const record = await this.moInventoryAuditModel.collection.findOne(
-			{ year_month: { $lt: month }, inventory_closure_status: InventoryClosureStatus.PENDING },
-			{ session: this.txHost.tx, projection: { _id: 1 } }
-		)
+		const record = await this.moInventoryAuditModel
+			.findOne({ year_month: { $lt: month }, inventory_closure_status: InventoryClosureStatus.PENDING }, { _id: 1 })
+			.session(this.txHost.tx)
+			.lean()
+			.exec()
 		return record !== null
 	}
 
 	public async getClosureRecords(month: string): Promise<RollbackAuditRecord[]> {
-		return this.moInventoryAuditModel.collection
-			.find<RollbackAuditRecord>({ year_month: month }, { session: this.txHost.tx })
-			.toArray()
+		return this.moInventoryAuditModel
+			.find({ year_month: month })
+			.session(this.txHost.tx)
+			.lean<RollbackAuditRecord[]>()
+			.exec()
 	}
 
 	public async withClosureLock<T>(callback: (owner: string) => Promise<T>): Promise<T> {
-		const locks = this.moInventoryAuditModel.db.collection<InventoryClosureLock>('inventory_audit_operation_lock')
 		const owner = randomUUID()
 		const now = new Date()
 		try {
-			await locks.updateOne(
+			await this.lockModel.updateOne(
 				{ _id: 'checkout', $or: [{ owner: { $exists: false } }, { expires_at: { $lte: now } }] },
 				{ $set: { owner, expires_at: new Date(now.getTime() + 300_000) } },
 				{ upsert: true }
@@ -309,14 +308,13 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 		try {
 			return await callback(owner)
 		} finally {
-			await locks.updateOne({ _id: 'checkout', owner }, { $unset: { owner: '', expires_at: '' } })
+			await this.lockModel.updateOne({ _id: 'checkout', owner }, { $unset: { owner: '', expires_at: '' } })
 		}
 	}
 
 	public async fenceClosureLock(owner: string): Promise<void> {
-		const locks = this.moInventoryAuditModel.db.collection<InventoryClosureLock>('inventory_audit_operation_lock')
 		const now = new Date()
-		const result = await locks.updateOne(
+		const result = await this.lockModel.updateOne(
 			{ _id: 'checkout', owner, expires_at: { $gt: now } },
 			{ $set: { fenced_at: now } },
 			{ session: this.txHost.tx }
@@ -331,13 +329,8 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 
 	public async prepareClosure(months: string[]): Promise<void> {
 		const session = this.txHost.tx
-		const control = this.moInventoryAuditModel.db.collection<{
-			_id: string
-			revision: number
-			rollback_month?: string
-		}>('inventory_audit_control')
-		await control.updateOne({ _id: 'checkout' }, { $inc: { revision: 1 } }, { upsert: true, session })
-		await guardInventoryAuditWrites(this.moInventoryAuditModel.db, session, months)
+		await this.controlModel.updateOne({ _id: 'checkout' }, { $inc: { revision: 1 } }, { upsert: true, session })
+		await guardInventoryAuditWrites(this.writeGuardModel, session, months)
 	}
 
 	public async persistRollback(
@@ -346,21 +339,18 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 		snapshot: CheckoutInventoryRecord[]
 	): Promise<void> {
 		const session = this.txHost.tx
-		const control = this.moInventoryAuditModel.db.collection<{ _id: string; rollback_month?: string }>(
-			'inventory_audit_control'
-		)
 		if (snapshot.length > 0)
-			await this.moInventoryAuditModel.db.collection('inventory_audit_rollback_snapshot').insertMany(
+			await this.snapshotModel.insertMany(
 				snapshot.map((record) => ({ ...record, rollback_month: month })),
 				{ session }
 			)
-		await this.moInventoryAuditModel.collection.deleteMany({ year_month: currentMonth }, { session })
-		await this.moInventoryAuditModel.collection.updateMany(
+		await this.moInventoryAuditModel.deleteMany({ year_month: currentMonth }, { session })
+		await this.moInventoryAuditModel.updateMany(
 			{ year_month: month, inventory_closure_status: 'completed' },
 			{ $set: { inventory_closure_status: 'pending' }, $unset: { checked_out_at: '' }, $inc: { revision: 1 } },
-			{ session }
+			{ session, timestamps: false }
 		)
-		await control.updateOne({ _id: 'checkout' }, { $set: { rollback_month: month } }, { session })
+		await this.controlModel.updateOne({ _id: 'checkout' }, { $set: { rollback_month: month } }, { session })
 	}
 
 	public async updateInventoryAuditFluctuation(
@@ -373,7 +363,7 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 		const fluctuation = Array.isArray(pendingFluctuation) ? pendingFluctuation : [pendingFluctuation]
 		const yearMonth = format(new Date(), 'yyyy-MM')
 		await guardInventoryAuditWrites(
-			this.moInventoryAuditModel.db,
+			this.writeGuardModel,
 			this.txHost.tx,
 			[yearMonth],
 			fluctuation.map((item) => item.mo_no)
@@ -484,7 +474,7 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 		updatedBy: Types.ObjectId
 	): Promise<void> {
 		await guardInventoryAuditWrites(
-			this.moInventoryAuditModel.db,
+			this.writeGuardModel,
 			this.txHost.tx,
 			[filterQuery.year_month],
 			[filterQuery.mo_no]
@@ -496,9 +486,7 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 			!getInventoryClosureSchedule(filterQuery.year_month, now).manualCheckout
 		)
 			throw new ConflictException('Inventory audit is no longer editable')
-		const state = await this.moInventoryAuditModel.db
-			.collection<{ _id: string; rollback_month?: string }>('inventory_audit_control')
-			.findOne({ _id: 'checkout' }, { session })
+		const state = await this.controlModel.findOne({ _id: 'checkout' }).session(session).lean().exec()
 		const inRollback =
 			state?.rollback_month &&
 			filterQuery.year_month === format(addMonths(new Date(`${state.rollback_month}-01T00:00:00`), 1), 'yyyy-MM')
@@ -514,9 +502,11 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 				const [, size, field] = key.split('.')
 				set[`supplemental_edit_fields.${size}.${field}`] = true
 			}
-			const snapshot = await this.moInventoryAuditModel.db
-				.collection<RollbackAuditRecord>('inventory_audit_rollback_snapshot')
-				.findOne({ rollback_month: state.rollback_month, mo_no: filterQuery.mo_no }, { session })
+			const snapshot = await this.snapshotModel
+				.findOne({ rollback_month: state.rollback_month, mo_no: filterQuery.mo_no })
+				.session(session)
+				.lean<RollbackAuditRecord | null>()
+				.exec()
 			if (snapshot) {
 				upsert = true
 				setOnInsert.storage_locations = snapshot.storage_locations ?? []
@@ -554,41 +544,39 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 		mos: string[]
 	): Promise<Pick<CheckoutInventorySources, 'orders' | 'dailyStock' | 'previousShipping' | 'currentShipping'>> {
 		const session = this.txHost.tx
-		const db = this.moInventoryAuditModel.db
-		const orders = await db
-			.collection<CheckoutInventorySources['orders'][number]>('manufacturing_orders')
-			.find({ mo_no: { $in: mos } }, { session, projection: { mo_no: 1, order_qty: 1, size_ledger: 1 } })
-			.toArray()
-		const dailyStock = await db
-			.collection<CheckoutInventorySources['dailyStock'][number]>('daily_mo_inventory_ledger')
+		const orders = await this.manufacturingOrderModel
+			.find({ mo_no: { $in: mos } }, { mo_no: 1, order_qty: 1, size_ledger: 1 })
+			.session(session)
+			.lean<CheckoutInventorySources['orders']>()
+			.exec()
+		const dailyStock = await this.dailyMoInventoryLedgerModel
 			.find(
 				{ mo_no: { $in: mos }, $expr: { $eq: [{ $substrBytes: ['$date', 0, 7] }, nextMonth] } },
-				{ session, projection: { mo_no: 1, size_ledger: 1 } }
+				{ mo_no: 1, size_ledger: 1 }
 			)
-			.toArray()
-		const shipping = await db
-			.collection('daily_po_shipping_progress')
-			.aggregate<CheckoutShippingRecord & { date: string }>(
-				[
-					{ $match: { $expr: { $in: [{ $substrBytes: ['$date', 0, 7] }, [month, nextMonth]] } } },
-					{
-						$project: {
-							date: 1,
-							shipping_progress: {
-								$arrayToObject: {
-									$filter: {
-										input: { $objectToArray: { $ifNull: ['$shipping_progress', {}] } },
-										as: 'entry',
-										cond: { $in: ['$$entry.k', { $literal: mos }] }
-									}
+			.session(session)
+			.lean<CheckoutInventorySources['dailyStock']>()
+			.exec()
+		const shipping = await this.dailyPoShippingProgressModel
+			.aggregate<CheckoutShippingRecord & { date: string }>([
+				{ $match: { $expr: { $in: [{ $substrBytes: ['$date', 0, 7] }, [month, nextMonth]] } } },
+				{
+					$project: {
+						date: 1,
+						shipping_progress: {
+							$arrayToObject: {
+								$filter: {
+									input: { $objectToArray: { $ifNull: ['$shipping_progress', {}] } },
+									as: 'entry',
+									cond: { $in: ['$$entry.k', { $literal: mos }] }
 								}
 							}
 						}
 					}
-				],
-				{ session }
-			)
-			.toArray()
+				}
+			])
+			.session(session)
+			.exec()
 		return {
 			orders,
 			dailyStock,
@@ -598,10 +586,11 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 	}
 
 	public async getRollbackSnapshots(month: string): Promise<CheckoutInventoryRecord[]> {
-		return this.moInventoryAuditModel.db
-			.collection<RollbackAuditRecord>('inventory_audit_rollback_snapshot')
-			.find({ rollback_month: month }, { session: this.txHost.tx })
-			.toArray()
+		return this.snapshotModel
+			.find({ rollback_month: month })
+			.session(this.txHost.tx)
+			.lean<RollbackAuditRecord[]>()
+			.exec()
 	}
 
 	public async persistCheckout(
@@ -611,13 +600,6 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 		rollback: boolean
 	): Promise<void> {
 		const session = this.txHost.tx
-		const control = this.moInventoryAuditModel.db.collection<{ _id: string; rollback_month?: string }>(
-			'inventory_audit_control'
-		)
-		const snapshots = this.moInventoryAuditModel.db.collection<RollbackAuditRecord>(
-			'inventory_audit_rollback_snapshot'
-		)
-
 		for (const record of records) {
 			const fields = omit(record, [
 				'_id',
@@ -626,6 +608,7 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 				'revision',
 				'supplemental_edit_fields'
 			])
+			// Mongoose casts size_ledger through a strict nested schema and drops unknown fields.
 			await this.moInventoryAuditModel.collection.updateOne(
 				{ mo_no: fields.mo_no, year_month: nextMonth },
 				{
@@ -636,17 +619,17 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 				{ session, upsert: true }
 			)
 		}
-		await this.moInventoryAuditModel.collection.updateMany(
+		await this.moInventoryAuditModel.updateMany(
 			{ year_month: month, inventory_closure_status: 'pending' },
 			{
 				$set: { inventory_closure_status: 'completed', checked_out_at: inventoryClosureNow() },
 				$inc: { revision: 1 }
 			},
-			{ session }
+			{ session, timestamps: false }
 		)
 		if (rollback) {
-			await snapshots.deleteMany({ rollback_month: month }, { session })
-			await control.updateOne({ _id: 'checkout' }, { $unset: { rollback_month: '' } }, { session })
+			await this.snapshotModel.deleteMany({ rollback_month: month }, { session })
+			await this.controlModel.updateOne({ _id: 'checkout' }, { $unset: { rollback_month: '' } }, { session })
 		}
 	}
 }

@@ -7,6 +7,8 @@ import { randomUUID } from 'node:crypto'
 
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { InventoryClosureService } from '@modules/inventory/application/services/inventory-closure.service'
+import { DailyMoInventoryLedger, DailyMoInventoryLedgerSchema } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/daily-mo-inventory-ledger.schema'
+import { DailyPoShippingProgress, DailyPoShippingProgressSchema } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/daily-po-shipping-progress.schema'
 import {
 	ClosureLockExpiredException,
 	DuplicatedCheckoutProcessException,
@@ -18,17 +20,28 @@ import {
 } from '@modules/inventory/domain/exceptions'
 import { CheckOutInventoryAuditModel } from '@modules/inventory/domain/models/checkout-inventory-audit.model'
 import * as closureSchedule from '@modules/inventory/domain/models/inventory-closure-schedule'
-import { InventoryAuditCheckoutPipelineBuilder } from '../builders/inventory-audit-checkout-pipeline.builder'
-import { MoInventoryAudit, MoInventoryAuditSchema } from '../schemas/inventory-audit.schema'
-import { guardInventoryAuditWrites } from './inventory-audit-write-guard'
-import { InventoryAuditRepository } from './inventory-audit.repository'
+import { ManufacturingOrder, ManufacturingOrderSchema } from '@modules/order/schemas/manufacturing-order.schema'
+import { InventoryAuditCheckoutPipelineBuilder } from '../../builders/inventory-audit-checkout-pipeline.builder'
+import { MoInventoryAudit, MoInventoryAuditSchema } from '../../schemas/inventory-audit.schema'
+import {
+	InventoryAuditControl,
+	InventoryAuditControlSchema,
+	InventoryAuditOperationLock,
+	InventoryAuditOperationLockSchema,
+	InventoryAuditRollbackSnapshot,
+	InventoryAuditRollbackSnapshotSchema,
+	InventoryAuditWriteGuard,
+	InventoryAuditWriteGuardSchema
+} from '../../schemas/inventory-closure.schema'
+import { guardInventoryAuditWrites } from '../inventory-audit-write-guard'
+import { InventoryAuditRepository } from '../inventory-audit.repository'
 
 jest.mock('@modules/inventory/domain/models/inventory-closure-schedule', () => {
 	const actual = jest.requireActual('@modules/inventory/domain/models/inventory-closure-schedule')
 	return { ...actual, inventoryClosureNow: jest.fn(actual.inventoryClosureNow) }
 })
-jest.mock('./inventory-audit-write-guard', () => {
-	const actual = jest.requireActual('./inventory-audit-write-guard')
+jest.mock('../inventory-audit-write-guard', () => {
+	const actual = jest.requireActual('../inventory-audit-write-guard')
 	return { ...actual, guardInventoryAuditWrites: jest.fn(actual.guardInventoryAuditWrites) }
 })
 
@@ -60,9 +73,15 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 				dbName: `inventory_rollback_${randomUUID().replaceAll('-', '')}_test`
 			})
 			.asPromise()
-		connection.model('ManufacturingOrder', new mongoose.Schema({ mo_no: String }, { strict: false }))
+		connection.model(ManufacturingOrder.name, ManufacturingOrderSchema)
 		connection.model('FinishedGoodsEpc', new mongoose.Schema({}, { strict: false }))
 		connection.model('StorageLocation', new mongoose.Schema({ name: String }))
+		const daily = connection.model(DailyMoInventoryLedger.name, DailyMoInventoryLedgerSchema)
+		const shipping = connection.model(DailyPoShippingProgress.name, DailyPoShippingProgressSchema)
+		const control = connection.model(InventoryAuditControl.name, InventoryAuditControlSchema)
+		const snapshot = connection.model(InventoryAuditRollbackSnapshot.name, InventoryAuditRollbackSnapshotSchema)
+		const lock = connection.model(InventoryAuditOperationLock.name, InventoryAuditOperationLockSchema)
+		const guard = connection.model(InventoryAuditWriteGuard.name, InventoryAuditWriteGuardSchema)
 		audits = connection.model(MoInventoryAudit.name, MoInventoryAuditSchema)
 		await audits.init()
 		const adapter = new TransactionalAdapterMongoose({ mongooseConnectionToken: DATA_WAREHOUSE_CONNECTION })
@@ -75,7 +94,12 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			audits,
 			connection.model('ManufacturingOrder') as never,
 			connection.model('FinishedGoodsEpc') as never,
-			{} as never
+			daily,
+			shipping,
+			control,
+			snapshot,
+			lock,
+			guard
 		)
 		closure = new InventoryClosureService(repository)
 	})
@@ -433,11 +457,11 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			size_ledger: ledger,
 			storage_locations: []
 		})
-		expect((await repository.getMonthlyInventoryAudit(previous)).canRollback).toBe(true)
+		expect((await repository.getMonthlyInventoryAudit(previous)).isRollbackEligible).toBe(true)
 		jest
 			.mocked(closureSchedule.inventoryClosureNow)
 			.mockReturnValue(new Date(reviewDay.getFullYear(), reviewDay.getMonth(), 3))
-		expect((await repository.getMonthlyInventoryAudit(previous)).canRollback).toBe(false)
+		expect((await repository.getMonthlyInventoryAudit(previous)).isRollbackEligible).toBe(false)
 	})
 
 	it('shows saved current-month balances and accepts a newer adjustment while checkout is rolled back', async () => {
@@ -578,7 +602,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			txHost.withTransaction(() => closure.rollbackCheckoutInventoryAudit(previous)),
 			txHost.withTransaction(async () => {
 				const session = txHost.tx
-				await guardInventoryAuditWrites(connection, session, [current], ['MO-8'])
+				await guardInventoryAuditWrites(connection.model(InventoryAuditWriteGuard.name), session, [current], ['MO-8'])
 				await audits.collection.updateOne(
 					{ mo_no: 'MO-8', year_month: current },
 					{
@@ -666,7 +690,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			Array.from({ length: 5 }, () =>
 				txHost.withTransaction(async () => {
 					const session = txHost.tx
-					await guardInventoryAuditWrites(connection, session, [current], [mo])
+					await guardInventoryAuditWrites(connection.model(InventoryAuditWriteGuard.name), session, [current], [mo])
 					await audits.collection.updateOne(
 						{ mo_no: mo, year_month: current },
 						{
@@ -726,7 +750,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 		])
 		await closure.rollbackCheckoutInventoryAudit(previous)
 		await closure.checkoutInventoryAudit(previous)
-		expect((await repository.getMonthlyInventoryAudit(previous)).canRollback).toBe(true)
+		expect((await repository.getMonthlyInventoryAudit(previous)).isRollbackEligible).toBe(true)
 		await closure.rollbackCheckoutInventoryAudit(previous)
 		expect(
 			(await audits.collection.findOne({ mo_no: 'MO-REPEAT', year_month: previous }))?.inventory_closure_status
@@ -940,7 +964,9 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 		const ready = new Promise<void>((resolve) => {
 			notifyReady = resolve
 		})
-		const actual = jest.requireActual<typeof import('./inventory-audit-write-guard')>('./inventory-audit-write-guard')
+		const actual = jest.requireActual<typeof import('../inventory-audit-write-guard')>(
+			'../inventory-audit-write-guard'
+		)
 		jest.mocked(guardInventoryAuditWrites).mockImplementationOnce(async (...args) => {
 			notifyReady()
 			await blocked
@@ -950,7 +976,7 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 		await ready
 		let second: Promise<unknown> | undefined
 		try {
-			expect((await repository.getMonthlyInventoryAudit(previous)).canRollback).toBe(false)
+			expect((await repository.getMonthlyInventoryAudit(previous)).isRollbackEligible).toBe(false)
 			second =
 				action === 'checkout'
 					? closure.checkoutInventoryAudit(previous)
@@ -989,7 +1015,9 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 		const ready = new Promise<void>((resolve) => {
 			notifyReady = resolve
 		})
-		const actual = jest.requireActual<typeof import('./inventory-audit-write-guard')>('./inventory-audit-write-guard')
+		const actual = jest.requireActual<typeof import('../inventory-audit-write-guard')>(
+			'../inventory-audit-write-guard'
+		)
 		jest.mocked(guardInventoryAuditWrites).mockImplementationOnce(async (...args) => {
 			notifyReady()
 			await blocked

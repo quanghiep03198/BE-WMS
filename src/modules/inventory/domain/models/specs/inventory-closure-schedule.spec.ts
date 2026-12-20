@@ -1,4 +1,4 @@
-import { getInventoryClosureSchedule } from './inventory-closure-schedule'
+import { getInventoryClosureSchedule } from '../inventory-closure-schedule'
 
 describe('monthly inventory closure schedule', () => {
 	it.each([

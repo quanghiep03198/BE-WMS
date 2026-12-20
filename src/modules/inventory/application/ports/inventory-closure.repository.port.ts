@@ -1,3 +1,4 @@
+import { InventoryClosureStatus } from '@modules/inventory/domain/constants'
 import {
 	CheckoutInventoryRecord,
 	CheckoutInventorySources
@@ -7,10 +8,14 @@ export interface InventoryClosureState {
 	rollback_month?: string
 }
 
+/** Persistence, transaction and lock operations required by inventory closure. */
 export interface IInventoryClosureRepository {
+	/** Holds the closure lock during the callback and supplies its ownership token. */
 	withClosureLock<T>(callback: (owner: string) => Promise<T>): Promise<T>
+	/** Executes the callback in a new closure transaction; failures abort its writes. */
 	withClosureTransaction<T>(callback: () => Promise<T>): Promise<T>
 	prepareClosure(months: string[]): Promise<void>
+	getInventoryAuditClosureStatus(month: string): Promise<InventoryClosureStatus[]>
 	getClosureState(): Promise<InventoryClosureState | null>
 	findOldestPendingMonth(throughMonth: string): Promise<string | undefined>
 	hasEarlierPendingMonth(month: string): Promise<boolean>
@@ -28,6 +33,7 @@ export interface IInventoryClosureRepository {
 		records: CheckoutInventoryRecord[],
 		rollback: boolean
 	): Promise<void>
+	/** Verifies lock ownership and expiry inside the transaction before commit. */
 	fenceClosureLock(owner: string): Promise<void>
 }
 

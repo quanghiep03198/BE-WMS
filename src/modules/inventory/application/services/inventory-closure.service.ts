@@ -11,14 +11,44 @@ import {
 } from '@modules/inventory/domain/models/inventory-closure-schedule'
 import { IInventoryClosureRepository, INVENTORY_CLOSURE_REPOSITORY } from '../ports/inventory-closure.repository.port'
 
+/** Outcome of a closure attempt; a no-op does not persist checkout records. */
+export interface InventoryClosureCheckoutResult {
+	executed: boolean
+	month: string
+}
+
+/** Coordinates checkout and rollback under a closure lock and transaction. */
 @Injectable()
 export class InventoryClosureService {
 	constructor(@Inject(INVENTORY_CLOSURE_REPOSITORY) private readonly repository: IInventoryClosureRepository) {}
 
-	async checkoutInventoryAudit(month: string, mode: CheckoutMode = 'manual'): Promise<[]> {
+	/**
+	 * Runs closure for the requested mode and reports whether checkout was performed.
+	 * A no-op returns `executed: false`; errors propagate to the caller.
+	 */
+	async checkoutInventoryAudit(month: string, mode: CheckoutMode = 'manual'): Promise<InventoryClosureCheckoutResult> {
+		return this.executeCheckout(month, mode, false)
+	}
+
+	/** Runs the manual command's eligibility checks inside the closure transaction. */
+	async checkoutManualInventoryAudit(month: string): Promise<InventoryClosureCheckoutResult> {
+		return this.executeCheckout(month, 'manual', true)
+	}
+
+	private async executeCheckout(
+		month: string,
+		mode: CheckoutMode,
+		validateManualCommand: boolean
+	): Promise<InventoryClosureCheckoutResult> {
 		return this.repository.withClosureLock((owner) =>
 			this.repository.withClosureTransaction(async () => {
 				const now = inventoryClosureNow()
+				if (validateManualCommand)
+					CheckOutInventoryAuditModel.assertManualCommandEligible(
+						month,
+						await this.repository.getInventoryAuditClosureStatus(month),
+						now
+					)
 				CheckOutInventoryAuditModel.assertCheckoutAvailable(month, mode, now)
 				const nextMonth = format(addMonths(new Date(`${month}-01T00:00:00`), 1), 'yyyy-MM')
 				await this.repository.prepareClosure([month, nextMonth])
@@ -31,10 +61,10 @@ export class InventoryClosureService {
 						state?.rollback_month
 					)
 				)
-					return []
+					return { executed: false, month }
 				CheckOutInventoryAuditModel.assertEarlierMonthsComplete(await this.repository.hasEarlierPendingMonth(month))
 				const previous = await this.repository.getClosureRecords(month)
-				if (!CheckOutInventoryAuditModel.shouldCheckout(previous, mode)) return []
+				if (!CheckOutInventoryAuditModel.shouldCheckout(previous, mode)) return { executed: false, month }
 				const nextRecords = await this.repository.getClosureRecords(nextMonth)
 				CheckOutInventoryAuditModel.assertNextMonthOpen(month, nextMonth, nextRecords)
 				const raw = await this.repository.getCheckoutSources(
@@ -59,11 +89,12 @@ export class InventoryClosureService {
 					: CheckOutInventoryAuditModel.mergeLiveRecords(generated, nextRecords)
 				await this.repository.persistCheckout(month, nextMonth, records, rollback)
 				await this.repository.fenceClosureLock(owner)
-				return []
+				return { executed: true, month }
 			})
 		)
 	}
 
+	/** Reopens an eligible checkout and saves the current month's records for re-checkout. */
 	async rollbackCheckoutInventoryAudit(month: string): Promise<void> {
 		await this.repository.withClosureLock((owner) =>
 			this.repository.withClosureTransaction(async () => {
@@ -83,6 +114,7 @@ export class InventoryClosureService {
 		)
 	}
 
+	/** Processes eligible pending months in order until none can be checked out. */
 	async runScheduledCheckout(): Promise<void> {
 		while (true) {
 			const now = inventoryClosureNow()

@@ -1,8 +1,6 @@
-import { AggregateRoot } from '@nestjs/cqrs'
 import { addMonths, format } from 'date-fns'
 
 import { InventoryClosureStatus } from '../constants'
-import { CheckedOutInventoryEvent } from '../events/checked-out-inventory/checked-out-inventory.event'
 import {
 	AlreadyCheckedOutException,
 	CheckoutNotAvailableException,
@@ -87,14 +85,8 @@ class QuantitySum {
 	}
 }
 
-export class CheckOutInventoryAuditModel extends AggregateRoot {
-	constructor(
-		private readonly month: string,
-		private readonly statuses: InventoryClosureStatus[]
-	) {
-		super()
-	}
-
+/** Domain rules and calculations for inventory closure and rollback. */
+export class CheckOutInventoryAuditModel {
 	static assertCheckoutAvailable(month: string, mode: CheckoutMode, now: Date): void {
 		if (!getInventoryClosureSchedule(month, now)[mode === 'manual' ? 'manualCheckout' : 'automaticCheckout'])
 			throw new CheckoutNotAvailableException()
@@ -198,7 +190,6 @@ export class CheckOutInventoryAuditModel extends AggregateRoot {
 			}
 			return totals
 		}
-		const previousShipping = shippingTotals(sources.previousShipping)
 		const currentShipping = shippingTotals(sources.currentShipping)
 		return sources.audits.flatMap((audit) => {
 			const order = orders.get(audit.mo_no)
@@ -221,8 +212,7 @@ export class CheckOutInventoryAuditModel extends AggregateRoot {
 						: item.beginning_inventory_qty +
 							item.stocked_in_qty +
 							item.supplemental_stocked_in_qty -
-							(item.shipped_out_qty + item.supplemental_shipped_out_qty) -
-							(previousShipping.get(audit.mo_no)?.[size]?.value ?? 0)
+							(item.shipped_out_qty + item.supplemental_shipped_out_qty)
 				sizeLedger[size] = {
 					order_qty: item.order_qty,
 					beginning_inventory_qty: beginning,
@@ -325,14 +315,13 @@ export class CheckOutInventoryAuditModel extends AggregateRoot {
 		})
 	}
 
-	startTransaction() {
-		const nextMonth = format(addMonths(new Date(this.month), 1), 'yyyy-MM')
-		const currentMonth = format(new Date(), 'yyyy-MM')
+	/** Checks the manual command's month and existing closure statuses. */
+	static assertManualCommandEligible(month: string, statuses: InventoryClosureStatus[], now: Date): void {
+		const nextMonth = format(addMonths(new Date(month), 1), 'yyyy-MM')
+		const currentMonth = format(now, 'yyyy-MM')
 
 		if (nextMonth !== currentMonth) throw new CheckoutTimeNotElapsedException()
 
-		if (this.statuses.every((stt) => stt === InventoryClosureStatus.COMPLETED)) throw new AlreadyCheckedOutException()
-
-		this.apply(new CheckedOutInventoryEvent(this.month))
+		if (statuses.every((stt) => stt === InventoryClosureStatus.COMPLETED)) throw new AlreadyCheckedOutException()
 	}
 }

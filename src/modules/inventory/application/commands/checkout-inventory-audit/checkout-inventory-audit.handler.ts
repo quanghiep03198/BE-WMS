@@ -1,23 +1,20 @@
-import { Inject } from '@nestjs/common'
-import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
+import { CommandHandler, EventBus, ICommandHandler } from '@nestjs/cqrs'
 
-import { CheckOutInventoryAuditModel } from '@modules/inventory/domain/models/checkout-inventory-audit.model'
-import { IInventoryAuditRepository, INVENTORY_AUDIT_REPOSITORY } from '../../ports/inventory-audit.repository.port'
+import { CheckedOutInventoryEvent } from '@modules/inventory/domain/events/checked-out-inventory/checked-out-inventory.event'
 import { InventoryClosureService } from '../../services/inventory-closure.service'
 import { CheckoutInventoryAuditCommand } from './checkout-inventory-audit.command'
 
+/** Coordinates manual checkout and publishes its completion event after commit. */
 @CommandHandler(CheckoutInventoryAuditCommand)
 export class CheckoutInventoryAuditHandler implements ICommandHandler<CheckoutInventoryAuditCommand> {
 	constructor(
-		@Inject(INVENTORY_AUDIT_REPOSITORY) private readonly inventoryAuditRepository: IInventoryAuditRepository,
-		private readonly closureService: InventoryClosureService
+		private readonly closureService: InventoryClosureService,
+		private readonly eventBus: EventBus
 	) {}
 
-	public async execute(command: CheckoutInventoryAuditCommand) {
-		const statuses = await this.inventoryAuditRepository.getInventoryAuditClosureStatus(command.month)
-		const checkoutTx = new CheckOutInventoryAuditModel(command.month, statuses)
-		checkoutTx.startTransaction()
-		await this.closureService.checkoutInventoryAudit(command.month)
-		checkoutTx.commit()
+	/** Publishes a completion event only when the manual checkout was performed. */
+	public async execute(command: CheckoutInventoryAuditCommand): Promise<void> {
+		const result = await this.closureService.checkoutManualInventoryAudit(command.month)
+		if (result.executed) this.eventBus.publish(new CheckedOutInventoryEvent(result.month))
 	}
 }

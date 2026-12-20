@@ -22,6 +22,16 @@ import {
 	MoInventoryAuditModel,
 	MoInventoryAuditSchema
 } from './infrastructure/persistence/mongodb/schemas/inventory-audit.schema'
+import {
+	InventoryAuditControl,
+	InventoryAuditControlSchema,
+	InventoryAuditOperationLock,
+	InventoryAuditOperationLockSchema,
+	InventoryAuditRollbackSnapshot,
+	InventoryAuditRollbackSnapshotSchema,
+	InventoryAuditWriteGuard,
+	InventoryAuditWriteGuardSchema
+} from './infrastructure/persistence/mongodb/schemas/inventory-closure.schema'
 import { InboundInventoryEntity } from './infrastructure/persistence/mssql/entities/inbound-inventory.view.entity'
 import { InventoryAuditEntity } from './infrastructure/persistence/mssql/entities/inventory-report.entity'
 import { OutboundEstimationEntity } from './infrastructure/persistence/mssql/entities/outbound-inventory.view.entity'
@@ -51,7 +61,11 @@ import { InventoryController } from './presentation/controllers/inventory.contro
 					name: MoInventoryAudit.name,
 					collection: MO_INVENTORY_AUDIT_COLLECTION_NAME,
 					schema: MoInventoryAuditSchema
-				}
+				},
+				{ name: InventoryAuditControl.name, schema: InventoryAuditControlSchema },
+				{ name: InventoryAuditRollbackSnapshot.name, schema: InventoryAuditRollbackSnapshotSchema },
+				{ name: InventoryAuditOperationLock.name, schema: InventoryAuditOperationLockSchema },
+				{ name: InventoryAuditWriteGuard.name, schema: InventoryAuditWriteGuardSchema }
 			],
 			DATA_WAREHOUSE_CONNECTION
 		)

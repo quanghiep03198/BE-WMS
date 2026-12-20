@@ -4,8 +4,8 @@ import mongoose, { Connection } from 'mongoose'
 import { GetProductionInventoryQuery } from '@modules/inventory/application/queries/get-production-inventory/get-production-inventory.query'
 import { ManufacturingOrder, ManufacturingOrderSchema } from '@modules/order/schemas/manufacturing-order.schema'
 import { PurchaseOrder, PurchaseOrderSchema } from '@modules/order/schemas/purchase-order.schema'
-import { MoInventoryAudit, MoInventoryAuditSchema } from '../schemas/inventory-audit.schema'
-import { ProductInventoryRepository } from './product-inventory.repository'
+import { MoInventoryAudit, MoInventoryAuditSchema } from '../../schemas/inventory-audit.schema'
+import { ProductInventoryRepository } from '../product-inventory.repository'
 
 const mongoUri = process.env.PRODUCT_INVENTORY_TEST_MONGO_URI
 
@@ -21,7 +21,11 @@ const mongoUri = process.env.PRODUCT_INVENTORY_TEST_MONGO_URI
 		const audits = connection.model(MoInventoryAudit.name, MoInventoryAuditSchema)
 		const orders = connection.model(ManufacturingOrder.name, ManufacturingOrderSchema)
 		const purchases = connection.model(PurchaseOrder.name, PurchaseOrderSchema)
-		repository = new ProductInventoryRepository(audits, orders, purchases)
+		repository = new ProductInventoryRepository(
+			audits as unknown as ConstructorParameters<typeof ProductInventoryRepository>[0],
+			orders,
+			purchases
+		)
 
 		const current = format(new Date(), 'yyyy-MM')
 		await audits.collection.insertMany([

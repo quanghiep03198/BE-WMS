@@ -23,6 +23,10 @@ import {
 	MoInventoryAudit,
 	type MoInventoryAuditModel
 } from '@modules/inventory/infrastructure/persistence/mongodb/schemas/inventory-audit.schema'
+import {
+	InventoryAuditWriteGuard,
+	type InventoryAuditWriteGuardModel
+} from '@modules/inventory/infrastructure/persistence/mongodb/schemas/inventory-closure.schema'
 import { ManufacturingOrder, type ManufacturingOrderModel } from '@modules/order/schemas/manufacturing-order.schema'
 import { FinishedGoodsEpcMatch, type FinishedGoodsEpcMatchModel } from '../schemas/epc-match.schema'
 import {
@@ -46,7 +50,9 @@ export class MoSwapUnitOfWorkRepository implements IMoSwapUnitOfWork {
 		@InjectModel(MoInventoryAudit.name, DATA_WAREHOUSE_CONNECTION)
 		private readonly audit: MoInventoryAuditModel,
 		@InjectModel(MoSyncOutbox.name, DATA_WAREHOUSE_CONNECTION)
-		private readonly outbox: Model<MoSyncOutbox>
+		private readonly outbox: Model<MoSyncOutbox>,
+		@InjectModel(InventoryAuditWriteGuard.name, DATA_WAREHOUSE_CONNECTION)
+		private readonly writeGuard: InventoryAuditWriteGuardModel
 	) {}
 
 	/**
@@ -181,7 +187,7 @@ export class MoSwapUnitOfWorkRepository implements IMoSwapUnitOfWork {
 		const session = this.txHost.tx
 		const months = [...new Set(plan.audit.map((change) => change.year_month))]
 		await guardInventoryAuditWrites(
-			this.audit.db,
+			this.writeGuard,
 			session,
 			months,
 			plan.audit.map((change) => change.mo_no)

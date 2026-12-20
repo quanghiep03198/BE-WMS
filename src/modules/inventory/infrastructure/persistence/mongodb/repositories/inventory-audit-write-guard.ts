@@ -1,4 +1,6 @@
-import { type ClientSession, type Connection } from 'mongoose'
+import { type ClientSession } from 'mongoose'
+
+import type { InventoryAuditWriteGuardModel } from '../schemas/inventory-closure.schema'
 
 const GUARD_BUCKETS = 64
 
@@ -9,7 +11,7 @@ function inventoryGuardBucket(mo: string): number {
 }
 
 export async function guardInventoryAuditWrites(
-	connection: Connection,
+	model: InventoryAuditWriteGuardModel,
 	session: ClientSession,
 	months: string[],
 	mos?: string[]
@@ -20,7 +22,7 @@ export async function guardInventoryAuditWrites(
 			: [...new Set(mos.map(inventoryGuardBucket))]
 	const ids = months.flatMap((month) => buckets.map((bucket) => `${month}:${bucket}`)).sort()
 	if (ids.length === 0) return
-	await connection.collection<{ _id: string; revision: number }>('inventory_audit_write_guard').bulkWrite(
+	await model.bulkWrite(
 		ids.map((_id) => ({
 			updateOne: {
 				filter: { _id },

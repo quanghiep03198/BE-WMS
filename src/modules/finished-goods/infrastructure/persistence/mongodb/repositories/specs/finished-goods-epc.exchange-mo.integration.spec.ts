@@ -22,6 +22,10 @@ import {
 	MoInventoryAudit,
 	MoInventoryAuditSchema
 } from '@modules/inventory/infrastructure/persistence/mongodb/schemas/inventory-audit.schema'
+import {
+	InventoryAuditWriteGuard,
+	InventoryAuditWriteGuardSchema
+} from '@modules/inventory/infrastructure/persistence/mongodb/schemas/inventory-closure.schema'
 import { ManufacturingOrder, ManufacturingOrderSchema } from '@modules/order/schemas/manufacturing-order.schema'
 import { assertIsolatedRuntime } from '../../../../../../../../test/finished-goods/support/isolated-runtime'
 import { FinishedGoodsEpcRepository } from '../finished-goods-epc.repository'
@@ -65,7 +69,11 @@ describe('FinishedGoodsEpcRepository exchange MO ledger integration', () => {
 			epcModel,
 			epcMatchModel,
 			{} as never,
-			new ManufacturingOrderExchangeLedgerRepository(manufacturingOrderModel, inventoryAuditModel)
+			new ManufacturingOrderExchangeLedgerRepository(
+				manufacturingOrderModel,
+				inventoryAuditModel,
+				connection.model(InventoryAuditWriteGuard.name, InventoryAuditWriteGuardSchema)
+			)
 		)
 	}, 30000)
 
@@ -640,7 +648,8 @@ describe('FinishedGoodsEpcRepository exchange MO ledger integration', () => {
 					{} as never,
 					new ManufacturingOrderExchangeLedgerRepository(
 						secondaryConnection.model(ManufacturingOrder.name, ManufacturingOrderSchema),
-						secondaryConnection.model(MoInventoryAudit.name, MoInventoryAuditSchema)
+						secondaryConnection.model(MoInventoryAudit.name, MoInventoryAuditSchema),
+						secondaryConnection.model(InventoryAuditWriteGuard.name, InventoryAuditWriteGuardSchema)
 					)
 				)
 				await secondaryTxHost.withTransaction({ writeConcern: { w: 'majority' } }, () =>

@@ -10,6 +10,10 @@ import {
 	MoInventoryAudit,
 	MoInventoryAuditModel
 } from '@modules/inventory/infrastructure/persistence/mongodb/schemas/inventory-audit.schema'
+import {
+	InventoryAuditWriteGuard,
+	InventoryAuditWriteGuardModel
+} from '@modules/inventory/infrastructure/persistence/mongodb/schemas/inventory-closure.schema'
 import { ManufacturingOrder, ManufacturingOrderModel } from '@modules/order/schemas/manufacturing-order.schema'
 import { createManufacturingOrderCapacityFilter } from './pipelines/manufacturing-order-exchange-ledger.pipeline'
 
@@ -24,7 +28,9 @@ export class ManufacturingOrderExchangeLedgerRepository {
 		@InjectModel(ManufacturingOrder.name, DATA_WAREHOUSE_CONNECTION)
 		private readonly manufacturingOrderModel: ManufacturingOrderModel,
 		@InjectModel(MoInventoryAudit.name, DATA_WAREHOUSE_CONNECTION)
-		private readonly moInventoryAuditModel: MoInventoryAuditModel
+		private readonly moInventoryAuditModel: MoInventoryAuditModel,
+		@InjectModel(InventoryAuditWriteGuard.name, DATA_WAREHOUSE_CONNECTION)
+		private readonly writeGuardModel: InventoryAuditWriteGuardModel
 	) {}
 
 	public async reconcile(changes: ManufacturingOrderExchangeLedgerChanges, session: ClientSession): Promise<void> {
@@ -43,7 +49,7 @@ export class ManufacturingOrderExchangeLedgerRepository {
 			.lean()
 		const ordersByMo = new Map(orders.map((order) => [order.mo_no, order]))
 		const yearMonth = format(new Date(), 'yyyy-MM')
-		await guardInventoryAuditWrites(this.moInventoryAuditModel.db, session, [yearMonth], [...changes.keys()])
+		await guardInventoryAuditWrites(this.writeGuardModel, session, [yearMonth], [...changes.keys()])
 
 		for (const [mo, sizes] of changes) {
 			const order = ordersByMo.get(mo)

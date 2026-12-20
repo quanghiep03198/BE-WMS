@@ -62,7 +62,8 @@ describe('MO swap unit of work', () => {
 			match as never,
 			order as never,
 			audit as never,
-			outbox as never
+			outbox as never,
+			{ bulkWrite: jest.fn().mockResolvedValue(undefined) } as never
 		)
 		return { repository, session, txHost, epc, match, order, audit, outbox }
 	}
