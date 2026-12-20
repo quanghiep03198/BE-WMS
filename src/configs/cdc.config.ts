@@ -58,7 +58,7 @@ export default registerAs(CDC_CONFIG_TOKEN, (): Array<CdcProvisionConfig> => [
 		schema: DATABASE_SCHEMA,
 		sourceName: 'dv_warehouseccodemst',
 		dataSourceToken: DATA_SOURCE_DATA_LAKE,
-		capturedColumns: ['keyid', 'warehouse_name', 'sync_id'],
+		capturedColumns: ['keyid', 'warehouse_name', 'capacity', 'sync_id'],
 		supportsNetChanges: true
 	},
 	{
