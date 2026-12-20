@@ -11,7 +11,6 @@ import { JwtService } from '@nestjs/jwt'
 import { InjectModel } from '@nestjs/mongoose'
 import { addDays } from 'date-fns'
 import { I18nContext, I18nService } from 'nestjs-i18n'
-import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { createHash, randomBytes } from 'node:crypto'
 
 import { TRequestUser } from '@common/decorators'
@@ -27,22 +26,23 @@ export class AuthService {
 
 	constructor(
 		private readonly jwtService: JwtService,
+		private readonly i18nService: I18nService,
 		@Inject(USER_REPOSITORY)
 		private readonly userRepository: IUserRepository,
-		private readonly i18nService: I18nService,
 		@Inject(CACHE_MANAGER)
 		private readonly cacheManager: Cache,
-		@InjectPinoLogger(AuthService.name)
-		private readonly logger: PinoLogger,
 		@InjectModel(RefreshToken.name, DATA_WAREHOUSE_CONNECTION) private readonly refreshTokenModel: RefreshTokenModel
 	) {}
 
 	@UsePipes(new ZodValidationPipe(loginValidator))
 	async validateUser(payload: LoginDTO) {
 		const user = await this.userRepository.findOrCreate(payload)
-
 		if (!user)
 			throw new NotFoundException(this.i18nService.t('auth.user_not_found', { lang: I18nContext.current()?.lang }))
+		if (user.deleted)
+			throw new ForbiddenException(
+				this.i18nService.t('auth.deactivated_account', { lang: I18nContext.current()?.lang })
+			)
 		if (!user.authenticate(payload.password))
 			throw new BadRequestException(
 				this.i18nService.t('auth.incorrect_password', { lang: I18nContext.current()?.lang })
