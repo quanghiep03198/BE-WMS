@@ -1,3 +1,4 @@
+import { IDepartment } from '@modules/department/department.repository.interface'
 import { InventoryType } from '../constants'
 
 export interface IReportSearchParams {
@@ -7,16 +8,17 @@ export interface IReportSearchParams {
 
 export interface IReportQueryResult {
 	mo_no: string
+	factory_code_produce: string
 	color_sn: string
 	factory_shoes_style: string
-	assembly_lines: Array<string>
+	assembly_line: IDepartment
 	order_qty: number
-	factory_code_produce: string
 }
 
 export interface IInboundReportQueryResult extends IReportQueryResult {
-	// sizvảt_data: string
 	daily_inbound_qty: number
+	accumulated_qty: number
+	missing_qty: number
 	storage_locations: Array<string>
 }
 

@@ -1,14 +1,4 @@
-import {
-	BadRequestException,
-	Controller,
-	DefaultValuePipe,
-	Get,
-	Headers,
-	Param,
-	Query,
-	Res,
-	UseFilters
-} from '@nestjs/common'
+import { Controller, DefaultValuePipe, Get, Headers, Param, Query, Res, UseFilters } from '@nestjs/common'
 import { format } from 'date-fns'
 import { FastifyReply } from 'fastify'
 
@@ -45,20 +35,11 @@ export class ReportController {
 		return await this.inboundReportService.getInboundHistory(manufacturingOrder)
 	}
 
-	@Get('daily-inbound/export/:reportType')
+	@Get('daily-inbound/export')
 	@UseFilters(HttpExceptionFilter)
 	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF, UserRole.INDUSTRIAL_ENGINEERING_STAFF)
-	async exportDailyInboundToExcel(
-		@Headers(CommonRequestHeader.FACTORY_CODE) factoryCode: string,
-		@Param('reportType') reportType: 'daily-productivity' | 'assembly-productivity',
-		@Query('date:eq') date: string,
-		@Res() reply: FastifyReply
-	) {
-		// reply.setHeader('Content-Disposition', 'attachment; filename=report.xlsx')
-		// reply.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-		if (reportType !== 'daily-productivity' && reportType !== 'assembly-productivity')
-			throw new BadRequestException('Invalid report type. Must be "daily-productivity" or "assembly-productivity".')
-		const buffer = await this.inboundReportService.exportDailyInboundToExcel(factoryCode, reportType, date)
+	async exportDailyInboundToExcel(@Query('date:eq') date: string, @Res() reply: FastifyReply) {
+		const buffer = await this.inboundReportService.exportDailyInboundToExcel(date)
 		return reply.send(buffer)
 	}
 
@@ -70,7 +51,7 @@ export class ReportController {
 	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF, UserRole.INDUSTRIAL_ENGINEERING_STAFF)
 	async getOutboundReportByDate(
 		@Query('date:eq', new DefaultValuePipe(format(new Date(), 'yyyy-MM-dd')))
-		dateQuery: any
+		dateQuery: string
 	) {
 		return await this.outboundReportService.getOutboundReportByDate(dateQuery)
 	}

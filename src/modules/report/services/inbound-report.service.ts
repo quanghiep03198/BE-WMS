@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, Logger } from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
 import { InjectModel } from '@nestjs/mongoose'
 import { InjectDataSource } from '@nestjs/typeorm'
 import { format } from 'date-fns'
@@ -9,36 +10,30 @@ import { DataSource } from 'typeorm'
 
 import { ExcelColorPalette } from '@common/constants/excel-color-palette'
 import { applyCommonStyles, autoFitColumns, type AutoFitColumnOptions } from '@common/helpers'
-import { SuperJson } from '@common/utils'
 import { DATA_SOURCE_DATA_LAKE, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import {
-	DailyMoInventoryLedgerDocument,
-	DailyMoInventoryLedgerModel
-} from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/daily-mo-inventory-ledger.schema'
-import {
-	FinishedGoodsEpc,
-	FinishedGoodsEpcModel
-} from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
+import { IDepartment } from '@modules/department/department.repository.interface'
+import { DailyMoInventoryLedgerModel } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/daily-mo-inventory-ledger.schema'
 import {
 	ManufacturingOrder,
 	ManufacturingOrderDocument,
 	ManufacturingOrderModel
 } from '@modules/order/schemas/manufacturing-order.schema'
+import { IStorageLocation } from '@modules/warehouse/domain/interfaces/storage-location.interface'
 import { DailyMoInventoryLedger } from '../../finished-goods/infrastructure/persistence/mongodb/schemas/daily-mo-inventory-ledger.schema'
-import { IInboundHistory, IInboundReportResponse } from '../interfaces'
-import inboundHistoryQuery from '../sql/inbound-history.sql'
+import { IInboundReportResponse } from '../interfaces'
 
 @Injectable()
 export class InboundReportService {
+	private readonly logger = new Logger(InboundReportService.name)
+
 	constructor(
 		@InjectDataSource(DATA_SOURCE_DATA_LAKE) private readonly dataSource: DataSource,
 		@InjectModel(DailyMoInventoryLedger.name, DATA_WAREHOUSE_CONNECTION)
 		private readonly dailyMoInventoryLedgerModel: DailyMoInventoryLedgerModel,
 		@InjectModel(ManufacturingOrder.name, DATA_WAREHOUSE_CONNECTION)
 		private readonly manufacturingOrderModel: ManufacturingOrderModel,
-		@InjectModel(FinishedGoodsEpc.name, DATA_WAREHOUSE_CONNECTION)
-		private readonly finishedGoodsEpcModel: FinishedGoodsEpcModel,
-		private readonly i18nService: I18nService
+		private readonly i18nService: I18nService,
+		private readonly configService: ConfigService<ProcessEnv>
 	) {}
 
 	public async getDailyInventoryLedger(date: string): Promise<IInboundReportResponse> {
@@ -72,210 +67,104 @@ export class InboundReportService {
 					select: 'name'
 				}
 			])
-			.lean<Array<LeanDocument<DailyMoInventoryLedgerDocument>>>({ virtuals: true, autopopulate: true })
+			.lean<
+				Array<{
+					mo_no: string
+					mo_specification: {
+						factory_shoes_style: string
+						color_sn: string
+						factory_code_produce: string
+						order_qty: number
+						size_ledger: Record<
+							string,
+							{ stocked_in_qty: number; total_recall_tx: number; total_return_tx: number }
+						>
+					}
+					transaction_history: Record<
+						string,
+						{
+							assembly_line: IDepartment
+							storage_location: IStorageLocation
+							size_ledger: Record<
+								string,
+								{ stocked_in_qty: number; total_recall_tx: number; total_return_tx: number }
+							>
+						}
+					>
+				}>
+			>({ virtuals: true, autopopulate: true })
 			.exec()
 
-		return docs
-			.map((doc) => {
+		const data = docs
+			.flatMap((doc) => {
 				const accumulatedQty = Object.values(doc.mo_specification.size_ledger).reduce(
 					(acc, fluctuation) =>
 						acc + fluctuation.stocked_in_qty - fluctuation.total_recall_tx + fluctuation.total_return_tx,
 					0
 				)
-				const totalDailyInboundQty = Object.values(doc.size_ledger).reduce((acc, fluctuation) => {
-					fluctuation.stocked_in_qty ??= 0
-					fluctuation.total_recall_tx ??= 0
-					fluctuation.total_return_tx ??= 0
-					return acc + fluctuation.stocked_in_qty - fluctuation.total_recall_tx + fluctuation.total_return_tx
-				}, 0)
+				const missingQty = doc.mo_specification.order_qty - accumulatedQty
 
-				return {
-					mo_no: doc.mo_no,
-					factory_code_produce: doc.mo_specification.factory_code_produce,
-					factory_shoes_style: doc.mo_specification.factory_shoes_style,
-					color_sn: doc.mo_specification.color_sn,
-					assembly_lines: Array.from(
-						new Set(
-							Object.values(doc.transaction_history)
-								.map((tx) => tx.assembly_line.name)
-								.sort()
-						)
-					),
-					storage_locations: Array.from(
-						new Set(
-							Object.values(doc.transaction_history)
-								.map((tx) => tx.storage_location.name)
-								.sort()
-						)
-					),
-					order_qty: doc.mo_specification.order_qty,
-					daily_inbound_qty: totalDailyInboundQty,
-					accumulated_qty: accumulatedQty,
-					missing_qty: doc.mo_specification.order_qty - accumulatedQty,
-					size_ledger: Object.entries(doc.size_ledger)
-						.map(([size, fluctuation]) => {
-							return {
-								size_numcode: size,
-								qty: fluctuation.stocked_in_qty - fluctuation.total_recall_tx + fluctuation.total_return_tx
-							}
-						})
-						.filter((item) => item.qty > 0)
-				}
+				return Object.entries(
+					Object.groupBy(Object.values(doc.transaction_history), (item) => JSON.stringify(item.assembly_line))
+				).map(([assembly, tx]) => {
+					const assemblyLine = JSON.parse(assembly)
+
+					return {
+						factory_code_produce: doc.mo_specification.factory_code_produce,
+						mo_no: doc.mo_no,
+						factory_shoes_style: doc.mo_specification.factory_shoes_style,
+						color_sn: doc.mo_specification.color_sn,
+						assembly_line: assemblyLine,
+						storage_locations: Array.from(new Set(tx.map((item) => item.storage_location.name))).sort((a, b) =>
+							a.localeCompare(b)
+						),
+						order_qty: doc.mo_specification.order_qty,
+						daily_inbound_qty: tx.reduce((acc, fluctuation) => {
+							return (
+								acc +
+								Object.values(fluctuation.size_ledger).reduce((subAcc, ledger) => {
+									ledger.stocked_in_qty ??= 0
+									ledger.total_recall_tx ??= 0
+									ledger.total_return_tx ??= 0
+									return subAcc + ledger.stocked_in_qty - ledger.total_recall_tx + ledger.total_return_tx
+								}, 0)
+							)
+						}, 0),
+						accumulated_qty: accumulatedQty,
+						missing_qty: missingQty,
+						size_ledger: Object.entries(
+							tx.reduce(
+								(acc, fluctuation) => {
+									fluctuation.size_ledger ??= {}
+									for (const size in fluctuation.size_ledger) {
+										const ledger = fluctuation.size_ledger[size]
+										ledger.stocked_in_qty ??= 0
+										ledger.total_recall_tx ??= 0
+										ledger.total_return_tx ??= 0
+										acc[size] ??= { stocked_in_qty: 0, total_recall_tx: 0, total_return_tx: 0 }
+										acc[size].stocked_in_qty += ledger.stocked_in_qty
+										acc[size].total_recall_tx += ledger.total_recall_tx
+										acc[size].total_return_tx += ledger.total_return_tx
+									}
+									return acc
+								},
+								{} as Record<
+									string,
+									{ stocked_in_qty: number; total_recall_tx: number; total_return_tx: number }
+								>
+							)
+						).map(([size, ledger]) => ({
+							size_numcode: size,
+							qty: ledger.stocked_in_qty - ledger.total_recall_tx + ledger.total_return_tx
+						}))
+					} satisfies ArrayElement<IInboundReportResponse>
+				})
 			})
 			.filter((item) => item.daily_inbound_qty > 0)
-	}
 
-	public async getDailyAssemblyProductivity(date: string): Promise<IInboundReportResponse> {
-		return await await this.finishedGoodsEpcModel.aggregate([
-			{
-				$match: {
-					status: 'instock',
-					$expr: { $eq: [{ $dateToString: { format: '%Y-%m-%d', date: '$inbound_at' } }, date] }
-				}
-			},
-			{
-				$group: {
-					_id: {
-						assembly_line: '$assembly_line.name',
-						mo_no: '$mo_no',
-						factory_code_produce: '$factory_code_produce',
-						factory_shoes_style: '$factory_shoes_style',
-						color_sn: '$color_sn',
-						size_numcode: '$size_numcode'
-					},
-					qty: { $sum: 1 },
-					storage_locations: { $addToSet: '$storage_location.name' }
-				}
-			},
-			{
-				$group: {
-					_id: {
-						assembly_line: '$_id.assembly_line',
-						mo_no: '$_id.mo_no',
-						factory_code_produce: '$_id.factory_code_produce',
-						factory_shoes_style: '$_id.factory_shoes_style',
-						color_sn: '$_id.color_sn'
-					},
-					daily_inbound_qty: { $sum: '$qty' },
-					size_ledger: {
-						$push: {
-							size_numcode: '$_id.size_numcode',
-							qty: '$qty'
-						}
-					},
-					storage_locations: {
-						$push: '$storage_locations'
-					}
-				}
-			},
-			{
-				$set: {
-					storage_locations: {
-						$reduce: {
-							input: '$storage_locations',
-							initialValue: [],
-							in: { $setUnion: ['$$value', '$$this'] }
-						}
-					}
-				}
-			},
-			{
-				$lookup: {
-					from: 'manufacturing_orders',
-					localField: '_id.mo_no',
-					foreignField: 'mo_no',
-					as: 'manufacturing_orders'
-				}
-			},
-			{
-				$unwind: '$manufacturing_orders'
-			},
-			{
-				$project: {
-					_id: 0,
-					assembly_line: '$_id.assembly_line',
-					mo_no: '$_id.mo_no',
-					factory_code_produce: '$_id.factory_code_produce',
-					factory_shoes_style: '$_id.factory_shoes_style',
-					color_sn: '$_id.color_sn',
-					order_qty: '$manufacturing_orders.order_qty',
-					accumulated_qty: {
-						$reduce: {
-							input: {
-								$objectToArray: '$manufacturing_orders.size_ledger'
-							},
-							initialValue: 0,
-							in: {
-								$add: [
-									'$$value',
-									{
-										$subtract: [
-											{
-												$add: ['$$this.v.stocked_in_qty', '$$this.v.total_return_tx']
-											},
-											'$$this.v.total_recall_tx'
-										]
-									}
-								]
-							}
-						}
-					},
-					daily_inbound_qty: 1,
-					size_ledger: 1,
-					storage_locations: 1
-				}
-			},
-			{
-				$project: {
-					mo_no: 1,
-					assembly_lines: 1,
-					factory_code_produce: 1,
-					factory_shoes_style: 1,
-					color_sn: 1,
-					order_qty: 1,
-					accumulated_qty: 1,
-					missing_qty: { $subtract: ['$order_qty', '$accumulated_qty'] },
-					daily_inbound_qty: 1,
-					size_ledger: 1,
-					storage_locations: 1
-				}
-			},
-			{
-				$sort: {
-					assembly_line: 1,
-					mo_no: 1,
-					factory_code_produce: 1,
-					factory_shoes_style: 1,
-					color_sn: 1
-				}
-			}
-		])
-	}
+		this.logger.debug(data)
 
-	public async getLegacyInboundHistory(commandNumber: string) {
-		return await this.dataSource
-			.query<IInboundHistory[]>(inboundHistoryQuery, [commandNumber])
-			.then((result) => result.at(0))
-			.then((result) => {
-				if (!result) return null
-				return {
-					...result,
-					missing_qty: result.mo_qty - result.accumulated_inbound_qty,
-					progress: ((result.accumulated_inbound_qty / result.mo_qty) * 100).toFixed(2) + '%',
-					order_size_run: SuperJson.parse<Exclude<IInboundHistory['order_size_run'], string>>(
-						result.order_size_run,
-						1
-					),
-					daily_inbound_history: SuperJson.parse<Exclude<IInboundHistory['daily_inbound_history'], string>>(
-						result.daily_inbound_history,
-						1
-					),
-					inbound_history_by_size: SuperJson.parse<Exclude<IInboundHistory['inbound_history_by_size'], string>>(
-						result.inbound_history_by_size,
-						1
-					)
-				}
-			})
+		return data
 	}
 
 	public async getInboundHistory(manufacturingOrder: string) {
@@ -331,12 +220,11 @@ export class InboundReportService {
 		}
 	}
 
-	async exportDailyInboundToExcel(
-		factoryCode: string,
-		reportType: 'daily-productivity' | 'assembly-productivity',
-		date: string
-	) {
+	async exportDailyInboundToExcel(date: string) {
+		const factoryCode = this.configService.get<FactoryCode>('APP_TENANCY')
 		const currentLanguage = I18nContext.current()?.lang
+		console.log('currentLanguage', currentLanguage)
+
 		const workbook = new Workbook()
 		const worksheet = workbook.addWorksheet(
 			this.i18nService.t(`factory.${factoryCode}`, { lang: currentLanguage }) +
@@ -362,7 +250,7 @@ export class InboundReportService {
 			},
 			{
 				header: this.i18nService.t('erp.fields.assembly_dept_name', { lang: currentLanguage }),
-				key: reportType === 'daily-productivity' ? 'assembly_lines' : 'assembly_line'
+				key: `assembly_line`
 			},
 			{
 				header: this.i18nService.t('warehouse.fields.storage_name', { lang: currentLanguage }),
@@ -386,38 +274,18 @@ export class InboundReportService {
 			}
 		].map((item) => ({ ...item, alignment: { vertical: 'middle', horizontal: 'center' } }))
 
-		const getReportQueryMap = new Map<
-			'daily-productivity' | 'assembly-productivity',
-			{ i18nKey: string; handler: (date: string) => Promise<IInboundReportResponse> }
-		>([
-			[
-				'daily-productivity',
-				{
-					i18nKey: 'daily_inbound_report',
-					handler: (reportDate) => this.getDailyInventoryLedger(reportDate)
-				}
-			],
-			[
-				'assembly-productivity',
-				{
-					i18nKey: 'daily_assembly_productivity_report',
-					handler: (reportDate) => this.getDailyAssemblyProductivity(reportDate)
-				}
-			]
-		])
-		const getDataQuery = getReportQueryMap.get(reportType)
+		const data = await this.getDailyInventoryLedger(date)
 
-		if (typeof getDataQuery?.handler !== 'function') throw new Error(`Invalid report type: ${reportType}`)
-
-		const data = await getDataQuery.handler(date)
+		this.logger.debug(data)
 
 		for (const record of data) {
 			const row = worksheet.addRow({
 				...record,
-				...(Array.isArray(record.assembly_lines) && { assembly_lines: record.assembly_lines.join(',') }),
+				assembly_line: record.assembly_line.name[currentLanguage],
 				storage_locations: record.storage_locations.join(','),
 				factory_code: this.i18nService.t(`factory.${record.factory_code_produce}`, { lang: currentLanguage })
 			})
+
 			row.height = 20
 			row.alignment = { vertical: 'middle', horizontal: 'center' }
 			for (let i = 1; i <= worksheet.columns.length; i++) {
@@ -461,7 +329,7 @@ export class InboundReportService {
 			fgColor: { argb: ExcelColorPalette.BG_LIGHT_NEUTRAL }
 		}
 		worksheet.getCell('A1').font = { bold: true, size: 16 }
-		worksheet.getCell('A1').value = this.i18nService.t(`inoutbound.titles.${getDataQuery.i18nKey}`, {
+		worksheet.getCell('A1').value = this.i18nService.t(`inoutbound.titles.daily_inbound_report`, {
 			args: {
 				factory: this.i18nService.t(`factory.${factoryCode}`, { lang: currentLanguage }),
 				date: format(new Date(date), 'yyyy-MM-dd')
