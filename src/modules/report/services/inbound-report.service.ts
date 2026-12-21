@@ -233,10 +233,6 @@ export class InboundReportService {
 		)
 		worksheet.columns = [
 			{
-				header: this.i18nService.t('factory.factory', { lang: currentLanguage }),
-				key: 'factory_code_produce'
-			},
-			{
 				header: this.i18nService.t('erp.fields.mo_no', { lang: currentLanguage }),
 				key: 'mo_no'
 			},
@@ -282,8 +278,7 @@ export class InboundReportService {
 			const row = worksheet.addRow({
 				...record,
 				assembly_line: record.assembly_line.name[currentLanguage],
-				storage_locations: record.storage_locations.join(','),
-				factory_code: this.i18nService.t(`factory.${record.factory_code_produce}`, { lang: currentLanguage })
+				storage_locations: record.storage_locations.join(',')
 			})
 
 			row.height = 20
@@ -321,7 +316,7 @@ export class InboundReportService {
 		worksheet.getRow(1).height = 30
 		worksheet.getRow(2).font = { bold: true }
 		worksheet.getRow(2).height = 30
-		worksheet.mergeCells('A1:J1')
+		worksheet.mergeCells('A1:I1')
 		worksheet.getCell('A1').alignment = { vertical: 'middle', horizontal: 'center' }
 		worksheet.getCell('A1').fill = {
 			type: 'pattern',
@@ -340,7 +335,7 @@ export class InboundReportService {
 		const footerRow = worksheet.addRow(Array.from({ length: worksheet.columns.length }, () => null))
 		footerRow.height = 30
 		worksheet.mergeCells(`A${footerRow.number}:G${footerRow.number}`)
-		worksheet.mergeCells(`H${footerRow.number}:J${footerRow.number}`)
+		worksheet.mergeCells(`H${footerRow.number}:I${footerRow.number}`)
 		worksheet.getCell(`A${footerRow.number}`).value = this.i18nService.t('erp.fields.total_daily_productivity', {
 			lang: currentLanguage
 		})
