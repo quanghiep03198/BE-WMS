@@ -25,13 +25,12 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   deploy-server-19:
-    if: ${{github.ref == 'refs/heads/develop'}}
+    if: ${{github.ref == 'refs/heads/staging'}}
     name: Deploy to server 0.19
     runs-on: [self-hosted, "Server-19"]
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           clean: false
 
       - name: Load environment variables
@@ -41,7 +40,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pnpm install --fix-lockfile
+          pnpm install --frozen-lockfile
 
       - name: Sentry CLI verification
         run: npx sentry-cli login --auth-token ${{secrets.SENTRY_AUTH_TOKEN}}
@@ -55,13 +54,12 @@ jobs:
           pm2 save
 
   deploy-server-201:
-    if: ${{github.ref == 'refs/heads/develop'}}
+    if: ${{github.ref == 'refs/heads/staging'}}
     name: Deploy to server 201.201
     runs-on: [self-hosted, "Server-201201"]
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           clean: false
       - name: Load environment variables
         run: |
@@ -70,7 +68,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pnpm install --fix-lockfile
+          pnpm install --frozen-lockfile
 
       - name: Sentry CLI verification
         run: npx sentry-cli login --auth-token ${{secrets.SENTRY_AUTH_TOKEN}}
@@ -84,13 +82,13 @@ jobs:
           pm2 save
 
   deploy-server-5251:
-    if: ${{github.ref == 'refs/heads/develop'}}
+    # if: ${{github.ref == 'refs/heads/staging'}}
+    if: false # Temporarily disabled
     name: Deploy to server 5.251
     runs-on: [self-hosted, "Server-5251"]
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           clean: false
 
       - name: Load environment variables
@@ -100,7 +98,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          pnpm install --fix-lockfile
+          pnpm install --frozen-lockfile
 
       - name: Sentry CLI verification
         run: npx sentry-cli login --auth-token ${{secrets.SENTRY_AUTH_TOKEN}}
