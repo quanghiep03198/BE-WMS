@@ -34,9 +34,10 @@ jobs:
           clean: false
 
       - name: Load environment variables
+        env:
+          DEPLOY_ENV: ${{ secrets.ENV_VARIABLE_SVR19 }}
         run: |
-          $env = "${{ secrets.ENV_VARIABLE_SVR19 }}"
-          $env | Out-File -FilePath .env -Encoding utf8
+          $env:DEPLOY_ENV | Out-File -FilePath .env -Encoding utf8
 
       - name: Install dependencies
         run: |
@@ -62,9 +63,10 @@ jobs:
         with:
           clean: false
       - name: Load environment variables
+        env:
+          DEPLOY_ENV: ${{ secrets.ENV_VARIABLE_SVR201201 }}
         run: |
-          $env = "${{ secrets.ENV_VARIABLE_SVR201201 }}"
-          $env | Out-File -FilePath .env -Encoding utf8
+          $env:DEPLOY_ENV | Out-File -FilePath .env -Encoding utf8
 
       - name: Install dependencies
         run: |
