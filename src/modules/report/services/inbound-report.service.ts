@@ -4,7 +4,6 @@ import { InjectModel } from '@nestjs/mongoose'
 import { InjectDataSource } from '@nestjs/typeorm'
 import { format } from 'date-fns'
 import { Workbook } from 'exceljs'
-import { LeanDocument } from 'mongoose'
 import { I18nContext, I18nService } from 'nestjs-i18n'
 import { DataSource } from 'typeorm'
 
@@ -14,13 +13,51 @@ import { DATA_SOURCE_DATA_LAKE, DATA_WAREHOUSE_CONNECTION } from '@databases/con
 import { IDepartment } from '@modules/department/department.repository.interface'
 import { DailyMoInventoryLedgerModel } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/daily-mo-inventory-ledger.schema'
 import {
+	calculateManufacturingOrderInstockQty,
 	ManufacturingOrder,
-	ManufacturingOrderDocument,
-	ManufacturingOrderModel
+	ManufacturingOrderModel,
+	ManufacturingOrderSizeLedger
 } from '@modules/order/schemas/manufacturing-order.schema'
 import { IStorageLocation } from '@modules/warehouse/domain/interfaces/storage-location.interface'
-import { DailyMoInventoryLedger } from '../../finished-goods/infrastructure/persistence/mongodb/schemas/daily-mo-inventory-ledger.schema'
+import {
+	DailyMoInventoryLedger,
+	InventoryLedgerTransaction
+} from '../../finished-goods/infrastructure/persistence/mongodb/schemas/daily-mo-inventory-ledger.schema'
 import { IInboundReportResponse } from '../interfaces'
+
+type DailySizeLedger = Record<
+	string,
+	{
+		stocked_in_qty?: number | null
+		total_recall_tx?: number | null
+		total_return_tx?: number | null
+	} | null
+>
+
+type InboundHistoryDocument = Omit<ManufacturingOrder, 'size_ledger'> & {
+	size_ledger: Record<string, Omit<ManufacturingOrderSizeLedger, 'instock_qty' | 'missing_qty'>>
+	daily_inbound_history: Array<
+		Omit<DailyMoInventoryLedger, 'size_ledger' | 'transaction_history'> & {
+			size_ledger: DailySizeLedger
+			transaction_history: Record<
+				string,
+				Omit<InventoryLedgerTransaction, 'size_ledger'> & {
+					size_ledger: DailySizeLedger
+				}
+			>
+		}
+	>
+}
+
+function normalizeDailySizeLedger(sizeLedger: DailySizeLedger) {
+	return Object.fromEntries(
+		Object.entries(sizeLedger).map(([size, ledger]) => {
+			if (ledger === null) return [size, null]
+			const { stocked_in_qty = 0, total_recall_tx = 0, total_return_tx = 0 } = ledger
+			return [size, { ...ledger, stocked_in_qty, total_recall_tx, total_return_tx }]
+		})
+	)
+}
 
 @Injectable()
 export class InboundReportService {
@@ -186,37 +223,51 @@ export class InboundReportService {
 					]
 				}
 			])
+			.lean<InboundHistoryDocument | null>({ virtuals: true })
 			.exec()
 
+		console.log(doc)
 		if (!doc) return null
 
-		const normalizedDoc = doc.toObject<LeanDocument<ManufacturingOrderDocument>>()
+		if (!doc.size_ledger) {
+			throw new Error(`Missing size_ledger for manufacturing order ${manufacturingOrder}`)
+		}
 
-		const accumulatedInboundQty = doc.size_ledger
-			.values()
-			.toArray()
-			.reduce((acc, curr) => acc + curr.instock_qty, 0)
+		const sizeLedger = Object.fromEntries(
+			Object.entries(doc.size_ledger).map(([size, ledger]) => {
+				const instock_qty = calculateManufacturingOrderInstockQty(ledger)
+				return [size, { ...ledger, instock_qty, missing_qty: ledger.order_qty - instock_qty }]
+			})
+		)
+		const accumulatedInboundQty = Object.values(sizeLedger).reduce((acc, curr) => acc + curr.instock_qty, 0)
 
 		const missingQty = doc.order_qty - accumulatedInboundQty
 
 		return {
-			...normalizedDoc,
-			size_ledger: Object.fromEntries(normalizedDoc.size_ledger),
+			...doc,
+			size_ledger: sizeLedger,
 			accumulated_inbound_qty: accumulatedInboundQty,
 			missing_qty: missingQty,
-			daily_inbound_history: normalizedDoc.daily_inbound_history
+			daily_inbound_history: doc.daily_inbound_history
 				.filter((item) => {
-					return item.transaction_history
-						.values()
-						.toArray()
-						.some((tx) => !tx.voided)
+					if (!item.transaction_history) {
+						this.logger.warn(
+							`Missing transaction_history for manufacturing order ${manufacturingOrder} on ${item.date}`
+						)
+						return false
+					}
+					return Object.values(item.transaction_history).some((tx) => !tx.voided)
 				})
 				.map((item) => ({
 					...item,
-					size_ledger: Object.fromEntries(item.size_ledger),
-					transaction_history: item.transaction_history.values().toArray()
+					size_ledger: normalizeDailySizeLedger(item.size_ledger),
+					transaction_history: Object.values(item.transaction_history).map((tx) => ({
+						...tx,
+						voided: tx.voided === undefined ? false : tx.voided,
+						size_ledger: tx.size_ledger && normalizeDailySizeLedger(tx.size_ledger)
+					}))
 				})),
-			progress: ((accumulatedInboundQty / normalizedDoc.order_qty) * 100).toFixed(2) + '%'
+			progress: ((accumulatedInboundQty / doc.order_qty) * 100).toFixed(2) + '%'
 		}
 	}
 

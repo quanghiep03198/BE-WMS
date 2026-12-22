@@ -6,7 +6,7 @@ import { DailyMoInventoryLedgerDocument } from '@modules/finished-goods/infrastr
 import { orderSearchPlugin } from './order-search-grams.plugin'
 
 @Schema({ _id: false })
-class ManufacturingOrderSizeLedger {
+export class ManufacturingOrderSizeLedger {
 	@Prop({ type: Number, required: true })
 	order_qty: number
 
@@ -29,12 +29,21 @@ class ManufacturingOrderSizeLedger {
 
 const ManufacturingOrderSizeLedgerSchema = SchemaFactory.createForClass(ManufacturingOrderSizeLedger)
 
+export function calculateManufacturingOrderInstockQty(
+	ledger: Pick<
+		ManufacturingOrderSizeLedger,
+		'stocked_in_qty' | 'total_recall_tx' | 'total_return_tx' | 'shipped_out_qty'
+	>
+): number {
+	return ledger.stocked_in_qty - ledger.total_recall_tx + ledger.total_return_tx - ledger.shipped_out_qty
+}
+
 ManufacturingOrderSizeLedgerSchema.virtual('instock_qty').get(function () {
-	return this.stocked_in_qty - this.total_recall_tx + this.total_return_tx - this.shipped_out_qty
+	return calculateManufacturingOrderInstockQty(this)
 })
 
 ManufacturingOrderSizeLedgerSchema.virtual('missing_qty').get(function () {
-	return this.order_qty - (this.stocked_in_qty - this.total_recall_tx + this.total_return_tx - this.shipped_out_qty)
+	return this.order_qty - calculateManufacturingOrderInstockQty(this)
 })
 
 ManufacturingOrderSizeLedgerSchema.set('toObject', { virtuals: true })
