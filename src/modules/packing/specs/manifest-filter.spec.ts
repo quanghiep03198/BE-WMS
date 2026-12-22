@@ -56,10 +56,10 @@ describe('packing manifest filters', () => {
 		expect(manifestListValidator.safeParse({ unexpected: 'x' }).success).toBe(false)
 	})
 
-	it('defaults to 20 and validates the requested page size', () => {
+	it('defaults to 100 and validates the requested page size', () => {
 		const defaults = manifestListValidator.parse({})
 		expect(defaults.page).toBe(1)
-		expect(defaults.pageSize).toBe(20)
+		expect(defaults.pageSize).toBe(100)
 		expect(manifestListValidator.safeParse({ page: 0, pageSize: 101 }).success).toBe(false)
 		expect(manifestListValidator.parse({ page: '2', pageSize: '40' }).pageSize).toBe(40)
 		expect(manifestListValidator.parse({ pageSize: '1' }).pageSize).toBe(1)

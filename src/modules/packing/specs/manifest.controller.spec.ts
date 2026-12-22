@@ -22,7 +22,7 @@ describe('manifest list API', () => {
 			totalDocs: 0,
 			totalPages: 0,
 			page: 2,
-			limit: 20,
+			limit: 100,
 			hasNextPage: false,
 			hasPrevPage: true,
 			nextPage: null,
@@ -38,12 +38,13 @@ describe('manifest list API', () => {
 				timestamp: Date.UTC(2026, 0, 2)
 			}))
 		}
+		const getConfig = jest.fn((key: string) => (key === 'APP_TENANCY' ? 'VA1' : undefined))
 		const module = await Test.createTestingModule({
 			controllers: [ManifestController],
 			providers: [
 				{ provide: ManifestService, useValue: { getList } },
 				{ provide: ManifestExportService, useValue: exports },
-				{ provide: ConfigService, useValue: { get: (_key: string, fallback: string) => fallback } },
+				{ provide: ConfigService, useValue: { get: getConfig } },
 				{ provide: I18nService, useValue: { t: (key: string) => key } },
 				{ provide: PinoLogger, useValue: { error: jest.fn() } }
 			]
@@ -72,13 +73,13 @@ describe('manifest list API', () => {
 				totalDocs: 0,
 				totalPages: 0,
 				page: 2,
-				limit: 20,
+				limit: 100,
 				hasNextPage: false,
 				hasPrevPage: true,
 				nextPage: null,
 				prevPage: 1
 			})
-			expect(getList).toHaveBeenCalledWith('VA1', { page: 2, pageSize: 20 })
+			expect(getList).toHaveBeenCalledWith('VA1', { page: 2, pageSize: 100 })
 			const fixedSize = await app.inject({
 				method: 'GET',
 				url: '/api/packing-manifest?_page=2&_limit=100',
@@ -101,10 +102,16 @@ describe('manifest list API', () => {
 				target_box_qtyFrom: 2,
 				q: 'Blue'
 			})
-			expect(
-				(await app.inject({ method: 'GET', url: '/api/packing-manifest', headers: { 'x-api-version': '2' } }))
-					.statusCode
-			).toBe(422)
+			const withoutFactoryHeader = await app.inject({
+				method: 'GET',
+				url: '/api/packing-manifest',
+				headers: { 'x-api-version': '2' }
+			})
+			expect(withoutFactoryHeader.statusCode).toBe(200)
+			expect(getList).toHaveBeenLastCalledWith('VA1', { page: 1, pageSize: 100 })
+			getConfig.mockReturnValueOnce(undefined)
+			const invalidFactory = await app.inject({ method: 'GET', url: '/api/packing-manifest', headers })
+			expect(invalidFactory.statusCode).toBe(422)
 			expect(
 				(await app.inject({ method: 'GET', url: '/api/packing-manifest?sortBy=invalid', headers })).statusCode
 			).toBe(422)
@@ -126,6 +133,13 @@ describe('manifest list API', () => {
 			expect(post.statusCode).toBe(200)
 			expect(post.json()).toEqual({ jobId: 'job' })
 			expect(exports.create).toHaveBeenCalledWith('507f1f77bcf86cd799439011', 'VA1', { po: 'A' }, 'en')
+			const exportWithoutFactoryHeader = await app.inject({
+				method: 'POST',
+				url: '/api/packing-manifest/exports',
+				headers: { 'x-api-version': '2' },
+				payload: { po: 'A' }
+			})
+			expect(exportWithoutFactoryHeader.statusCode).toBe(422)
 			expect(
 				(
 					await app.inject({
