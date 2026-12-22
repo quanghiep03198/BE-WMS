@@ -13,6 +13,7 @@ import {
 	Version,
 	VERSION_NEUTRAL
 } from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
 import { FastifyReply } from 'fastify'
 import { Types } from 'mongoose'
 import { I18nService } from 'nestjs-i18n'
@@ -45,16 +46,15 @@ export class ManifestController {
 	constructor(
 		private readonly service: ManifestService,
 		private readonly exports: ManifestExportService,
-		private readonly i18n: I18nService
+		private readonly i18n: I18nService,
+		private readonly configService: ConfigService<ProcessEnv>
 	) {}
 
 	@Get()
 	@Version('2')
 	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF, UserRole.INDUSTRIAL_ENGINEERING_STAFF)
-	async getPackingManifest(
-		@Headers(CommonRequestHeader.FACTORY_CODE) factoryCode: string,
-		@Query(new ZodValidationPipe(manifestListValidator)) query: ManifestListDto
-	) {
+	async getPackingManifest(@Query(new ZodValidationPipe(manifestListValidator)) query: ManifestListDto) {
+		const factoryCode = this.configService.get<string>('APP_TENANCY')
 		return this.service.getList(validateFactory(factoryCode), query)
 	}
 

@@ -5,10 +5,10 @@ import { MANIFEST_FIELDS } from '../helpers/manifest-filter'
 const numeric = z
 	.union([z.number(), z.string().trim().min(1)])
 	.transform((value) => Number(value))
-	.pipe(z.number().finite())
+	.pipe(z.number())
 const text = z.string().optional()
 const range = numeric.optional()
-export const MANIFEST_PAGE_SIZE = 20
+export const MANIFEST_PAGE_SIZE = 100
 
 const filterFields = {
 	q: text,
