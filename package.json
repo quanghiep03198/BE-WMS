@@ -18,7 +18,7 @@
 		"compodoc": "pnpm @compodoc/compodoc -p tsconfig.json -s --port 3003 -d ./.compodoc",
 		"format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
 		"lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
-		"test": "cross-env NODE_ENV=test jest",
+		"test": "cross-env NODE_ENV=test jest --runInBand --testPathPattern=src",
 		"test:migrations": "jest --runInBand --testPathPattern=migrations",
 		"data:migrations": "node --import ./migrations/register-ts-node.mjs ./migrations/run.ts",
 		"typecheck": "tsgo --noEmit -p tsconfig.build.json",

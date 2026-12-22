@@ -180,8 +180,10 @@ describe('Admin password reset', () => {
 
 	it('preserves change-password hashing through the shared repository method', async () => {
 		const updated = await repository.updatePassword(id, 'replacement-password')
-		expect(updated.authenticate('replacement-password')).toBe(true)
-		expect(updated.authenticate('old-password')).toBe(false)
 		expect(mongoWrite).toHaveBeenCalledTimes(1)
+		const storedPassword = mongoWrite.mock.calls[0][1].$set.password
+		expect(compareSync('replacement-password', storedPassword)).toBe(true)
+		expect(compareSync('old-password', storedPassword)).toBe(false)
+		expect(updated).not.toHaveProperty('password')
 	})
 })

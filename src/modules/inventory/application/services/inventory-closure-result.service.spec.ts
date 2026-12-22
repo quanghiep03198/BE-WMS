@@ -55,6 +55,7 @@ describe('inventory closure checkout result', () => {
 	})
 
 	it('reports checkout after records are persisted and the lock is fenced', async () => {
+		jest.mocked(repository.getClosureState).mockResolvedValue({ rollback_month: month })
 		const previous: CheckoutInventoryRecord = {
 			mo_no: 'MO-1',
 			year_month: month,
@@ -69,6 +70,7 @@ describe('inventory closure checkout result', () => {
 	})
 
 	it('propagates failure when the transaction cannot commit', async () => {
+		jest.mocked(repository.getClosureState).mockResolvedValue({ rollback_month: month })
 		const previous: CheckoutInventoryRecord = {
 			mo_no: 'MO-1',
 			year_month: month,
@@ -86,6 +88,7 @@ describe('inventory closure checkout result', () => {
 	})
 
 	it('propagates persistence errors without fencing the lock', async () => {
+		jest.mocked(repository.getClosureState).mockResolvedValue({ rollback_month: month })
 		const previous: CheckoutInventoryRecord = {
 			mo_no: 'MO-1',
 			year_month: month,
@@ -106,6 +109,7 @@ describe('inventory closure checkout result', () => {
 	})
 
 	it('checks the manual command status inside the closure transaction', async () => {
+		jest.mocked(repository.getClosureState).mockResolvedValue({ rollback_month: month })
 		let inTransaction = false
 		repository.withClosureTransaction = async (run) => {
 			inTransaction = true

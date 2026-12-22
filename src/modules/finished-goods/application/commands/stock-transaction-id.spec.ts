@@ -1,3 +1,5 @@
+import { ElectronicProductCode } from '../../domain/value-objects/epc.vo'
+import { SizeNumber } from '../../domain/value-objects/size-number.vo'
 import { RecallFromStockHandler } from './recall-from-stock/recall-from-stock.handler'
 import { StockInHandler } from './stock-in/stock-in.handler'
 import { StockOutHandler } from './stock-out/stock-out.handler'
@@ -23,6 +25,19 @@ describe('stock transaction handlers', () => {
 
 	it('persists stock-in with an allocated SI ID', async () => {
 		ids.nextId.mockResolvedValue('SI-261113-001')
+		const eligibleEpcs = [
+			new ElectronicProductCode('sku', {
+				mo_no: 'MO',
+				factory_shoes_style: 'style',
+				color_sn: 'color',
+				size_numcode: new SizeNumber('8'),
+				factory_code_produce: 'factory'
+			})
+		]
+		epcs.getEligibleStockInEpcs.mockResolvedValueOnce(eligibleEpcs)
+		orders.getManufacturingOrderInventory.mockResolvedValueOnce([
+			{ size_numcode: new SizeNumber('8'), order_qty: 1, instock_qty: 0, shipped_out_qty: 0 }
+		])
 		const lookup = { findOneById: jest.fn().mockResolvedValue({}) }
 		const handler = new StockInHandler(
 			epcs as never,
@@ -37,7 +52,7 @@ describe('stock transaction handlers', () => {
 		await handler.execute({ command: { mo_no: 'MO', inbound_device_sn: 'device' } } as never)
 
 		expect(ids.nextId).toHaveBeenCalledWith('stock_in')
-		expect(transactions.stockIn).toHaveBeenCalledWith('SI-261113-001', [])
+		expect(transactions.stockIn).toHaveBeenCalledWith('SI-261113-001', eligibleEpcs)
 	})
 
 	it('persists recall with an allocated RC ID', async () => {
@@ -71,6 +86,6 @@ describe('stock transaction handlers', () => {
 		await handler.execute({ manufacturingOrders: 'MO', purchaseOrder: 'PO', sizes: [] } as never)
 
 		expect(ids.nextId).toHaveBeenCalledWith('stock_out')
-		expect(transactions.stockOut).toHaveBeenCalledWith('XF-261113-001', 'PO', [])
+		expect(transactions.stockOut).toHaveBeenCalledWith('XF-261113-001', [])
 	})
 })

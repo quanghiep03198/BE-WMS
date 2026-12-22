@@ -26,7 +26,9 @@ import { StockTransactionMongoRepository } from '../stock-transaction-mongo.repo
 
 const uri = 'mongodb://127.0.0.1:27017,127.0.0.1:27018,127.0.0.1:27019/?replicaSet=fg_test'
 
-describe('StockTransactionMongoRepository concurrent stock flows with MongoDB', () => {
+const integration = process.env.RUN_ISOLATED_INTEGRATION_TESTS === '1' ? describe : describe.skip
+
+integration('StockTransactionMongoRepository concurrent stock flows with MongoDB', () => {
 	let connection: mongoose.Connection
 	let finishedGoodsEpcModel: mongoose.Model<any>
 	let manufacturingOrderModel: mongoose.Model<any>

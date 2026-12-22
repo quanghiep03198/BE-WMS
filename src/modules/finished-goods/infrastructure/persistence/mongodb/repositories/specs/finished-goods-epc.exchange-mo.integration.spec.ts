@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { UpsertEpcsMatchCommand } from '@modules/finished-goods/application/commands/upsert-epcs-match/upsert-epcs-match.command'
 import { UpsertEpcsMatchHandler } from '@modules/finished-goods/application/commands/upsert-epcs-match/upsert-epcs-match.handler'
-import { ManufacturingOrderCapacityExceededError } from '@modules/finished-goods/application/errors/manufacturing-order-capacity-exceeded.error'
+import { ManufacturingOrderCapacityExceededError } from '@modules/finished-goods/application/exceptions/manufacturing-order-capacity-exceeded.exception'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import { UpsertEpcsMatchData } from '@modules/finished-goods/domain/types'
 import {
@@ -35,7 +35,9 @@ const uri = 'mongodb://127.0.0.1:27017,127.0.0.1:27018,127.0.0.1:27019/?replicaS
 const dbName = `finished_goods_exchange_${randomUUID().replaceAll('-', '')}_test`
 const currentMonth = format(new Date(), 'yyyy-MM')
 
-describe('FinishedGoodsEpcRepository exchange MO ledger integration', () => {
+const integration = process.env.RUN_ISOLATED_INTEGRATION_TESTS === '1' ? describe : describe.skip
+
+integration('FinishedGoodsEpcRepository exchange MO ledger integration', () => {
 	let connection: mongoose.Connection
 	let epcModel: mongoose.Model<FinishedGoodsEpc>
 	let epcMatchModel: mongoose.Model<FinishedGoodsEpcMatch>

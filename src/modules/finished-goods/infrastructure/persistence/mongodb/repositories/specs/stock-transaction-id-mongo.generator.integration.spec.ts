@@ -11,7 +11,9 @@ import { StockTransactionIdMongoGenerator } from '../stock-transaction-id-mongo.
 
 const uri = 'mongodb://127.0.0.1:27017,127.0.0.1:27018,127.0.0.1:27019/?replicaSet=fg_test'
 
-describe('StockTransactionIdMongoGenerator with MongoDB', () => {
+const integration = process.env.RUN_ISOLATED_INTEGRATION_TESTS === '1' ? describe : describe.skip
+
+integration('StockTransactionIdMongoGenerator with MongoDB', () => {
 	it('allocates distinct consecutive IDs across instances under concurrent initial upserts', async () => {
 		assertIsolatedRuntime()
 		const date = new Date('2025-01-15T12:00:00Z')

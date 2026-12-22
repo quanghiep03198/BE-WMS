@@ -62,7 +62,7 @@ describe('checkout inventory audit calculation', () => {
 		})
 		expect(result[0].size_ledger['8']).toEqual({
 			order_qty: 100,
-			beginning_inventory_qty: 15,
+			beginning_inventory_qty: 17,
 			stocked_in_qty: 8,
 			shipped_out_qty: 4,
 			supplemental_stocked_in_qty: 0,

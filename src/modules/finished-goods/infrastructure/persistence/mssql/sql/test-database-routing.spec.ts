@@ -17,7 +17,7 @@ describe('finished-goods MSSQL query routing', () => {
 	})
 
 	it.each([
-		['./epc-information.sql', 'dv_rfidmatchmst_cust'],
+		['./deprecated/epc-information.sql', 'dv_rfidmatchmst_cust'],
 		['./upsert-epcs-match.sql', 'dv_rfidmatchmst_cust'],
 		['./upsert-inbound.sql', 'dv_InvRFIDrecorddet'],
 		['./upsert-outbound.sql', 'dv_InvRFIDrecorddet']

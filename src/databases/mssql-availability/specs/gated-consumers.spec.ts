@@ -18,7 +18,7 @@ describe('MSSQL queue consumers', () => {
 	it.each<[string, () => WorkerHost]>([
 		['stock balances', () => new CommitStockBalancesConsumer(stub as never, guard as never)],
 		['stock out', () => new CommitStockOutConsumer(stub as never, guard as never)],
-		['exchange MO', () => new CommitExchangeMoConsumer(stub as never, guard as never)],
+		['exchange MO', () => new CommitExchangeMoConsumer(stub as never, stub as never, guard as never)],
 		['EPC match', () => new CommitUpsertEpcsMatchConsumer(stub as never, stub as never, guard as never)],
 		['rollback', () => new RollbackStockTxConsumer(stub as never, guard as never)],
 		[

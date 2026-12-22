@@ -434,6 +434,7 @@ describe('isolated test database infrastructure', () => {
 				containers.runner,
 				'env',
 				'NODE_ENV=test',
+				'RUN_ISOLATED_INTEGRATION_TESTS=1',
 				'node',
 				'node_modules/jest/bin/jest.js',
 				'--runInBand',

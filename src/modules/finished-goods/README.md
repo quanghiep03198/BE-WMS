@@ -390,6 +390,11 @@ Test domain nằm tại [domain/models/specs](./domain/models/specs); các integ
 
 ### 11.2 Integration và E2E hiện có
 
+Bốn suite finished-goods bên dưới mặc định bị skip khi chạy `pnpm test`. Đặt
+`RUN_ISOLATED_INTEGRATION_TESTS=1` trong runner Docker cô lập để bật chúng;
+[infrastructure test](../../../test/finished-goods/support/isolated-databases.integration.spec.ts) tự đặt biến này khi gọi runner.
+Biến này không bỏ qua các guard an toàn hoặc tự thiết lập database/Redis.
+
 | Suite                                                                                                                                                                                                                                                                                                                                                                                                                                      | Biến môi trường                                         | Phạm vi và cách cô lập                                                                                          |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | [stock-transaction-concurrency](./infrastructure/persistence/mongodb/repositories/specs/stock-transaction-concurrency.integration.spec.ts), [stock-transaction-rollback](./infrastructure/persistence/mongodb/repositories/specs/stock-transaction-rollback.integration.spec.ts), [stock-transaction-id-mongo.generator](./infrastructure/persistence/mongodb/repositories/specs/stock-transaction-id-mongo.generator.integration.spec.ts) | `FINISHED_GOODS_TEST_REDIS_PASSWORD` cho suite rollback | Runner chỉ dùng MongoDB replica set loopback; database có tên ngẫu nhiên kết thúc `_test`, cleanup theo fixture |

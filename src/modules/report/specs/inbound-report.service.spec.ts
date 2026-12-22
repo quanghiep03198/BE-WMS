@@ -11,14 +11,7 @@ function createService() {
 		exec
 	}
 	const find = jest.fn().mockReturnValue(query)
-	const service = new InboundReportService(
-		{ debug: jest.fn() } as never,
-		{} as never,
-		{ find } as never,
-		{} as never,
-		{} as never,
-		{}
-	)
+	const service = new InboundReportService({} as never, { find } as never, {} as never, {} as never, {})
 	return { service, find }
 }
 
