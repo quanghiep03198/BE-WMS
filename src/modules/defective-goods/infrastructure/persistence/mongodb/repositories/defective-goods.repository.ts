@@ -236,6 +236,7 @@ export class DefectiveGoodsRepository
 		})
 			.whereFieldsAreEqual(
 				'defective_category',
+				'combination_strategy',
 				'brand_name',
 				'po',
 				'mo_no',
