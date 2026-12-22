@@ -3,10 +3,10 @@ name: Deploy app to Windows Server (Self-hosted)
 on:
   push:
     branches:
-      - develop
+      - staging
   pull_request:
     branches:
-      - develop
+      - staging
   workflow_dispatch:
 
 jobs:
