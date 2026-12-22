@@ -18,7 +18,7 @@ describe('FinishedGoodsEpcMatchCdcHandler', () => {
 
 	function setup(
 		updateHistory = jest.fn().mockResolvedValue(undefined),
-		orders: Array<{ mo_no: string; size_ledger: Map<string, object> }> = [
+		orders: Array<{ mo_no: string; size_ledger: Map<string, object> | Record<string, object> }> = [
 			{ mo_no: 'MO-1', size_ledger: new Map([['09', {}]]) },
 			{ mo_no: 'MO-ORIGINAL', size_ledger: new Map([['09', {}]]) }
 		],
@@ -158,6 +158,12 @@ describe('FinishedGoodsEpcMatchCdcHandler', () => {
 		])
 		expect(upsertEpcsMatch).not.toHaveBeenCalled()
 		expect(updateHistory).not.toHaveBeenCalled()
+	})
+
+	it('matches decimal sizes from an object ledger', async () => {
+		const { handler, upsertEpcsMatch } = setup(undefined, [{ mo_no: 'MO-1', size_ledger: { '05.5': {} } }])
+		await handler.handle(context('update', { ...row, size_numcode: '05.5' }))
+		expect(upsertEpcsMatch).toHaveBeenCalledWith([expect.objectContaining({ mo_no: 'MO-1', size_numcode: '05.5' })])
 	})
 
 	it('does not write Mongo or SQL for a CDC delete', async () => {

@@ -53,8 +53,41 @@ export function orderSearchPlugin(schema: Schema, options: { field: 'mo_no' | 'p
 	})
 
 	function prepareUpdate(update: unknown, filter: Record<string, unknown>, upsert: boolean) {
-		if (!update || Array.isArray(update)) {
+		if (!update) {
 			throw new Error('Order update pipelines require explicit search n-gram maintenance')
+		}
+		if (Array.isArray(update)) {
+			let identifier: string | undefined
+			let writesGrams = false
+			for (const stage of update) {
+				if (!stage || typeof stage !== 'object' || Object.keys(stage).length !== 1)
+					throw new Error('Unsafe order update pipeline')
+				const operator = Object.keys(stage)[0]
+				if (operator !== '$set' && operator !== '$addFields') throw new Error('Unsafe order update pipeline')
+				const values = stage[operator]
+				if (!values || typeof values !== 'object' || Array.isArray(values))
+					throw new Error('Unsafe order update pipeline')
+				for (const [path, value] of Object.entries(values)) {
+					if (path.startsWith(`${field}.`) || path.startsWith('search_ngrams.'))
+						throw new Error('Unsafe order update pipeline')
+					if (path === 'search_ngrams') writesGrams = true
+					if (path !== field) continue
+					const literal =
+						value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === 1
+							? value['$literal']
+							: value
+					if (typeof literal !== 'string' || (typeof value === 'string' && value.startsWith('$')))
+						throw new Error(`Order ${field} must be a literal string`)
+					identifier = literal
+				}
+			}
+			if (upsert && identifier === undefined) {
+				if (typeof filter[field] !== 'string') throw new Error(`Upserting an order requires an explicit ${field}`)
+				identifier = filter[field] as string
+			}
+			if (writesGrams && identifier === undefined) throw new Error('Cannot update search n-grams independently')
+			if (identifier !== undefined) update.push({ $set: { search_ngrams: { $literal: orderSearchGrams(identifier) } } })
+			return update
 		}
 		const changes = update as Record<string, unknown>
 		const set = (changes.$set ?? {}) as Record<string, unknown>

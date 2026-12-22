@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
-import { HydratedDocument, LeanDocument, Model, Types } from 'mongoose'
+import { HydratedDocument, LeanDocument, Model, Schema as MongooseSchema, Types } from 'mongoose'
 import MongooseAutoPopulate from 'mongoose-autopopulate'
 
 import type { StorageLocationDocument } from '@modules/warehouse/infrastructure/persistence/mongodb/schemas/storage-location.schema'
@@ -40,6 +40,22 @@ class InventoryAuditSizeLedger {
 const InventoryAuditSizeLedgerSchema = SchemaFactory.createForClass(InventoryAuditSizeLedger)
 
 InventoryAuditSizeLedgerSchema.loadClass(InventoryAuditSizeLedger)
+
+const sizeLedgerValuePath = new MongooseSchema({ value: InventoryAuditSizeLedgerSchema }).path('value')
+
+function castSizeLedger(value: Record<string, unknown> | Map<string, unknown> | null | undefined) {
+	if (value == null) return value
+	if (!(value instanceof Map) && Object.prototype.toString.call(value) !== '[object Object]')
+		throw new TypeError('Expected a size ledger object')
+	const entries = value instanceof Map ? Array.from(value.entries()) : Object.entries(value)
+	return Object.fromEntries(
+		entries.map(([size, entry]) => [size, entry == null ? entry : sizeLedgerValuePath.cast(entry)])
+	)
+}
+
+function validateSizeLedger(value: Record<string, { validateSync(): unknown } | null> | null | undefined) {
+	return value == null || Object.values(value).every((entry) => !entry?.validateSync())
+}
 
 @Schema({
 	collection: MO_INVENTORY_AUDIT_COLLECTION_NAME,
@@ -83,11 +99,13 @@ export class MoInventoryAudit {
 	})
 	storage_locations: Array<Types.ObjectId | LeanDocument<StorageLocationDocument>>
 
-	@Prop({ type: Map, of: InventoryAuditSizeLedgerSchema, required: true })
-	size_ledger: Map<string, InventoryAuditSizeLedger>
+	@Prop({ type: Object, validate: validateSizeLedger, required: true })
+	size_ledger: Record<string, InventoryAuditSizeLedger>
 }
 
 export const MoInventoryAuditSchema = SchemaFactory.createForClass(MoInventoryAudit)
+
+MoInventoryAuditSchema.path('size_ledger').cast = castSizeLedger
 
 MoInventoryAuditSchema.index({ year_month: 1, mo_no: 1 }, { unique: true })
 
@@ -113,7 +131,7 @@ export type MoInventoryAuditDocument = HydratedDocument<MoInventoryAudit> & {
 		cust_shoes_style: string
 		factory_shoes_style: string
 		color_sn: string
-		size_ledger: Map<
+		size_ledger: Record<
 			string,
 			{
 				order_qty: number

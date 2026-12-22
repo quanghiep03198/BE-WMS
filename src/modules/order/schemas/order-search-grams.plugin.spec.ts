@@ -23,6 +23,31 @@ describe('order search n-grams', () => {
 		})
 		expect(orderSearchFilter('po', '')).toEqual({ po: { $regex: '', $options: 'i' } })
 	})
+
+	it('allows ledger-only update pipelines without modifying search grams', async () => {
+		const connection = mongoose.createConnection()
+		const Order = connection.model('OrderLedgerPipelineTest', ManufacturingOrderSchema)
+		const update = jest.spyOn(Order.collection, 'updateOne').mockResolvedValue({
+			acknowledged: true,
+			matchedCount: 1,
+			modifiedCount: 1,
+			upsertedCount: 0,
+			upsertedId: null
+		})
+		await Order.updateOne({ mo_no: 'MO-1' }, [{ $set: { size_ledger: { $literal: { '05.5': {} } } } }])
+		expect(update.mock.calls[0][1]).toEqual([
+			expect.objectContaining({ $set: expect.objectContaining({ size_ledger: { $literal: { '05.5': {} } } }) }),
+			expect.objectContaining({ $set: expect.objectContaining({ updated_at: expect.any(Date) }) })
+		])
+	})
+
+	it('rejects pipelines that could desynchronize order identifiers and search grams', async () => {
+		const connection = mongoose.createConnection()
+		const Order = connection.model('OrderUnsafePipelineTest', ManufacturingOrderSchema)
+		await expect(Order.updateOne({ mo_no: 'MO-1' }, [{ $set: { mo_no: '$other' } }])).rejects.toThrow()
+		await expect(Order.updateOne({ mo_no: 'MO-1' }, [{ $unset: 'mo_no' }])).rejects.toThrow()
+		await expect(Order.updateOne({ mo_no: 'MO-1' }, [{ $set: { search_ngrams: [] } }])).rejects.toThrow()
+	})
 })
 
 const uri = process.env.ORDER_SEARCH_TEST_MONGO_URI

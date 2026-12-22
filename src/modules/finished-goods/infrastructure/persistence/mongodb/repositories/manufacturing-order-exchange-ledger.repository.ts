@@ -3,6 +3,7 @@ import { InjectModel } from '@nestjs/mongoose'
 import { format } from 'date-fns'
 import type { ClientSession } from 'mongoose'
 
+import { incrementSizeLedger, setLiteralField } from '@common/helpers/mongo-literal-field'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { ManufacturingOrderCapacityExceededError } from '@modules/finished-goods/application/exceptions/manufacturing-order-capacity-exceeded.exception'
 import { guardInventoryAuditWrites } from '@modules/inventory/infrastructure/persistence/mongodb/repositories/inventory-audit-write-guard'
@@ -55,10 +56,11 @@ export class ManufacturingOrderExchangeLedgerRepository {
 			const order = ordersByMo.get(mo)
 			if (!order?.size_ledger) throw new Error(`Missing manufacturing order ledger: ${mo}`)
 			for (const size of sizes.keys()) {
-				if (!Object.hasOwn(order.size_ledger, size) || size.includes('.') || size.startsWith('$'))
+				if (!Object.hasOwn(order.size_ledger, size) || size.startsWith('$'))
 					throw new Error(`Missing or invalid size ${size} in manufacturing order ${mo}`)
 			}
 
+			const literalSizes = [...sizes.keys(), ...Object.keys(order.size_ledger)].some((size) => size.includes('.'))
 			const increments: Record<string, number> = {}
 			for (const [size, delta] of sizes) {
 				if (delta.stockedInQty !== 0) increments[`size_ledger.${size}.stocked_in_qty`] = delta.stockedInQty
@@ -66,7 +68,16 @@ export class ManufacturingOrderExchangeLedgerRepository {
 			}
 			const update = await this.manufacturingOrderModel.updateOne(
 				createManufacturingOrderCapacityFilter(mo, sizes),
-				{ $inc: { ...increments, revision: 1 } },
+				literalSizes
+					? [
+							{
+								$set: {
+									size_ledger: incrementSizeLedger(increments),
+									revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
+								}
+							}
+						]
+					: { $inc: { ...increments, revision: 1 } },
 				{ session }
 			)
 			if (update.matchedCount !== 1) throw new ManufacturingOrderCapacityExceededError()
@@ -86,13 +97,42 @@ export class ManufacturingOrderExchangeLedgerRepository {
 				defaults[`size_ledger.${size}.supplemental_stocked_in_qty`] = 0
 				defaults[`size_ledger.${size}.supplemental_shipped_out_qty`] = 0
 			}
+			let auditLedger: string | Record<string, unknown> = '$size_ledger'
+			if (literalSizes) {
+				for (const [size, ledger] of Object.entries(order.size_ledger)) {
+					if (audit && Object.hasOwn(audit.size_ledger, size)) continue
+					const initial = {
+						order_qty: ledger.order_qty,
+						beginning_inventory_qty: 0,
+						...(!sizes.has(size) && { stocked_in_qty: 0 }),
+						...((sizes.get(size)?.shippedOutQty ?? 0) === 0 && { shipped_out_qty: 0 }),
+						supplemental_stocked_in_qty: 0,
+						supplemental_shipped_out_qty: 0
+					}
+					auditLedger = setLiteralField(auditLedger, size, (previous) => ({
+						$mergeObjects: [{ $ifNull: [previous, {}] }, { $literal: initial }]
+					}))
+				}
+			}
 			await this.moInventoryAuditModel.updateOne(
 				{ mo_no: mo, year_month: yearMonth },
-				{
-					$setOnInsert: { mo_no: mo, year_month: yearMonth, inventory_closure_status: 'pending' },
-					$set: defaults,
-					$inc: { ...increments, revision: 1 }
-				},
+				literalSizes
+					? [
+							{
+								$set: {
+									size_ledger: incrementSizeLedger(increments, auditLedger),
+									inventory_closure_status: {
+										$cond: [{ $eq: [{ $type: '$_id' }, 'missing'] }, 'pending', '$inventory_closure_status']
+									},
+									revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
+								}
+							}
+						]
+					: {
+							$setOnInsert: { mo_no: mo, year_month: yearMonth, inventory_closure_status: 'pending' },
+							$set: defaults,
+							$inc: { ...increments, revision: 1 }
+						},
 				{ session, upsert: true }
 			)
 		}

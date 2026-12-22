@@ -10,6 +10,14 @@ does not publish the event; scheduled checkout does not publish it.
 Event delivery is not durable: a process failure after commit can prevent
 publication.
 
+Supplemental quantity updates use MongoDB 5.0+ literal-field expressions for
+both integer and decimal sizes. The local regression check uses only
+`data_warehouse_test` on a local replica set and aborts its fixture transactions:
+
+```powershell
+$env:NODE_ENV = 'test'; node .\node_modules\jest\bin\jest.js --runInBand --runTestsByPath test\inventory\inventory-audit-supplemental.local.spec.ts
+```
+
 Checkout and rollback acquire a closure lock outside a new transaction. Before
 committing their changes, they fence the lock within the transaction to detect
 expired or lost ownership. An automatic checkout may finish without persisting

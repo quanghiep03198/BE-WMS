@@ -250,6 +250,9 @@ Các model MongoDB của module được đăng ký trên `DATA_WAREHOUSE_CONNEC
 
 MongoDB `ref` và virtual populate hỗ trợ truy vấn, **không áp đặt toàn vẹn tham chiếu như khóa ngoại SQL**. `mo_no`, `po` và thuộc tính sản phẩm được lưu trực tiếp trên EPC để phục vụ lọc và tổng hợp.
 
+Các luồng ghi size có dấu chấm (ví dụ `05.5`) sử dụng `$getField` và `$setField`, yêu cầu MongoDB 5.0 trở lên. Không dùng dotted path để truy cập trực tiếp key size này.
+Đồng bộ MO/PO từ ERP cũng yêu cầu MongoDB 5.0 trở lên, kể cả khi chỉ có size nguyên.
+
 ### 6.3 Index và ràng buộc đáng chú ý
 
 - **Chống trùng EPC:** `idx_epc` unique trên `epc` ở cả `finished_goods_epcs` và `finished_goods_epcs_match`.

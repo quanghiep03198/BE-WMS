@@ -162,19 +162,17 @@ export class GetCurrentStockTxHandler implements IQueryHandler<GetCurrentStockTx
 					tx_at: tx.time,
 					assembly_line: tx.assembly_line as IDepartment,
 					storage_location: tx.storage_location as IStorageLocation,
-					qty: tx.size_ledger
-						.values()
-						.reduce(
-							(sum, changes) => sum + changes.stocked_in_qty + changes.total_return_tx - changes.total_recall_tx,
-							0
-						),
+					qty: Object.values(tx.size_ledger).reduce(
+						(sum, changes) => sum + changes.stocked_in_qty + changes.total_return_tx - changes.total_recall_tx,
+						0
+					),
 					tx_type: tx.tx_type,
-					changes: Object.fromEntries(tx.size_ledger) as Record<string, ISizeLedgerFluctuation>,
+					changes: tx.size_ledger as Record<string, ISizeLedgerFluctuation>,
 					voided: tx.voided,
 					reversible: !persistedChanges
 						? false
 						: !tx.voided &&
-							tx.size_ledger.entries().every(([size, changes]) => {
+							Object.entries(tx.size_ledger).every(([size, changes]) => {
 								return (
 									changes.stocked_in_qty === persistedChanges[size].stocked_in_qty &&
 									changes.total_recall_tx === persistedChanges[size].total_recall_tx &&

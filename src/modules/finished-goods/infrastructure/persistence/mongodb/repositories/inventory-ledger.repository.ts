@@ -7,12 +7,19 @@ import { flatten, unflatten } from 'flat'
 import { omitBy, pick, pickBy } from 'lodash'
 import { AnyBulkWriteOperation, mongo, MongooseBulkWriteOptions, type FilterQuery } from 'mongoose'
 
+import {
+	getLiteralField,
+	incrementSizeLedger,
+	parseSizeLedgerPath,
+	setLiteralField
+} from '@common/helpers/mongo-literal-field'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { NoManfacturingOrderLedgerUpdatedException } from '@modules/finished-goods/application/exceptions/no-manufacturing-order-ledger-updated.exception'
 import { NoStockTransactionRolledbackException } from '@modules/finished-goods/application/exceptions/no-stock-transaction-rolledback.exception'
 import {
 	IInventoryLedgerRepository,
-	IPendingInventoryFluctuation
+	IPendingInventoryFluctuation,
+	ISizeLedgerFluctuation
 } from '@modules/finished-goods/application/ports/inventory-ledger.repository.port'
 import { IInoutboundTransaction } from '@modules/finished-goods/application/types'
 import { ElectronicProductCode } from '@modules/finished-goods/domain/value-objects/epc.vo'
@@ -79,18 +86,21 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 	private createManufacturingOrderQuantityConditions(
 		delta: Record<InventoryFluctuationIncrementKey, mongo.NumericType>
 	) {
-		const sizes = new Set(Object.keys(delta).map((path) => path.split('.')[1]))
+		const sizes = new Set(Object.keys(delta).map((path) => parseSizeLedgerPath(path).size))
 		return Array.from(sizes, (size) => {
 			const sizePath = `size_ledger.${size}` as const
+			const sizeValue = size.includes('.') ? getLiteralField('$size_ledger', size) : null
+			const fieldValue = (field: string) =>
+				sizeValue ? getLiteralField(sizeValue, field) : `$${sizePath}.${field}`
 			const after = (field: 'stocked_in_qty' | 'total_return_tx' | 'total_recall_tx' | 'shipped_out_qty') => {
 				const path = `${sizePath}.${field}` as const
-				return { $add: [{ $ifNull: [`$${path}`, 0] }, delta[path] ?? 0] }
+				return { $add: [{ $ifNull: [fieldValue(field), 0] }, delta[path] ?? 0] }
 			}
 			const effectiveInbound = {
 				$subtract: [{ $add: [after('stocked_in_qty'), after('total_return_tx')] }, after('total_recall_tx')]
 			}
 			const shippedOut = after('shipped_out_qty')
-			const orderQty = `$${sizePath}.order_qty`
+			const orderQty = fieldValue('order_qty')
 			return {
 				$and: [
 					{ $isNumber: orderQty },
@@ -99,7 +109,29 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 					{ $lte: [effectiveInbound, orderQty] }
 				]
 			}
+
 		})
+	}
+
+	private hasLiteralSize(increments: Record<string, unknown>): boolean {
+		return Object.keys(increments).some((path) => parseSizeLedgerPath(path).size.includes('.'))
+	}
+
+	private sizeLedgerChanges(increments: Record<string, mongo.NumericType>) {
+		const sizes: Record<string, ISizeLedgerFluctuation> = {}
+		for (const [path, value] of Object.entries(increments)) {
+			const { size, field } = parseSizeLedgerPath(path)
+			sizes[size] ??= { stocked_in_qty: 0, total_recall_tx: 0, total_return_tx: 0, shipped_out_qty: 0 }
+			if (
+				field !== 'stocked_in_qty' &&
+				field !== 'total_recall_tx' &&
+				field !== 'total_return_tx' &&
+				field !== 'shipped_out_qty'
+			)
+				throw new Error(`Invalid inventory ledger field: ${field}`)
+			sizes[size][field] = Number(value)
+		}
+		return sizes
 	}
 
 	private createManufacturingOrderGuardFilter(
@@ -166,7 +198,9 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 
 		const inventoryUpdate = await this.manufacturingOrderModel.updateOne(
 			this.createManufacturingOrderGuardFilter(pendingInventoryFluctuation, incrementExpression),
-			{ $inc: { ...incrementExpression, revision: 1 } },
+			this.hasLiteralSize(incrementExpression)
+				? [{ $set: { size_ledger: incrementSizeLedger(incrementExpression), revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] } } }]
+				: { $inc: { ...incrementExpression, revision: 1 } },
 			{ session: this.txHost.tx }
 		)
 
@@ -175,20 +209,24 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 
 		const date = format(new Date(), 'yyyy-MM-dd')
 
+		const dailyIncrements = omitBy(incrementExpression, (_, key) => key.endsWith('shipped_out_qty'))
+		const transaction = {
+			time: format(new Date(), 'HH:mm'),
+			tx_type: 'stock_in',
+			assembly_line: pendingStockInEpcs.at(0).getAssemblyLine('id'),
+			storage_location: pendingStockInEpcs.at(0).getStorageLocation('id'),
+			size_ledger: txSizeLedger,
+			voided: false
+		}
 		await this.dailyMoInventoryLedgerModel.updateOne(
 			{ date, mo_no: pendingInventoryFluctuation.mo_no },
-			{
-				$setOnInsert: { mo_no: pendingInventoryFluctuation.mo_no, date },
-				$inc: omitBy(incrementExpression, (_, key) => key.endsWith('shipped_out_qty')),
-				[`transaction_history.${transactionId}`]: {
-					time: format(new Date(), 'HH:mm'),
-					tx_type: 'stock_in',
-					assembly_line: pendingStockInEpcs.at(0).getAssemblyLine('id'),
-					storage_location: pendingStockInEpcs.at(0).getStorageLocation('id'),
-					size_ledger: txSizeLedger,
-					voided: false
-				}
-			},
+			this.hasLiteralSize(dailyIncrements)
+				? [{ $set: { size_ledger: incrementSizeLedger(dailyIncrements), [`transaction_history.${transactionId}`]: { $literal: transaction } } }]
+				: {
+						$setOnInsert: { mo_no: pendingInventoryFluctuation.mo_no, date },
+						$inc: dailyIncrements,
+						[`transaction_history.${transactionId}`]: transaction
+					},
 			{ upsert: true, session: this.txHost.tx }
 		)
 		await this.inventoryAuditRepository.updateInventoryAuditFluctuation(pendingInventoryFluctuation)
@@ -218,9 +256,16 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 				return {
 					updateOne: {
 						filter: this.createManufacturingOrderGuardFilter(mo, incrementExpression),
-						update: {
-							$inc: { ...incrementExpression, revision: 1 }
-						}
+						update: this.hasLiteralSize(incrementExpression)
+							? [
+									{
+										$set: {
+											size_ledger: incrementSizeLedger(incrementExpression),
+											revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
+										}
+									}
+								]
+							: { $inc: { ...incrementExpression, revision: 1 } }
 					}
 				}
 			}
@@ -257,25 +302,44 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 		const recallIncrement = pickBy(incrementExpression, (_, key) => key.endsWith('total_recall_tx'))
 		const inventoryUpdate = await this.manufacturingOrderModel.updateOne(
 			this.createManufacturingOrderGuardFilter(pendingInventoryFluctuation, recallIncrement),
-			{ $inc: { ...recallIncrement, revision: 1 } },
+			this.hasLiteralSize(recallIncrement)
+				? [
+						{
+							$set: {
+								size_ledger: incrementSizeLedger(recallIncrement),
+								revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
+							}
+						}
+					]
+				: { $inc: { ...recallIncrement, revision: 1 } },
 			{ session: this.txHost.tx }
 		)
 		if (inventoryUpdate.matchedCount !== 1)
 			throw new NoManfacturingOrderLedgerUpdatedException('Insufficient manufacturing-order inventory for recall')
 
+		const transaction = {
+			date,
+			time: format(new Date(), 'HH:mm'),
+			tx_type: 'recall',
+			size_ledger: txSizeLedger,
+			voided: false
+		}
 		await this.dailyMoInventoryLedgerModel.updateOne(
 			{ mo_no: pendingInventoryFluctuation.mo_no, date },
-			{
-				$setOnInsert: { date, mo_no: pendingInventoryFluctuation.mo_no },
-				$inc: incrementExpression,
-				[`transaction_history.${transactionId}`]: {
-					date,
-					time: format(new Date(), 'HH:mm'),
-					tx_type: 'recall',
-					size_ledger: txSizeLedger,
-					voided: false
-				}
-			},
+			this.hasLiteralSize(incrementExpression)
+				? [
+						{
+							$set: {
+								size_ledger: incrementSizeLedger(incrementExpression),
+								[`transaction_history.${transactionId}`]: { $literal: transaction }
+							}
+						}
+					]
+				: {
+						$setOnInsert: { date, mo_no: pendingInventoryFluctuation.mo_no },
+						$inc: incrementExpression,
+						[`transaction_history.${transactionId}`]: transaction
+					},
 			{ session: this.txHost.tx, upsert: true }
 		)
 
@@ -298,7 +362,7 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 		if (!history) return undefined
 
 		const changes = Object.fromEntries(
-			Array.from(history.size_ledger, ([size, fluctuation]) => [
+			Object.entries(history.size_ledger).map(([size, fluctuation]) => [
 				size,
 				{
 					stocked_in_qty: fluctuation.stocked_in_qty ?? 0,
@@ -371,9 +435,13 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 	private createRollbackCounterConditions(
 		decrementExpression: Record<string, mongo.NumericType>
 	): Array<Record<string, unknown>> {
-		return Object.entries(decrementExpression).map(([path, decrement]) => ({
-			$gte: [{ $ifNull: [`$${path}`, 0] }, -Number(decrement)]
-		}))
+		return Object.entries(decrementExpression).map(([path, decrement]) => {
+			const { size, field } = parseSizeLedgerPath(path)
+			const value = size.includes('.')
+				? getLiteralField(getLiteralField('$size_ledger', size), field)
+				: `$${path}`
+			return { $gte: [{ $ifNull: [value, 0] }, -Number(decrement)] }
+		})
 	}
 
 	async rollbackInboundFluctuation({ id, mo_no, changes, tx_at }: IInoutboundTransaction<'inbound'>) {
@@ -392,7 +460,16 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 				[`transaction_history.${id}.voided`]: { $ne: true },
 				$expr: { $and: decrementConditions }
 			},
-			{ $inc: decrementExpression, $set: { [`transaction_history.${id}.voided`]: true } },
+			this.hasLiteralSize(decrementExpression)
+				? [
+						{
+							$set: {
+								size_ledger: incrementSizeLedger(decrementExpression),
+								[`transaction_history.${id}.voided`]: true
+							}
+						}
+					]
+				: { $inc: decrementExpression, $set: { [`transaction_history.${id}.voided`]: true } },
 			{ session: this.txHost.tx }
 		)
 		if (dailyLedgerUpdate.matchedCount !== 1)
@@ -405,16 +482,26 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 					$and: [...decrementConditions, ...this.createManufacturingOrderQuantityConditions(decrementExpression)]
 				}
 			},
-			{ $inc: { ...decrementExpression, revision: 1 } },
+			this.hasLiteralSize(decrementExpression)
+				? [
+						{
+							$set: {
+								size_ledger: incrementSizeLedger(decrementExpression),
+								revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
+							}
+						}
+					]
+				: { $inc: { ...decrementExpression, revision: 1 } },
 			{ session: this.txHost.tx }
 		)
 		if (manufacturingOrderUpdate.matchedCount !== 1)
 			throw new NoStockTransactionRolledbackException('Manufacturing-order counters are no longer rollbackable')
 
-		await this.inventoryAuditRepository.updateInventoryAuditFluctuation({
-			mo_no,
-			...unflatten(decrementExpression, { object: true })
-		})
+		await this.inventoryAuditRepository.updateInventoryAuditFluctuation(
+			this.hasLiteralSize(decrementExpression)
+				? { mo_no, size_ledger: this.sizeLedgerChanges(decrementExpression) }
+				: { mo_no, ...unflatten(decrementExpression, { object: true }) }
+		)
 	}
 
 	public async rollbackOutboundFluctuation({ id, po, changes, tx_at }: IInoutboundTransaction<'outbound'>) {
@@ -436,9 +523,39 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 					Number(acc[`shipping_progress.${change.mo_no}.${size}`] ?? 0) - shipped_out_qty
 			return acc
 		}, {})
-		const dailyConditions = Object.entries(dailyDecrementExpression).map(([path, decrement]) => ({
-			$gte: [{ $ifNull: [`$${path}`, 0] }, -Number(decrement)]
-		}))
+		const literalSizes = changes.some((change) => Object.keys(change.size_ledger).some((size) => size.includes('.')))
+		const dailyChanges = new Map<string, Map<string, number>>()
+		const poChanges = new Map<string, number>()
+		for (const change of changes) {
+			const sizes = dailyChanges.get(change.mo_no) ?? new Map<string, number>()
+			for (const [size, { shipped_out_qty }] of Object.entries(change.size_ledger)) {
+				sizes.set(size, (sizes.get(size) ?? 0) + shipped_out_qty)
+				poChanges.set(size, (poChanges.get(size) ?? 0) + shipped_out_qty)
+			}
+			dailyChanges.set(change.mo_no, sizes)
+		}
+		const dailyConditions = literalSizes
+			? [...dailyChanges].flatMap(([mo, sizes]) =>
+					[...sizes].map(([size, quantity]) => ({
+						$gte: [{ $ifNull: [getLiteralField(getLiteralField('$shipping_progress', mo), size), 0] }, quantity]
+					}))
+				)
+			: Object.entries(dailyDecrementExpression).map(([path, decrement]) => ({
+					$gte: [{ $ifNull: [`$${path}`, 0] }, -Number(decrement)]
+				}))
+		let dailyProgress: string | Record<string, unknown> = '$shipping_progress'
+		if (literalSizes) {
+			for (const [mo, sizes] of dailyChanges) {
+				dailyProgress = setLiteralField(dailyProgress, mo, (previous) => {
+					let progress: Record<string, unknown> = previous
+					for (const [size, quantity] of sizes)
+						progress = setLiteralField(progress, size, (balance) => ({
+							$subtract: [{ $ifNull: [balance, 0] }, quantity]
+						}))
+					return progress
+				})
+			}
+		}
 		const dailyLedgerUpdate = await this.dailyPoShippingProgressModel.updateOne(
 			{
 				po,
@@ -447,7 +564,9 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 				[`transaction_history.${id}.voided`]: { $ne: true },
 				$expr: { $and: dailyConditions }
 			},
-			{ $inc: dailyDecrementExpression, $set: { [`transaction_history.${id}.voided`]: true } },
+			literalSizes
+				? [{ $set: { shipping_progress: dailyProgress, [`transaction_history.${id}.voided`]: true } }]
+				: { $inc: dailyDecrementExpression, $set: { [`transaction_history.${id}.voided`]: true } },
 			{ session: this.txHost.tx }
 		)
 		if (dailyLedgerUpdate.matchedCount !== 1)
@@ -459,12 +578,35 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 					Number(acc[`shipping_progress.${size}.shipped_out_qty`] ?? 0) - shipped_out_qty
 			return acc
 		}, {})
-		const purchaseOrderConditions = Object.entries(purchaseOrderDecrementExpression).map(([path, decrement]) => ({
-			$gte: [{ $ifNull: [`$${path}`, 0] }, -Number(decrement)]
-		}))
+		const purchaseOrderConditions = literalSizes
+			? [...poChanges].map(([size, quantity]) => ({
+					$gte: [
+						{ $ifNull: [getLiteralField(getLiteralField('$shipping_progress', size), 'shipped_out_qty'), 0] },
+						quantity
+					]
+				}))
+			: Object.entries(purchaseOrderDecrementExpression).map(([path, decrement]) => ({
+					$gte: [{ $ifNull: [`$${path}`, 0] }, -Number(decrement)]
+				}))
+		let purchaseOrderProgress: string | Record<string, unknown> = '$shipping_progress'
+		if (literalSizes) {
+			for (const [size, quantity] of poChanges)
+				purchaseOrderProgress = setLiteralField(purchaseOrderProgress, size, (previous) => ({
+					$mergeObjects: [
+						{ $ifNull: [previous, {}] },
+						{
+							shipped_out_qty: {
+								$subtract: [{ $ifNull: [getLiteralField(previous, 'shipped_out_qty'), 0] }, quantity]
+							}
+						}
+					]
+				}))
+		}
 		const purchaseOrderUpdate = await this.purchaseOrderModel.updateOne(
 			{ po, $expr: { $and: purchaseOrderConditions } },
-			{ $inc: purchaseOrderDecrementExpression },
+			literalSizes
+				? [{ $set: { shipping_progress: purchaseOrderProgress } }]
+				: { $inc: purchaseOrderDecrementExpression },
 			{ session: this.txHost.tx }
 		)
 		if (purchaseOrderUpdate.matchedCount !== 1)
@@ -482,7 +624,16 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 							]
 						}
 					},
-					update: { $inc: { ...decrementExpression, revision: 1 } }
+					update: this.hasLiteralSize(decrementExpression)
+						? [
+								{
+									$set: {
+										size_ledger: incrementSizeLedger(decrementExpression),
+										revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
+									}
+								}
+							]
+						: { $inc: { ...decrementExpression, revision: 1 } }
 				}
 			})),
 			{ session: this.txHost.tx, ordered: false }
@@ -492,10 +643,11 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 
 		await Promise.all(
 			Array.from(decrementExpressionMap, async ([manufacturingOrder, decrementExpression]) => {
-				await this.inventoryAuditRepository.updateInventoryAuditFluctuation({
-					mo_no: manufacturingOrder,
-					...unflatten(decrementExpression, { object: true })
-				})
+				await this.inventoryAuditRepository.updateInventoryAuditFluctuation(
+					this.hasLiteralSize(decrementExpression)
+						? { mo_no: manufacturingOrder, size_ledger: this.sizeLedgerChanges(decrementExpression) }
+						: { mo_no: manufacturingOrder, ...unflatten(decrementExpression, { object: true }) }
+				)
 			})
 		)
 	}

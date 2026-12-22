@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
-import { HydratedDocument, LeanDocument, Model } from 'mongoose'
+import { HydratedDocument, LeanDocument, Model, Schema as MongooseSchema } from 'mongoose'
 import MongooseLeanVirtuals from 'mongoose-lean-virtuals'
 
 import { DailyMoInventoryLedgerDocument } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/daily-mo-inventory-ledger.schema'
@@ -49,6 +49,22 @@ ManufacturingOrderSizeLedgerSchema.virtual('missing_qty').get(function () {
 ManufacturingOrderSizeLedgerSchema.set('toObject', { virtuals: true })
 ManufacturingOrderSizeLedgerSchema.set('toJSON', { virtuals: true })
 
+const sizeLedgerValuePath = new MongooseSchema({ value: ManufacturingOrderSizeLedgerSchema }).path('value')
+
+function castSizeLedger(value: Record<string, unknown> | Map<string, unknown> | null | undefined) {
+	if (value == null) return value
+	if (!(value instanceof Map) && Object.prototype.toString.call(value) !== '[object Object]')
+		throw new TypeError('Expected a size ledger object')
+	const entries = value instanceof Map ? Array.from(value.entries()) : Object.entries(value)
+	return Object.fromEntries(
+		entries.map(([size, entry]) => [size, entry == null ? entry : sizeLedgerValuePath.cast(entry)])
+	)
+}
+
+function validateSizeLedger(value: Record<string, { validateSync(): unknown } | null> | null | undefined) {
+	return value == null || Object.values(value).every((entry) => !entry?.validateSync())
+}
+
 export const MANUFACTURING_ORDERS_COLLECTION = 'manufacturing_orders'
 
 @Schema({
@@ -93,14 +109,16 @@ export class ManufacturingOrder {
 	order_qty: number
 
 	@Prop({
-		type: Map,
-		of: ManufacturingOrderSizeLedgerSchema,
+		type: Object,
+		validate: validateSizeLedger,
 		requried: true
 	})
-	size_ledger: Map<string, ManufacturingOrderSizeLedger>
+	size_ledger: Record<string, ManufacturingOrderSizeLedger>
 }
 
 export const ManufacturingOrderSchema = SchemaFactory.createForClass(ManufacturingOrder)
+
+ManufacturingOrderSchema.path('size_ledger').cast = castSizeLedger
 
 ManufacturingOrderSchema.plugin(MongooseLeanVirtuals)
 ManufacturingOrderSchema.plugin(orderSearchPlugin, { field: 'mo_no' })

@@ -7,6 +7,7 @@ import omit from 'lodash/omit'
 import { AnyBulkWriteOperation, mongo, Types, type ClientSession } from 'mongoose'
 import { randomUUID } from 'node:crypto'
 
+import { incrementSizeLedger, parseSizeLedgerPath, setLiteralField } from '@common/helpers/mongo-literal-field'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { IPendingInventoryFluctuation } from '@modules/finished-goods/application/ports/inventory-ledger.repository.port'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
@@ -429,6 +430,47 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 				}
 			}, {})
 
+			if (
+				[...Object.keys(moInventoryFluctuation.size_ledger), ...Object.keys(curr.size_ledger)].some((size) =>
+					size.includes('.')
+				)
+			) {
+				const initialLedger = Object.fromEntries(
+					Object.entries(moInventoryFluctuation.size_ledger).map(([size, value]) => [
+						size,
+						{
+							order_qty: value.order_qty ?? 0,
+							beginning_inventory_qty: 0,
+							...(!Object.hasOwn(curr.size_ledger, size) && { stocked_in_qty: 0, shipped_out_qty: 0 }),
+							supplemental_stocked_in_qty: 0,
+							supplemental_shipped_out_qty: 0
+						}
+					])
+				)
+				const isInsert = { $eq: [{ $type: '$_id' }, 'missing'] }
+				const operator = {
+					updateOne: {
+						filter: { mo_no: curr.mo_no, year_month: yearMonth },
+						update: [
+							{
+								$set: {
+									inventory_closure_status: { $cond: [isInsert, 'pending', '$inventory_closure_status'] },
+									storage_locations: {
+										$literal: storageLocations.find(({ mo_no }) => mo_no === curr.mo_no)?.storage_locations ?? []
+									},
+									size_ledger: incrementSizeLedger(incrementExpression, {
+										$cond: [isInsert, { $literal: initialLedger }, { $ifNull: ['$size_ledger', {}] }]
+									}),
+									revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
+								}
+							}
+						],
+						upsert: true
+					}
+				} satisfies AnyBulkWriteOperation<MoInventoryAuditDocument>
+				return [...acc, operator]
+			}
+
 			const bulkWriteOperator = {
 				updateOne: {
 					filter: { mo_no: curr.mo_no, year_month: yearMonth },
@@ -490,46 +532,61 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 		const inRollback =
 			state?.rollback_month &&
 			filterQuery.year_month === format(addMonths(new Date(`${state.rollback_month}-01T00:00:00`), 1), 'yyyy-MM')
-		const set: Record<string, number | boolean | Types.ObjectId> = { ...update, updated_by: updatedBy }
-		const setOnInsert: Record<string, unknown> = {
-			mo_no: filterQuery.mo_no,
-			year_month: filterQuery.year_month,
-			inventory_closure_status: 'pending'
-		}
-		let upsert = false
-		if (inRollback) {
-			for (const key of Object.keys(update)) {
-				const [, size, field] = key.split('.')
-				set[`supplemental_edit_fields.${size}.${field}`] = true
-			}
-			const snapshot = await this.snapshotModel
-				.findOne({ rollback_month: state.rollback_month, mo_no: filterQuery.mo_no })
-				.session(session)
-				.lean<RollbackAuditRecord | null>()
-				.exec()
-			if (snapshot) {
-				upsert = true
-				setOnInsert.storage_locations = snapshot.storage_locations ?? []
-				for (const [size, ledger] of Object.entries(snapshot.size_ledger)) {
-					const defaults = {
-						...ledger,
-						beginning_inventory_qty: 0,
-						stocked_in_qty: 0,
-						shipped_out_qty: 0,
-						supplemental_stocked_in_qty: 0,
-						supplemental_shipped_out_qty: 0
-					}
-					for (const [field, value] of Object.entries(defaults)) {
-						const key = `size_ledger.${size}.${field}`
-						if (!(key in update)) setOnInsert[key] = value
-					}
+		const parsedUpdates = Object.entries(update).map(([path, value]) => ({ ...parseSizeLedgerPath(path), value }))
+		const snapshot = inRollback
+			? await this.snapshotModel
+					.findOne({ rollback_month: state.rollback_month, mo_no: filterQuery.mo_no })
+					.session(session)
+					.lean<RollbackAuditRecord | null>()
+					.exec()
+			: null
+		const upsert = !!snapshot
+		const isInsert = { $eq: [{ $type: '$_id' }, 'missing'] }
+		const initialLedger = Object.fromEntries(
+			Object.entries(snapshot?.size_ledger ?? {}).map(([size, value]) => [
+				size,
+				{
+					...value,
+					beginning_inventory_qty: 0,
+					stocked_in_qty: 0,
+					shipped_out_qty: 0,
+					supplemental_stocked_in_qty: 0,
+					supplemental_shipped_out_qty: 0
 				}
-			}
+			])
+		)
+		let ledger: string | Record<string, unknown> = {
+			$cond: [isInsert, { $literal: initialLedger }, { $ifNull: ['$size_ledger', {}] }]
+		}
+		let editFields: string | Record<string, unknown> = '$supplemental_edit_fields'
+		for (const { size, field, value } of parsedUpdates) {
+			ledger = setLiteralField(ledger, size, (previous) => ({
+				$mergeObjects: [{ $ifNull: [previous, {}] }, { $literal: { [field]: value } }]
+			}))
+			if (inRollback)
+				editFields = setLiteralField(editFields, size, (previous) => ({
+					$mergeObjects: [{ $ifNull: [previous, {}] }, { $literal: { [field]: true } }]
+				}))
 		}
 		const result = await this.moInventoryAuditModel
 			.updateOne(
 				{ ...filterQuery, inventory_closure_status: 'pending' },
-				{ $set: set, ...(upsert && { $setOnInsert: setOnInsert }), $inc: { revision: 1 } },
+				[
+					{
+						$set: {
+							size_ledger: ledger,
+							updated_by: { $literal: updatedBy },
+							revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] },
+							...(inRollback && { supplemental_edit_fields: editFields }),
+							...(upsert && {
+								inventory_closure_status: { $cond: [isInsert, 'pending', '$inventory_closure_status'] },
+								storage_locations: {
+									$cond: [isInsert, { $literal: snapshot.storage_locations ?? [] }, '$storage_locations']
+								}
+							})
+						}
+					}
+				],
 				{ upsert }
 			)
 			.session(session)

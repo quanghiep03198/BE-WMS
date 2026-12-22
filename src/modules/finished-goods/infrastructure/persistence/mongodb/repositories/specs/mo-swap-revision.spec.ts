@@ -40,6 +40,43 @@ describe('MO revision during inventory writes', () => {
 		)
 	})
 
+	it('preserves decimal size keys during outbound rollback', async () => {
+		const bulkWrite = jest.fn().mockResolvedValue({ matchedCount: 1 })
+		const dailyUpdate = jest.fn().mockResolvedValue({ matchedCount: 1 })
+		const poUpdate = jest.fn().mockResolvedValue({ matchedCount: 1 })
+		const audit = { updateInventoryAuditFluctuation: jest.fn().mockResolvedValue(undefined) }
+		const repository = new InventoryLedgerRepository(
+			{} as never,
+			{ bulkWrite } as never,
+			{} as never,
+			{ updateOne: dailyUpdate } as never,
+			{ updateOne: poUpdate } as never,
+			audit as never,
+			{ tx: {} } as never
+		)
+
+		await repository.rollbackOutboundFluctuation({
+			id: 'tx',
+			po: 'PO-1',
+			tx_at: '2026-01-02 12:00:00',
+			changes: [{ mo_no: 'MO-1', size_ledger: { '05.5': { shipped_out_qty: 1 } } }]
+		} as never)
+
+		expect(JSON.stringify(dailyUpdate.mock.calls[0][0])).toContain('"05.5"')
+		expect(dailyUpdate.mock.calls[0][1]).toEqual([
+			{ $set: expect.objectContaining({ shipping_progress: expect.objectContaining({ $let: expect.anything() }) }) }
+		])
+		expect(poUpdate.mock.calls[0][1]).toEqual([
+			{ $set: expect.objectContaining({ shipping_progress: expect.objectContaining({ $let: expect.anything() }) }) }
+		])
+		expect(bulkWrite.mock.calls[0][0][0].updateOne.update).toEqual([
+			{ $set: expect.objectContaining({ size_ledger: expect.objectContaining({ $let: expect.anything() }) }) }
+		])
+		expect(audit.updateInventoryAuditFluctuation).toHaveBeenCalledWith(
+			expect.objectContaining({ size_ledger: { '05.5': expect.objectContaining({ shipped_out_qty: -1 }) } })
+		)
+	})
+
 	it.each([
 		['instock', 'instock'],
 		[undefined, null]
@@ -362,9 +399,43 @@ describe('MO revision during inventory writes', () => {
 
 		expect(updateOne).toHaveBeenCalledWith(
 			expect.objectContaining({ mo_no: 'MO-1', inventory_closure_status: 'pending' }),
-			expect.objectContaining({ $inc: { revision: 1 } }),
+			[{ $set: expect.objectContaining({ revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] } }) }],
 			{ upsert: false }
 		)
+	})
+
+	it('preserves decimal size keys when editing supplemental inventory quantities', async () => {
+		jest.spyOn(TransactionHost, 'getInstance').mockReturnValue({
+			withTransaction: (_propagation: unknown, _options: unknown, callback: () => unknown) => callback()
+		} as never)
+		const updateOne = jest.fn().mockReturnValue({
+			session: () => ({ exec: jest.fn().mockResolvedValue({ matchedCount: 1, upsertedCount: 0 }) })
+		})
+		const control = { findOne: () => ({ session: () => ({ lean: () => ({ exec: async () => null }) }) }) }
+		const repository = new InventoryAuditRepository(
+			{ tx: {} } as never,
+			{ updateOne, db: { collection: () => ({ bulkWrite: jest.fn() }) } } as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			control as never,
+			{} as never,
+			{} as never,
+			{ bulkWrite: jest.fn() } as never
+		)
+
+		await repository.saveSupplementalQty(
+			{ mo_no: 'MO-1', year_month: format(new Date(), 'yyyy-MM') },
+			{ 'size_ledger.05.5.supplemental_stocked_in_qty': 1 },
+			'user' as never
+		)
+
+		const update = updateOne.mock.calls[0][1]
+		expect(update).toEqual([
+			{ $set: expect.objectContaining({ size_ledger: expect.objectContaining({ $let: expect.anything() }) }) }
+		])
+		expect(JSON.stringify(update)).toContain('"05.5"')
 	})
 
 	it('increments audit revision when closing the month', async () => {
@@ -454,6 +525,41 @@ describe('MO revision during inventory writes', () => {
 		)
 	})
 
+	it('preserves decimal size keys when recording audit fluctuations', async () => {
+		const bulkWrite = jest.fn().mockResolvedValue(undefined)
+		const repository = new InventoryAuditRepository(
+			{ tx: {} } as never,
+			{ bulkWrite, db: { collection: () => ({ bulkWrite: jest.fn() }) } } as never,
+			{
+				find: jest.fn().mockReturnValue({
+					session: () => ({
+						read: () => ({
+							lean: jest.fn().mockResolvedValue([{ mo_no: 'MO-1', size_ledger: { '05.5': { order_qty: 5 } } }])
+						})
+					})
+				})
+			} as never,
+			{ aggregate: jest.fn().mockResolvedValue([]) } as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{ bulkWrite: jest.fn() } as never
+		)
+
+		await repository.updateInventoryAuditFluctuation({
+			mo_no: 'MO-1',
+			size_ledger: { '05.5': { stocked_in_qty: 1 } }
+		} as never)
+
+		const update = bulkWrite.mock.calls[0][0][0].updateOne.update
+		expect(update).toEqual([
+			{ $set: expect.objectContaining({ size_ledger: expect.objectContaining({ $let: expect.anything() }) }) }
+		])
+		expect(JSON.stringify(update)).toContain('"05.5"')
+	})
+
 	it('increments MO and audit revisions when reconciling an exchange', async () => {
 		const session = {}
 		const orderUpdate = jest.fn().mockResolvedValue({ matchedCount: 1 })
@@ -491,6 +597,39 @@ describe('MO revision during inventory writes', () => {
 		)
 	})
 
+	it('preserves decimal size keys while reconciling exchange ledgers', async () => {
+		const orderUpdate = jest.fn().mockResolvedValue({ matchedCount: 1 })
+		const auditUpdate = jest.fn().mockResolvedValue({ matchedCount: 1 })
+		const result = (value: object | null) => ({
+			read: () => ({ session: () => ({ lean: jest.fn().mockResolvedValue(value) }) })
+		})
+		const repository = new ManufacturingOrderExchangeLedgerRepository(
+			{
+				find: jest.fn().mockReturnValue(result([{ mo_no: 'MO-1', size_ledger: { '05.5': { order_qty: 5 } } }])),
+				updateOne: orderUpdate
+			} as never,
+			{
+				db: { collection: () => ({ bulkWrite: jest.fn() }) },
+				findOne: jest.fn().mockReturnValue(result(null)),
+				updateOne: auditUpdate
+			} as never,
+			{ bulkWrite: jest.fn() } as never
+		)
+
+		await repository.reconcile(
+			new Map([['MO-1', new Map([['05.5', { stockedInQty: 1, shippedOutQty: 0 }]])]]),
+			{} as never
+		)
+
+		expect(JSON.stringify(orderUpdate.mock.calls[0][0])).toContain('"05.5"')
+		expect(orderUpdate.mock.calls[0][1]).toEqual([
+			{ $set: expect.objectContaining({ size_ledger: expect.objectContaining({ $let: expect.anything() }) }) }
+		])
+		expect(auditUpdate.mock.calls[0][1]).toEqual([
+			{ $set: expect.objectContaining({ size_ledger: expect.objectContaining({ $let: expect.anything() }) }) }
+		])
+	})
+
 	it('increments revision when ERP sync changes an MO', async () => {
 		const query = jest
 			.fn()
@@ -513,10 +652,80 @@ describe('MO revision during inventory writes', () => {
 		expect(bulkWrite).toHaveBeenCalledWith([
 			expect.objectContaining({
 				updateOne: expect.objectContaining({
-					update: expect.objectContaining({ $inc: expect.objectContaining({ revision: 1 }) })
+					update: [
+						{
+							$set: expect.objectContaining({
+								revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
+							})
+						}
+					]
 				})
 			})
 		])
+	})
+
+	it('preserves decimal size keys in ERP manufacturing-order updates', async () => {
+		const query = jest
+			.fn()
+			.mockResolvedValueOnce([{ created: new Date('2026-01-02'), updated: new Date('2026-01-02') }])
+			.mockResolvedValueOnce([{ mo_no: 'MO-1', size_ledger: '{"05.5":{"order_qty":5}}' }])
+		const bulkWrite = jest.fn().mockResolvedValue(undefined)
+		const task = new OrderTask(
+			{ query } as never,
+			{ bulkWrite } as never,
+			{} as never,
+			{
+				get: jest.fn().mockResolvedValue({ created: new Date('2026-01-01'), updated: new Date('2026-01-01') }),
+				set: jest.fn().mockResolvedValue(undefined)
+			} as never,
+			{ info: jest.fn(), warn: jest.fn() }
+		)
+
+		await task.handleSyncManufacturingOrder()
+
+		const update = bulkWrite.mock.calls[0][0][0].updateOne.update
+		expect(update).toEqual([
+			{
+				$set: expect.objectContaining({
+					size_ledger: expect.objectContaining({ $let: expect.anything() }),
+					revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
+				})
+			}
+		])
+		expect(JSON.stringify(update)).toContain('"05.5"')
+	})
+
+	it('preserves decimal size keys in ERP purchase-order synchronization', async () => {
+		const query = jest
+			.fn()
+			.mockResolvedValueOnce([{ created: new Date('2026-01-02'), updated: new Date('2026-01-02') }])
+			.mockResolvedValueOnce([
+				{ po: 'PO-1', shipping_progress: '{"05.5":{"order_qty":5}}', packing: '{"MO-1":{"05.5":5}}' }
+			])
+		const bulkWrite = jest.fn().mockResolvedValue(undefined)
+		const task = new OrderTask(
+			{ query } as never,
+			{} as never,
+			{ bulkWrite } as never,
+			{
+				get: jest.fn().mockResolvedValue({ created: new Date('2026-01-01'), updated: new Date('2026-01-01') }),
+				set: jest.fn().mockResolvedValue(undefined)
+			} as never,
+			{ info: jest.fn(), warn: jest.fn() }
+		)
+
+		await task.handleSyncPurchaseOrder()
+
+		const update = bulkWrite.mock.calls[0][0][0].updateOne.update
+		expect(update).toEqual([
+			{
+				$set: expect.objectContaining({
+					shipping_progress: expect.objectContaining({ $let: expect.anything() }),
+					packing: expect.objectContaining({ $let: expect.anything() })
+				})
+			}
+		])
+		expect(JSON.stringify(update)).toContain('"05.5"')
 	})
 
 	it('increments revision when an inbound transaction is rolled back', async () => {
@@ -542,6 +751,39 @@ describe('MO revision during inventory writes', () => {
 			expect.objectContaining({ mo_no: 'MO-1' }),
 			{ $inc: { 'size_ledger.8.stocked_in_qty': -1, revision: 1 } },
 			expect.anything()
+		)
+	})
+
+	it('preserves decimal size keys during inbound rollback', async () => {
+		const orderUpdate = jest.fn().mockResolvedValue({ matchedCount: 1 })
+		const dailyUpdate = jest.fn().mockResolvedValue({ matchedCount: 1 })
+		const audit = { updateInventoryAuditFluctuation: jest.fn().mockResolvedValue(undefined) }
+		const repository = new InventoryLedgerRepository(
+			{} as never,
+			{ updateOne: orderUpdate } as never,
+			{ updateOne: dailyUpdate } as never,
+			{} as never,
+			{} as never,
+			audit as never,
+			{ tx: {} } as never
+		)
+
+		await repository.rollbackInboundFluctuation({
+			id: 'tx',
+			mo_no: 'MO-1',
+			tx_at: '2026-01-01 10:00:00',
+			changes: { '05.5': { stocked_in_qty: 1, total_recall_tx: 0, total_return_tx: 0, shipped_out_qty: 0 } }
+		} as never)
+
+		expect(JSON.stringify(dailyUpdate.mock.calls[0][0])).toContain('"05.5"')
+		expect(dailyUpdate.mock.calls[0][1]).toEqual([
+			{ $set: expect.objectContaining({ size_ledger: expect.objectContaining({ $let: expect.anything() }) }) }
+		])
+		expect(orderUpdate.mock.calls[0][1]).toEqual([
+			{ $set: expect.objectContaining({ size_ledger: expect.objectContaining({ $let: expect.anything() }) }) }
+		])
+		expect(audit.updateInventoryAuditFluctuation).toHaveBeenCalledWith(
+			expect.objectContaining({ size_ledger: { '05.5': expect.objectContaining({ stocked_in_qty: -1 }) } })
 		)
 	})
 
@@ -608,6 +850,41 @@ describe('MO revision during inventory writes', () => {
 			{ $inc: { [`size_ledger.8.${field}`]: 1, revision: 1 } },
 			{ session }
 		)
+	})
+
+	it('uses literal decimal size keys for stock-in guards and ledger writes', async () => {
+		const orderUpdate = jest.fn().mockResolvedValue({ matchedCount: 1 })
+		const dailyUpdate = jest.fn().mockResolvedValue({ matchedCount: 1 })
+		const repository = new InventoryLedgerRepository(
+			{} as never,
+			{ updateOne: orderUpdate } as never,
+			{ updateOne: dailyUpdate } as never,
+			{} as never,
+			{} as never,
+			{ updateInventoryAuditFluctuation: jest.fn().mockResolvedValue(undefined) } as never,
+			{ tx: {} } as never
+		)
+		jest.spyOn(repository, 'getPendingInventoryFluctuation').mockResolvedValue({
+			mo_no: 'MO-1',
+			factory_code_produce: 'factory',
+			factory_shoes_style: 'style',
+			color_sn: 'color',
+			size_ledger: { '05.5': { stocked_in_qty: 1, total_recall_tx: 0, total_return_tx: 0, shipped_out_qty: 0 } }
+		})
+
+		await repository.commitInventoryLedgerOnStockIn(
+			'tx',
+			[{ getAssemblyLine: () => 'line', getStorageLocation: () => 'location' }] as never
+		)
+
+		expect(JSON.stringify(orderUpdate.mock.calls[0][0])).toContain('"$getField"')
+		expect(JSON.stringify(orderUpdate.mock.calls[0][0])).toContain('"05.5"')
+		expect(orderUpdate.mock.calls[0][1]).toEqual([
+			{ $set: expect.objectContaining({ size_ledger: expect.objectContaining({ $let: expect.anything() }) }) }
+		])
+		expect(dailyUpdate.mock.calls[0][1]).toEqual([
+			{ $set: expect.objectContaining({ size_ledger: expect.objectContaining({ $let: expect.anything() }) }) }
+		])
 	})
 
 	it('increments revision atomically with the shipped quantity', async () => {

@@ -18,6 +18,14 @@ import {
 
 type ShippingProgressIncrementKey = `shipping_progress.${string}.shipped_out_qty`
 
+function getLiteralField(input: unknown, field: string) {
+	return { $getField: { field: { $literal: field }, input: { $ifNull: [input, {}] } } }
+}
+
+function setLiteralField(input: unknown, field: string, value: unknown) {
+	return { $setField: { field: { $literal: field }, input: { $ifNull: [input, {}] }, value } }
+}
+
 @Injectable()
 export class ShippingProgressMongoRepository implements IShippingProgressRepository {
 	constructor(
@@ -98,14 +106,27 @@ export class ShippingProgressMongoRepository implements IShippingProgressReposit
 		}
 
 		for (const [po, progress] of progressByPo) {
+			const hasDecimalSize = Object.keys(progress.size_ledger).some((size) => size.includes('.'))
 			const conditions = Object.entries(progress.size_ledger).map(([size, fluctuation]) => {
-				const sizePath = `$shipping_progress.${size}`
+				const sizeProgress = hasDecimalSize
+					? getLiteralField('$shipping_progress', size)
+					: `$shipping_progress.${size}`
 				return {
 					$lte: [
 						{
-							$add: [{ $ifNull: [`${sizePath}.shipped_out_qty`, 0] }, fluctuation.shipped_out_qty]
+							$add: [
+								{
+									$ifNull: [
+										hasDecimalSize
+											? getLiteralField(sizeProgress, 'shipped_out_qty')
+											: `${sizeProgress}.shipped_out_qty`,
+										0
+									]
+								},
+								fluctuation.shipped_out_qty
+							]
 						},
-						`${sizePath}.order_qty`
+						hasDecimalSize ? getLiteralField(sizeProgress, 'order_qty') : `${sizeProgress}.order_qty`
 					]
 				}
 			})
@@ -117,9 +138,37 @@ export class ShippingProgressMongoRepository implements IShippingProgressReposit
 				...progress.source,
 				size_ledger: progress.size_ledger
 			})
+			const updatedProgress = hasDecimalSize
+				? Object.entries(progress.size_ledger).reduce<unknown>(
+						(current, [size, fluctuation]) => ({
+							$let: {
+								vars: { current },
+								in: {
+									$let: {
+										vars: { sizeProgress: getLiteralField('$$current', size) },
+										in: setLiteralField('$$current', size, {
+											$mergeObjects: [
+												'$$sizeProgress',
+												{
+													shipped_out_qty: {
+														$add: [
+															{ $ifNull: [getLiteralField('$$sizeProgress', 'shipped_out_qty'), 0] },
+															fluctuation.shipped_out_qty
+														]
+													}
+												}
+											]
+										})
+									}
+								}
+							}
+						}),
+						'$shipping_progress'
+					)
+				: undefined
 			const result = await this.poShippingProgress.updateOne(
 				filter,
-				{ $inc: incrementExpression },
+				hasDecimalSize ? [{ $set: { shipping_progress: updatedProgress } }] : { $inc: incrementExpression },
 				{ session: this.txHost.tx }
 			)
 
@@ -137,6 +186,42 @@ export class ShippingProgressMongoRepository implements IShippingProgressReposit
 
 		const dailyShippingBulkWriteOperator: AnyBulkWriteOperation<DailyPoShippingProgressDocument>[] =
 			pendingInventoryFluctuation.map((change) => {
+				if (Object.keys(change.size_ledger).some((size) => size.includes('.'))) {
+					const shippingPath = `shipping_progress.${change.mo_no}`
+					const packingPath = `transaction_history.${transactionId}.packing.${change.mo_no}`
+					const shippingProgress = Object.entries(change.size_ledger).reduce<unknown>(
+						(current, [size, fluctuation]) => ({
+							$let: {
+								vars: { current },
+								in: setLiteralField('$$current', size, {
+									$add: [{ $ifNull: [getLiteralField('$$current', size), 0] }, fluctuation.shipped_out_qty]
+								})
+							}
+						}),
+						`$${shippingPath}`
+					)
+					const packing = Object.entries(change.size_ledger).reduce<unknown>(
+						(current, [size, fluctuation]) => setLiteralField(current, size, fluctuation.shipped_out_qty),
+						`$${packingPath}`
+					)
+					return {
+						updateOne: {
+							filter: { po: change.po, date },
+							update: [
+								{
+									$set: {
+										[shippingPath]: shippingProgress,
+										[packingPath]: packing,
+										[`transaction_history.${transactionId}.time`]: format(new Date(), 'HH:mm'),
+										[`transaction_history.${transactionId}.voided`]: false,
+										created_at: { $ifNull: ['$created_at', new Date()] }
+									}
+								}
+							],
+							upsert: true
+						}
+					}
+				}
 				const incrementExpression = Object.entries(change.size_ledger).reduce((acc, [size, fluctuation]) => {
 					return {
 						...acc,

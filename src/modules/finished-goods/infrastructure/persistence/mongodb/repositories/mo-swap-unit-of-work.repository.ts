@@ -6,6 +6,7 @@ import { format } from 'date-fns'
 import { mongo, type FilterQuery, type Model } from 'mongoose'
 
 import { VALID_EPC_PATTERN } from '@common/constants/regex'
+import { incrementSizeLedger, setLiteralField } from '@common/helpers/mongo-literal-field'
 import { MongoQueryBuilder } from '@common/helpers/mongo-query-builder'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import {
@@ -164,7 +165,7 @@ export class MoSwapUnitOfWorkRepository implements IMoSwapUnitOfWork {
 		const ledgerSizes = [...plan.ledger, ...plan.audit.flatMap(({ defaults, ledger }) => [...defaults, ...ledger])]
 		if (
 			ledgerSizes.some(
-				({ size_numcode }) => !size_numcode || size_numcode.includes('.') || size_numcode.startsWith('$')
+				({ size_numcode }) => !size_numcode || size_numcode.startsWith('$')
 			)
 		)
 			throw new Error('Invalid MO swap ledger size')
@@ -222,7 +223,8 @@ export class MoSwapUnitOfWorkRepository implements IMoSwapUnitOfWork {
 
 		for (const order of plan.orders) {
 			const increments: Record<string, number> = { revision: 1 }
-			for (const delta of plan.ledger.filter(({ mo_no }) => mo_no === order.mo_no)) {
+			const orderDeltas = plan.ledger.filter(({ mo_no }) => mo_no === order.mo_no)
+			for (const delta of orderDeltas) {
 				if (delta.stocked_in_qty)
 					increments[`size_ledger.${delta.size_numcode}.stocked_in_qty`] = delta.stocked_in_qty
 				if (delta.shipped_out_qty)
@@ -230,7 +232,18 @@ export class MoSwapUnitOfWorkRepository implements IMoSwapUnitOfWork {
 			}
 			const result = await this.order.updateOne(
 				{ mo_no: order.mo_no, ...this.revisionFilter(order.revision ?? 0) },
-				{ $inc: increments },
+				orderDeltas.some(({ size_numcode }) => size_numcode.includes('.'))
+					? [
+							{
+								$set: {
+									size_ledger: incrementSizeLedger(
+										Object.fromEntries(Object.entries(increments).filter(([field]) => field !== 'revision'))
+									),
+									revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
+								}
+							}
+						]
+					: { $inc: increments },
 				{ session }
 			)
 			if (result.matchedCount !== 1) throw new MoSwapConcurrencyException()
@@ -312,9 +325,23 @@ export class MoSwapUnitOfWorkRepository implements IMoSwapUnitOfWork {
 			return
 		}
 
+		let ledger: string | Record<string, unknown> = '$size_ledger'
+		const literalSizes = [...change.defaults, ...change.ledger].some(({ size_numcode }) => size_numcode.includes('.'))
+		if (literalSizes) {
+			for (const { size_numcode, ...values } of change.defaults)
+				ledger = setLiteralField(ledger, size_numcode, (previous) => ({
+					$mergeObjects: [{ $ifNull: [previous, {}] }, { $literal: values }]
+				}))
+			ledger = incrementSizeLedger(
+				Object.fromEntries(Object.entries(increments).filter(([field]) => field !== 'revision')),
+				ledger
+			)
+		}
 		const result = await this.audit.updateOne(
 			{ mo_no: change.mo_no, year_month: change.year_month, ...this.revisionFilter(change.revision) },
-			{ $set: defaults, $inc: increments },
+			literalSizes
+				? [{ $set: { size_ledger: ledger, revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] } } }]
+				: { $set: defaults, $inc: increments },
 			{ session }
 		)
 		if (result.matchedCount !== 1) throw new MoSwapConcurrencyException()

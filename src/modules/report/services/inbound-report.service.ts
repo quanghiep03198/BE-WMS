@@ -226,7 +226,6 @@ export class InboundReportService {
 			.lean<InboundHistoryDocument | null>({ virtuals: true })
 			.exec()
 
-		console.log(doc)
 		if (!doc) return null
 
 		if (!doc.size_ledger) {

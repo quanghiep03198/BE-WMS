@@ -1,5 +1,5 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose'
-import { HydratedDocument, LeanDocument, Model, Types } from 'mongoose'
+import { HydratedDocument, LeanDocument, Model, Schema as MongooseSchema, Types } from 'mongoose'
 import MongooseAutoPopulate from 'mongoose-autopopulate'
 import MongooseLeanVirtuals from 'mongoose-lean-virtuals'
 
@@ -7,6 +7,27 @@ import { type DepartmentDocument } from '@modules/department/schemas/department.
 import { type StorageLocationDocument } from '@modules/warehouse/infrastructure/persistence/mongodb/schemas/storage-location.schema'
 
 export const DAILY_MO_INVENTORY_LEDGER_COLLECTION = 'daily_mo_inventory_ledger'
+
+const sizeLedgerValueSchema = new MongooseSchema({
+	stocked_in_qty: { type: Number, default: 0 },
+	total_recall_tx: { type: Number, default: 0 },
+	total_return_tx: { type: Number, default: 0 }
+})
+const sizeLedgerValuePath = new MongooseSchema({ value: sizeLedgerValueSchema }).path('value')
+
+function castSizeLedger(value: Record<string, unknown> | Map<string, unknown> | null | undefined) {
+	if (value == null) return value
+	if (!(value instanceof Map) && Object.prototype.toString.call(value) !== '[object Object]')
+		throw new TypeError('Expected a size ledger object')
+	const entries = value instanceof Map ? Array.from(value.entries()) : Object.entries(value)
+	return Object.fromEntries(
+		entries.map(([size, entry]) => [size, entry == null ? entry : sizeLedgerValuePath.cast(entry)])
+	)
+}
+
+function validateSizeLedger(value: Record<string, { validateSync(): unknown } | null> | null | undefined) {
+	return value == null || Object.values(value).every((entry) => !entry?.validateSync())
+}
 
 @Schema({ _id: false })
 export class InventoryLedgerTransaction {
@@ -23,15 +44,11 @@ export class InventoryLedgerTransaction {
 	storage_location: Types.ObjectId | Pick<LeanDocument<StorageLocationDocument>, 'name'>
 
 	@Prop({
-		type: Map,
-		of: {
-			stocked_in_qty: { type: Number, default: 0 },
-			total_recall_tx: { type: Number, default: 0 },
-			total_return_tx: { type: Number, default: 0 }
-		},
+		type: Object,
+		validate: validateSizeLedger,
 		required: true
 	})
-	size_ledger: Map<
+	size_ledger: Record<
 		string,
 		{
 			stocked_in_qty: number
@@ -48,15 +65,18 @@ export class InventoryLedgerTransaction {
 
 const InventoryLedgerTransactionSchema = SchemaFactory.createForClass(InventoryLedgerTransaction)
 
+InventoryLedgerTransactionSchema.path('size_ledger').cast = castSizeLedger
+
 InventoryLedgerTransactionSchema.loadClass(InventoryLedgerTransaction)
 
 InventoryLedgerTransactionSchema.plugin(MongooseAutoPopulate)
 InventoryLedgerTransactionSchema.plugin(MongooseLeanVirtuals)
 
 InventoryLedgerTransactionSchema.virtual('total_balance').get(function () {
-	return this.size_ledger
-		.values()
-		.reduce((acc, curr) => acc + curr.stocked_in_qty - curr.total_recall_tx + curr.total_return_tx, 0)
+	return Object.values(this.size_ledger).reduce(
+		(acc, curr) => acc + curr.stocked_in_qty - curr.total_recall_tx + curr.total_return_tx,
+		0
+	)
 })
 
 @Schema({
@@ -80,15 +100,11 @@ export class DailyMoInventoryLedger {
 	mo_no: string
 
 	@Prop({
-		type: Map,
-		of: {
-			stocked_in_qty: { type: Number, default: 0 },
-			total_recall_tx: { type: Number, default: 0 },
-			total_return_tx: { type: Number, default: 0 }
-		},
+		type: Object,
+		validate: validateSizeLedger,
 		required: true
 	})
-	size_ledger: Map<
+	size_ledger: Record<
 		string,
 		{
 			stocked_in_qty: number
@@ -105,6 +121,8 @@ export class DailyMoInventoryLedger {
 }
 
 export const DailyMoInventoryLedgerSchema = SchemaFactory.createForClass(DailyMoInventoryLedger)
+
+DailyMoInventoryLedgerSchema.path('size_ledger').cast = castSizeLedger
 
 DailyMoInventoryLedgerSchema.index({ date: 1, mo_no: 1 }, { name: 'idx_date_mo', unique: true })
 DailyMoInventoryLedgerSchema.index({ mo_no: 1 }, { name: 'idx_mo' })

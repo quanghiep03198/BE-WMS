@@ -84,7 +84,7 @@ describe('InboundReportService.getInboundHistory', () => {
 		const Order = connection.model('ManufacturingOrder', ManufacturingOrderSchema)
 		const doc = Order.hydrate({ mo_no: '16C02B004', order_qty: 20, size_ledger: sizeLedger })
 
-		expect(doc.size_ledger.get('07')).toMatchObject({ instock_qty: 6, missing_qty: 14 })
+		expect(doc.size_ledger['07']).toMatchObject({ instock_qty: 6, missing_qty: 14 })
 	})
 
 	it('preserves decimal size keys in the order, daily ledger and transactions', async () => {

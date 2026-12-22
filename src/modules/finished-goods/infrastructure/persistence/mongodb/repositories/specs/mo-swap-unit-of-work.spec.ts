@@ -115,7 +115,7 @@ describe('MO swap unit of work', () => {
 		expect(outbox.create).not.toHaveBeenCalled()
 	})
 
-	it.each(['8.5', '$8'])('rejects unsafe ledger key %s before issuing writes', async (size_numcode) => {
+	it.each(['$8'])('rejects unsafe ledger key %s before issuing writes', async (size_numcode) => {
 		const { repository, epc, outbox } = setup()
 		const changed: MoSwapPlan = {
 			...plan,
@@ -138,7 +138,7 @@ describe('MO swap unit of work', () => {
 					revision: 1,
 					defaults: [
 						{
-							size_numcode: '8.5',
+							size_numcode: '$8',
 							order_qty: 10,
 							beginning_inventory_qty: 0,
 							supplemental_stocked_in_qty: 0,
@@ -153,6 +153,25 @@ describe('MO swap unit of work', () => {
 		await expect(repository.commit(changed, intent)).rejects.toThrow('Invalid MO swap ledger size')
 		expect(epc.updateOne).not.toHaveBeenCalled()
 		expect(outbox.create).not.toHaveBeenCalled()
+	})
+
+	it('writes decimal size order and audit deltas as literal keys', async () => {
+		const { repository, order, audit } = setup()
+		const delta = { mo_no: 'TARGET', size_numcode: '05.5', stocked_in_qty: 1, shipped_out_qty: 1 }
+		const changed: MoSwapPlan = {
+			...plan,
+			ledger: [delta],
+			audit: [{ mo_no: 'TARGET', year_month: '2026-01', revision: 6, defaults: [], ledger: [delta] }]
+		}
+
+		await repository.commit(changed, intent)
+
+		expect(order.updateOne.mock.calls[0][1]).toEqual([
+			{ $set: expect.objectContaining({ size_ledger: expect.objectContaining({ $let: expect.anything() }) }) }
+		])
+		expect(audit.updateOne.mock.calls[0][1]).toEqual([
+			{ $set: expect.objectContaining({ size_ledger: expect.objectContaining({ $let: expect.anything() }) }) }
+		])
 	})
 
 	it('propagates unrelated database errors without changing their meaning', async () => {
