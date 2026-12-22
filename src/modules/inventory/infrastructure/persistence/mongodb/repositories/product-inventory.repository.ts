@@ -8,7 +8,6 @@ import { MongoQueryBuilder } from '@common/helpers/mongo-query-builder'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { IProductionInventoryRepository } from '@modules/inventory/application/ports/production-inventory.repository.port'
 import { GetProductionInventoryQuery } from '@modules/inventory/application/queries/get-production-inventory/get-production-inventory.query'
-import { ManufacturingOrder, ManufacturingOrderModel } from '@modules/order/schemas/manufacturing-order.schema'
 import { PurchaseOrder, PurchaseOrderModel } from '@modules/order/schemas/purchase-order.schema'
 import { instockManufacturingOrderPipeline } from '../pipelines/instock-manufacturing-order.pipeline'
 import { stagingPurchaseOrdersPipeline } from '../pipelines/staging-purchase-orders.pipeline'
@@ -23,8 +22,6 @@ export class ProductInventoryRepository implements IProductionInventoryRepositor
 	constructor(
 		@InjectModel(MoInventoryAudit.name, DATA_WAREHOUSE_CONNECTION)
 		private readonly moInventoryAuditModel: MoInventoryAuditModel,
-		@InjectModel(ManufacturingOrder.name, DATA_WAREHOUSE_CONNECTION)
-		private readonly manufacturingOrderModel: ManufacturingOrderModel,
 		@InjectModel(PurchaseOrder.name, DATA_WAREHOUSE_CONNECTION)
 		private readonly purchaseOrderModel: PurchaseOrderModel
 	) {}

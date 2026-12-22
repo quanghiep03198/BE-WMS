@@ -32,11 +32,7 @@ import {
 	InventoryAuditWriteGuard,
 	InventoryAuditWriteGuardSchema
 } from './infrastructure/persistence/mongodb/schemas/inventory-closure.schema'
-import { InboundInventoryEntity } from './infrastructure/persistence/mssql/entities/inbound-inventory.view.entity'
 import { InventoryAuditEntity } from './infrastructure/persistence/mssql/entities/inventory-report.entity'
-import { OutboundEstimationEntity } from './infrastructure/persistence/mssql/entities/outbound-inventory.view.entity'
-import { ProductInventoryReportEntity } from './infrastructure/persistence/mssql/entities/product-inventory.view.entity'
-import { SizeInventoryEntity } from './infrastructure/persistence/mssql/entities/size-inventory.view.entity'
 import { InventoryReconciliationAuditRepository } from './infrastructure/persistence/mssql/repositories/inventory-reconciliation-audit.repository'
 import { InventoryAuditClosureScheduler } from './infrastructure/tasks/inventory-audit-closure.scheduler'
 import { InventoryController } from './presentation/controllers/inventory.controller'
@@ -45,16 +41,7 @@ import { InventoryController } from './presentation/controllers/inventory.contro
 	imports: [
 		OrderModule,
 		forwardRef(() => FinishedGoodsModule),
-		TypeOrmModule.forFeature(
-			[
-				InventoryAuditEntity,
-				ProductInventoryReportEntity,
-				SizeInventoryEntity,
-				InboundInventoryEntity,
-				OutboundEstimationEntity
-			],
-			DATA_SOURCE_DATA_LAKE
-		),
+		TypeOrmModule.forFeature([InventoryAuditEntity], DATA_SOURCE_DATA_LAKE),
 		MongooseModule.forFeature(
 			[
 				{
@@ -92,7 +79,6 @@ export class InventoryModule implements OnModuleInit {
 	) {}
 
 	async onModuleInit() {
-		// Không await: createIndexes chờ mọi thành viên replica set, sẽ chặn app start nếu một node đang down/recovering
 		await this.moInventoryAuditModel
 			.syncIndexes()
 			.catch((error) => this.logger.error(`Failed to sync indexes: ${error.message}`))

@@ -3,6 +3,11 @@ import { ViewColumn, ViewEntity } from 'typeorm'
 import { DATABASE_DATA_LAKE, DATABASE_SCHEMA } from '@databases/constants'
 import { JsonParserTransformer } from '@databases/transformers/json-parser.transformer'
 
+/**
+ * @author [quanghiep03198](https://github.com/quanghiep03198)
+ * @since 2025-07-15
+ * @deprecated View này không còn dùng, sử dụng lấy dữ liệu từ MongoDB để lấy các đơn hàng xuất dự kiến
+ */
 @ViewEntity({
 	database: DATABASE_DATA_LAKE,
 	schema: DATABASE_SCHEMA,

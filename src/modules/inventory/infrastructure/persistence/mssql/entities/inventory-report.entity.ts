@@ -4,7 +4,10 @@ import { DATABASE_DATA_LAKE, DATABASE_SCHEMA } from '@databases/constants'
 import { BaseAbstractEntity } from '@modules/_base/base.abstract.entity'
 import { InventoryType } from '../../../../domain/constants'
 
-/** */
+/**
+ * @author [quanghiep03198](https://github.com/quanghiep03198)
+ * @since 2025-06-19
+ */
 @Entity({
 	database: DATABASE_DATA_LAKE,
 	schema: DATABASE_SCHEMA,
