@@ -11,7 +11,7 @@ export class GetScanningSizeQtyHandler implements IQueryHandler<
 		factory_shoes_style: string
 		color_sn: string
 		sizes: {
-			size_code: string
+			size_numcode: string
 			qty: number
 		}[]
 	}>

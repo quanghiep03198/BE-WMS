@@ -331,7 +331,7 @@ export class DefectiveGoodsRepository
 	public async getScanningSizeQty(epcs: string[]) {
 		const data = await super.findAll(
 			{ epc: { $in: epcs }, combination_strategy: { $ne: CombinationStrategy.MANUALLY } },
-			{ factory_shoes_style: 1, color_sn: 1, size_code: 1, epc: 1 },
+			{ factory_shoes_style: 1, color_sn: 1, size_numcode: 1, epc: 1 },
 			{ lean: true }
 		)
 
@@ -356,8 +356,8 @@ export class DefectiveGoodsRepository
 			return {
 				factory_shoes_style,
 				color_sn,
-				sizes: Array.from(sizes.entries()).map(([size_code, qty]) => ({
-					size_code,
+				sizes: Array.from(sizes.entries()).map(([size_numcode, qty]) => ({
+					size_numcode,
 					qty
 				}))
 			}
@@ -367,7 +367,7 @@ export class DefectiveGoodsRepository
 			result.push({
 				factory_shoes_style: FALLBACK_VALUE,
 				color_sn: FALLBACK_VALUE,
-				sizes: [{ size_code: FALLBACK_VALUE, qty: unknownEpcs.length }]
+				sizes: [{ size_numcode: FALLBACK_VALUE, qty: unknownEpcs.length }]
 			})
 
 		return result
