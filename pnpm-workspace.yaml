@@ -1,3 +1,5 @@
+nodeLinker: hoisted
+
 allowBuilds:
   "@automock/adapters.nestjs": true
   "@compodoc/compodoc": set this to true or false
@@ -5,5 +7,6 @@ allowBuilds:
   "@swc/core": true
   bcrypt: true
   msgpackr-extract: true
+
 overrides:
   "fastify": "^5.10.0"
