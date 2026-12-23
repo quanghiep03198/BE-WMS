@@ -22,7 +22,6 @@ import { EventEmitter2 } from '@nestjs/event-emitter'
 import { Throttle } from '@nestjs/throttler'
 import { InjectMetric } from '@willsoto/nestjs-prometheus'
 import { Queue } from 'bullmq'
-import { format } from 'date-fns'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { Gauge } from 'prom-client'
 import { Observable } from 'rxjs'
@@ -215,6 +214,8 @@ export class RFIDController {
 		message: 'common.created'
 	})
 	async postInboundData(@Body(new ZodValidationPipe(readerPostDataValidator)) payload: PostReaderDataDTO) {
+		await this.eventEmitter.emitAsync(UPDATE_LAST_USE_TIME_EVENT, new UpdateLastUseTimeEvent(payload.sn))
+
 		const job = await this.postInboundDataQueue.add('BULK_WRITE_INBOUND_DATA', payload, { lifo: true })
 		const jobCounts = await this.postInboundDataQueue.getJobCounts(
 			'waiting',
@@ -227,11 +228,6 @@ export class RFIDController {
 		for (const [state, value] of Object.entries(jobCounts)) {
 			this.jobsGauge.set({ queue: this.postInboundDataQueue.name, state }, value)
 		}
-
-		this.eventEmitter.emitAsync('rfid.reader.post_data', {
-			deviceSeriesNumber: payload.sn,
-			lastUsageTime: format(new Date(), 'yyyy-MM-dd HH:mm:ss.SSS')
-		})
 
 		return job
 	}
