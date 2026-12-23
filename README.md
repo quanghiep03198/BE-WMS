@@ -191,11 +191,11 @@ pnpm start:dev
 
 The API will now be available at http://localhost:3001.
 
-To run the production build with Bun under PM2, make sure `bun` and `pm2` are on `PATH` for the account running PM2 (including self-hosted deployment runners):
+To run the production build with Bun under PM2, make sure `pm2` are on `PATH` for the account running PM2 (including self-hosted deployment runners):
 
 ```bash
 pnpm build
-pnpm start:pm2
+pm2 start ecosystem.config.cjs
 ```
 
 ### Show documentation for the Application
@@ -204,6 +204,14 @@ To view project code structure with Compodoc, open your terminal and run the bel
 
 ```bash
 pnpm compodoc
+```
+
+### RFID Lab
+
+To test scanning EPC without RFID device, open your terminal and run the below command
+
+```pwsh
+pnpm start:devtools
 ```
 
 ### Running Tests
@@ -222,6 +230,7 @@ If you'd like to contribute to this project, please follow the contribution guid
 
 - **main**: Production-ready code.
 - **develop**: Development branch for the next release.
+- **staging**: Pre-production branch for testing before merging into main.
 - **feat/\***: Developing feature branch
 - **fix/\***: Needed fix branch
 
