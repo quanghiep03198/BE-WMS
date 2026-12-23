@@ -30,7 +30,7 @@ describe('ERP order sync', () => {
 				])
 		}
 		const cache = { get: jest.fn().mockResolvedValue(null), set: jest.fn().mockResolvedValue(undefined) }
-		const task = new OrderTask(dataSource as never, Order as never, {} as never, cache as never, {} as never)
+		const task = new OrderTask(dataSource as never, Order as never, {} as never, cache as never, {})
 
 		await task.handleSyncManufacturingOrder()
 
@@ -61,7 +61,7 @@ describe('ERP order sync', () => {
 				])
 		}
 		const cache = { get: jest.fn().mockResolvedValue(null), set: jest.fn().mockResolvedValue(undefined) }
-		const task = new OrderTask(dataSource as never, {} as never, Order as never, cache as never, {} as never)
+		const task = new OrderTask(dataSource as never, {} as never, Order as never, cache as never, {})
 
 		await task.handleSyncPurchaseOrder()
 

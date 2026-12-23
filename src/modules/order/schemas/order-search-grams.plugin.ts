@@ -83,7 +83,7 @@ export function orderSearchPlugin(schema: Schema, options: { field: 'mo_no' | 'p
 			}
 			if (upsert && identifier === undefined) {
 				if (typeof filter[field] !== 'string') throw new Error(`Upserting an order requires an explicit ${field}`)
-				identifier = filter[field] as string
+				identifier = filter[field]
 			}
 			if (writesGrams && identifier === undefined) throw new Error('Cannot update search n-grams independently')
 			if (identifier !== undefined)
