@@ -7,22 +7,32 @@ import { env, stringToBoolean } from '@common/utils'
 export const LOGGER_CONFIG_TOKEN = Symbol('logger')
 
 export default registerAs(LOGGER_CONFIG_TOKEN, (): Params => ({
-	renameContext: 'WMS-API',
 	forRoutes: [{ path: '/{*path}', method: RequestMethod.ALL }],
 	pinoHttp: {
 		name: 'WMS API',
-		customLevels: {
-			info: 0,
-			debug: 1,
-			trace: 2,
-			warn: 3,
-			error: 4,
-			fatal: 5
-		},
 		autoLogging: {
-			ignore: (req) => req.url.startsWith('/metrics')
+			ignore: (req) => {
+				const url = (req as { originalUrl?: string }).originalUrl ?? req.url ?? ''
+				const shouldSuppressMetricsLog = env<boolean>('ENABLE_PROMETHEUS_METRICS_LOGGER', {
+					fallbackValue: false,
+					serialize: stringToBoolean
+				})
+				const isMetricsEndpoint = url.split('?')[0] === '/metrics'
+				return !shouldSuppressMetricsLog || !isMetricsEndpoint
+			}
 		},
-		useOnlyCustomLevels: true,
+		customLevels: { audit: 35 }, // * Custom log level cho audit logs
+		serializers: {
+			req: (req) => ({
+				method: req.method,
+				path: req.url,
+				parameters: req.params,
+				queries: req.query,
+				headers: req.headers
+			}),
+			res: (res) => ({ statusCode: res.statusCode })
+		},
+		redact: ['req.headers.authorization', 'req.headers.cookie'], // ! Không log thông tin nhạy cảm như authorization và cookie
 		transport: {
 			targets: [
 				{
@@ -61,7 +71,16 @@ export default registerAs(LOGGER_CONFIG_TOKEN, (): Params => ({
 									host: env<string>('GRAFANA_LOKI_URL'),
 									labels: { service_name: 'WMS-API' },
 									batching: true,
-									translateTime: 'SYS:yyyy-mm-dd HH:MM:ss.l'
+									translateTime: 'SYS:yyyy-mm-dd HH:MM:ss.l',
+									levelMap: {
+										10: 'debug',
+										20: 'debug',
+										30: 'info',
+										35: 'info', // audit
+										40: 'warning',
+										50: 'error',
+										60: 'critical'
+									}
 								}
 							}
 						]
