@@ -6,9 +6,15 @@ import mongoose from 'mongoose'
 import { randomUUID } from 'node:crypto'
 
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import {
+	DailyMoInventoryLedger,
+	DailyMoInventoryLedgerSchema
+} from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/daily-mo-inventory-ledger.schema'
+import {
+	DailyPoShippingProgress,
+	DailyPoShippingProgressSchema
+} from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/daily-po-shipping-progress.schema'
 import { InventoryClosureService } from '@modules/inventory/application/services/inventory-closure.service'
-import { DailyMoInventoryLedger, DailyMoInventoryLedgerSchema } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/daily-mo-inventory-ledger.schema'
-import { DailyPoShippingProgress, DailyPoShippingProgressSchema } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/daily-po-shipping-progress.schema'
 import {
 	ClosureLockExpiredException,
 	DuplicatedCheckoutProcessException,
@@ -602,7 +608,12 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			txHost.withTransaction(() => closure.rollbackCheckoutInventoryAudit(previous)),
 			txHost.withTransaction(async () => {
 				const session = txHost.tx
-				await guardInventoryAuditWrites(connection.model(InventoryAuditWriteGuard.name), session, [current], ['MO-8'])
+				await guardInventoryAuditWrites(
+					connection.model(InventoryAuditWriteGuard.name),
+					session,
+					[current],
+					['MO-8']
+				)
 				await audits.collection.updateOne(
 					{ mo_no: 'MO-8', year_month: current },
 					{
@@ -690,7 +701,12 @@ const uri = process.env.INVENTORY_ROLLBACK_TEST_MONGO_URI
 			Array.from({ length: 5 }, () =>
 				txHost.withTransaction(async () => {
 					const session = txHost.tx
-					await guardInventoryAuditWrites(connection.model(InventoryAuditWriteGuard.name), session, [current], [mo])
+					await guardInventoryAuditWrites(
+						connection.model(InventoryAuditWriteGuard.name),
+						session,
+						[current],
+						[mo]
+					)
 					await audits.collection.updateOne(
 						{ mo_no: mo, year_month: current },
 						{

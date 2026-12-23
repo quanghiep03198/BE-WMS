@@ -1,5 +1,6 @@
 import { TransactionHost } from '@nestjs-cls/transactional'
 import { format, subMonths } from 'date-fns'
+import { model } from 'mongoose'
 
 import { DeleteScanningEpcsHandler } from '@modules/finished-goods/application/commands/delete-scanning-epcs/delete-scanning-epcs.handler'
 import { DeleteScanningMoHandler } from '@modules/finished-goods/application/commands/delete-scanning-mo/delete-scanning-mo.handler'
@@ -7,6 +8,7 @@ import { RestoreDeletedEpcsHandler } from '@modules/finished-goods/application/c
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import { InventoryAuditCheckoutPipelineBuilder } from '@modules/inventory/infrastructure/persistence/mongodb/builders/inventory-audit-checkout-pipeline.builder'
 import { InventoryAuditRepository } from '@modules/inventory/infrastructure/persistence/mongodb/repositories/inventory-audit.repository'
+import { MoInventoryAuditSchema } from '@modules/inventory/infrastructure/persistence/mongodb/schemas/inventory-audit.schema'
 import { OrderTask } from '@modules/order/order.task'
 import { FinishedGoodsEpcRepository } from '../finished-goods-epc.repository'
 import { InventoryLedgerRepository } from '../inventory-ledger.repository'
@@ -17,6 +19,64 @@ describe('MO revision during inventory writes', () => {
 	afterEach(() => {
 		jest.restoreAllMocks()
 		jest.useRealTimers()
+	})
+
+	it.each(['05', '05.5'])('writes the audit fluctuation for size %s through Mongoose bulk casting', async (size) => {
+		const Audit = model(`AuditBulkSize${size.replace('.', '_')}`, MoInventoryAuditSchema)
+		const bulkWrite = jest.spyOn(Audit.collection, 'bulkWrite').mockResolvedValue({} as never)
+		const order = {
+			mo_no: 'MO-1',
+			size_ledger: { [size]: { order_qty: 10 } }
+		}
+		const query = { session: jest.fn().mockReturnThis(), read: jest.fn().mockReturnThis(), lean: async () => [order] }
+		const repository = new InventoryAuditRepository(
+			{ tx: {} } as never,
+			Audit as never,
+			{ find: () => query } as never,
+			{ aggregate: async () => [] } as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{} as never,
+			{ bulkWrite: jest.fn() } as never
+		)
+		await repository.updateInventoryAuditFluctuation({
+			mo_no: 'MO-1',
+			size_ledger: { [size]: { stocked_in_qty: 1, total_recall_tx: 0, total_return_tx: 0, shipped_out_qty: 0 } }
+		})
+
+		expect(bulkWrite).toHaveBeenCalledTimes(1)
+		expect(bulkWrite.mock.calls[0][0][0]).toMatchObject({
+			updateOne: { filter: { mo_no: 'MO-1' }, upsert: true }
+		})
+	})
+
+	it.each(['05', '05.5'])('writes exchange audit defaults for size %s through Mongoose casting', async (size) => {
+		const Audit = model(`ExchangeAuditSize${size.replace('.', '_')}`, MoInventoryAuditSchema)
+		const write = jest.spyOn(Audit.collection, 'updateOne').mockResolvedValue({ matchedCount: 1 } as never)
+		const query = { read: jest.fn().mockReturnThis(), session: jest.fn().mockReturnThis(), lean: async () => null }
+		jest.spyOn(Audit, 'findOne').mockReturnValue(query as never)
+		const orders = {
+			find: () => ({
+				read: () => ({
+					session: () => ({
+						lean: async () => [{ mo_no: 'MO-1', size_ledger: { [size]: { order_qty: 10 } } }]
+					})
+				})
+			}),
+			updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 })
+		}
+		const repository = new ManufacturingOrderExchangeLedgerRepository(
+			orders as never,
+			Audit as never,
+			{ bulkWrite: jest.fn() } as never
+		)
+		await repository.reconcile(
+			new Map([['MO-1', new Map([[size, { stockedInQty: 1, shippedOutQty: 0 }]])]]),
+			{} as never
+		)
+		expect(write).toHaveBeenCalledTimes(1)
 	})
 
 	it.each(['EPC', 'MO'] as const)('increments EPC revision when deleting a scanning %s', async (kind) => {
@@ -517,7 +577,11 @@ describe('MO revision during inventory writes', () => {
 			[
 				expect.objectContaining({
 					updateOne: expect.objectContaining({
-						update: expect.objectContaining({ $inc: expect.objectContaining({ revision: 1 }) })
+						update: [
+							expect.objectContaining({
+								$set: expect.objectContaining({ revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] } })
+							})
+						]
 					})
 				})
 			],
@@ -592,7 +656,11 @@ describe('MO revision during inventory writes', () => {
 		)
 		expect(auditUpdate).toHaveBeenCalledWith(
 			expect.anything(),
-			expect.objectContaining({ $inc: expect.objectContaining({ revision: 1 }) }),
+			[
+				expect.objectContaining({
+					$set: expect.objectContaining({ revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] } })
+				})
+			],
 			{ session, upsert: true }
 		)
 	})
@@ -872,10 +940,9 @@ describe('MO revision during inventory writes', () => {
 			size_ledger: { '05.5': { stocked_in_qty: 1, total_recall_tx: 0, total_return_tx: 0, shipped_out_qty: 0 } }
 		})
 
-		await repository.commitInventoryLedgerOnStockIn(
-			'tx',
-			[{ getAssemblyLine: () => 'line', getStorageLocation: () => 'location' }] as never
-		)
+		await repository.commitInventoryLedgerOnStockIn('tx', [
+			{ getAssemblyLine: () => 'line', getStorageLocation: () => 'location' }
+		] as never)
 
 		expect(JSON.stringify(orderUpdate.mock.calls[0][0])).toContain('"$getField"')
 		expect(JSON.stringify(orderUpdate.mock.calls[0][0])).toContain('"05.5"')

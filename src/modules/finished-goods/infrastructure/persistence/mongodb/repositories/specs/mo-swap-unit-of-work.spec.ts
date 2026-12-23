@@ -1,9 +1,10 @@
 import { Propagation, TransactionHost } from '@nestjs-cls/transactional'
-import { mongo } from 'mongoose'
+import { model, mongo } from 'mongoose'
 
 import { MoSwapConcurrencyException } from '@modules/finished-goods/application/ports/mo-swap-unit-of-work.port'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import type { MoSwapPlan } from '@modules/finished-goods/domain/models/mo-swap-plan'
+import { MoInventoryAuditSchema } from '@modules/inventory/infrastructure/persistence/mongodb/schemas/inventory-audit.schema'
 import { MoSwapUnitOfWorkRepository } from '../mo-swap-unit-of-work.repository'
 
 describe('MO swap unit of work', () => {
@@ -204,6 +205,35 @@ describe('MO swap unit of work', () => {
 			{ $set: {}, $inc: { revision: 1, 'size_ledger.8.stocked_in_qty': 1, 'size_ledger.8.shipped_out_qty': 1 } },
 			{ session }
 		)
+	})
+
+	it.each(['05', '05.5'])('writes missing audit defaults for size %s through Mongoose casting', async (size) => {
+		const { repository, audit } = setup()
+		const Audit = model(`SwapAuditSize${size.replace('.', '_')}`, MoInventoryAuditSchema)
+		const write = jest.spyOn(Audit.collection, 'updateOne').mockResolvedValue({ matchedCount: 1 } as never)
+		audit.updateOne.mockImplementation((filter, update, options) => Audit.updateOne(filter, update, options).exec())
+		const changed: MoSwapPlan = {
+			...plan,
+			audit: [
+				{
+					mo_no: 'TARGET',
+					year_month: '2026-01',
+					revision: 1,
+					defaults: [
+						{
+							size_numcode: size,
+							order_qty: 10,
+							beginning_inventory_qty: 0,
+							supplemental_stocked_in_qty: 0,
+							supplemental_shipped_out_qty: 0
+						}
+					],
+					ledger: []
+				}
+			]
+		}
+		await repository.commit(changed, intent)
+		expect(write).toHaveBeenCalledTimes(1)
 	})
 
 	it('classifies a concurrent match insertion as a concurrency conflict', async () => {

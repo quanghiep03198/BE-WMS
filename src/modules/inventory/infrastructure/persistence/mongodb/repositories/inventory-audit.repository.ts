@@ -403,22 +403,6 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 
 			if (!moInventoryFluctuation) return acc
 
-			const setOnInsertExpression = Object.entries(moInventoryFluctuation.size_ledger).reduce<
-				Record<string, number | string>
-			>((acc, [size, fluctuation]) => {
-				return {
-					...acc,
-					[`size_ledger.${size}.order_qty`]: fluctuation.order_qty ?? 0,
-					[`size_ledger.${size}.beginning_inventory_qty`]: 0,
-					...(!Object.hasOwn(curr.size_ledger, size) && {
-						[`size_ledger.${size}.stocked_in_qty`]: 0,
-						[`size_ledger.${size}.shipped_out_qty`]: 0
-					}),
-					[`size_ledger.${size}.supplemental_stocked_in_qty`]: 0,
-					[`size_ledger.${size}.supplemental_shipped_out_qty`]: 0
-				}
-			}, {})
-
 			const incrementExpression = Object.entries(curr.size_ledger).reduce((acc, [size, fluctuation]) => {
 				return {
 					...acc,
@@ -430,63 +414,36 @@ export class InventoryAuditRepository implements IInventoryAuditRepository, IInv
 				}
 			}, {})
 
-			if (
-				[...Object.keys(moInventoryFluctuation.size_ledger), ...Object.keys(curr.size_ledger)].some((size) =>
-					size.includes('.')
-				)
-			) {
-				const initialLedger = Object.fromEntries(
-					Object.entries(moInventoryFluctuation.size_ledger).map(([size, value]) => [
-						size,
-						{
-							order_qty: value.order_qty ?? 0,
-							beginning_inventory_qty: 0,
-							...(!Object.hasOwn(curr.size_ledger, size) && { stocked_in_qty: 0, shipped_out_qty: 0 }),
-							supplemental_stocked_in_qty: 0,
-							supplemental_shipped_out_qty: 0
-						}
-					])
-				)
-				const isInsert = { $eq: [{ $type: '$_id' }, 'missing'] }
-				const operator = {
-					updateOne: {
-						filter: { mo_no: curr.mo_no, year_month: yearMonth },
-						update: [
-							{
-								$set: {
-									inventory_closure_status: { $cond: [isInsert, 'pending', '$inventory_closure_status'] },
-									storage_locations: {
-										$literal: storageLocations.find(({ mo_no }) => mo_no === curr.mo_no)?.storage_locations ?? []
-									},
-									size_ledger: incrementSizeLedger(incrementExpression, {
-										$cond: [isInsert, { $literal: initialLedger }, { $ifNull: ['$size_ledger', {}] }]
-									}),
-									revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
-								}
-							}
-						],
-						upsert: true
+			const initialLedger = Object.fromEntries(
+				Object.entries(moInventoryFluctuation.size_ledger).map(([size, value]) => [
+					size,
+					{
+						order_qty: value.order_qty ?? 0,
+						beginning_inventory_qty: 0,
+						...(!Object.hasOwn(curr.size_ledger, size) && { stocked_in_qty: 0, shipped_out_qty: 0 }),
+						supplemental_stocked_in_qty: 0,
+						supplemental_shipped_out_qty: 0
 					}
-				} satisfies AnyBulkWriteOperation<MoInventoryAuditDocument>
-				return [...acc, operator]
-			}
-
+				])
+			)
+			const isInsert = { $eq: [{ $type: '$_id' }, 'missing'] }
 			const bulkWriteOperator = {
 				updateOne: {
 					filter: { mo_no: curr.mo_no, year_month: yearMonth },
-					update: {
-						$setOnInsert: {
-							mo_no: curr.mo_no,
-							year_month: yearMonth,
-							inventory_closure_status: 'pending',
-							...setOnInsertExpression
-						},
-						$set: {
-							storage_locations:
-								storageLocations.find(({ mo_no }) => mo_no === curr.mo_no)?.storage_locations ?? []
-						},
-						$inc: { ...incrementExpression, revision: 1 }
-					},
+					update: [
+						{
+							$set: {
+								inventory_closure_status: { $cond: [isInsert, 'pending', '$inventory_closure_status'] },
+								storage_locations: {
+									$literal: storageLocations.find(({ mo_no }) => mo_no === curr.mo_no)?.storage_locations ?? []
+								},
+								size_ledger: incrementSizeLedger(incrementExpression, {
+									$cond: [isInsert, { $literal: initialLedger }, { $ifNull: ['$size_ledger', {}] }]
+								}),
+								revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
+							}
+						}
+					],
 					upsert: true
 				}
 			} satisfies AnyBulkWriteOperation<MoInventoryAuditDocument>

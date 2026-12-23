@@ -163,11 +163,7 @@ export class MoSwapUnitOfWorkRepository implements IMoSwapUnitOfWork {
 		if (!plan.orders.some(({ mo_no }) => mo_no === plan.target_mo))
 			throw new Error('MO swap plan is missing the target order')
 		const ledgerSizes = [...plan.ledger, ...plan.audit.flatMap(({ defaults, ledger }) => [...defaults, ...ledger])]
-		if (
-			ledgerSizes.some(
-				({ size_numcode }) => !size_numcode || size_numcode.startsWith('$')
-			)
-		)
+		if (ledgerSizes.some(({ size_numcode }) => !size_numcode || size_numcode.startsWith('$')))
 			throw new Error('Invalid MO swap ledger size')
 
 		try {
@@ -326,8 +322,9 @@ export class MoSwapUnitOfWorkRepository implements IMoSwapUnitOfWork {
 		}
 
 		let ledger: string | Record<string, unknown> = '$size_ledger'
-		const literalSizes = [...change.defaults, ...change.ledger].some(({ size_numcode }) => size_numcode.includes('.'))
-		if (literalSizes) {
+		const usePipeline =
+			change.defaults.length > 0 || change.ledger.some(({ size_numcode }) => size_numcode.includes('.'))
+		if (usePipeline) {
 			for (const { size_numcode, ...values } of change.defaults)
 				ledger = setLiteralField(ledger, size_numcode, (previous) => ({
 					$mergeObjects: [{ $ifNull: [previous, {}] }, { $literal: values }]
@@ -339,7 +336,7 @@ export class MoSwapUnitOfWorkRepository implements IMoSwapUnitOfWork {
 		}
 		const result = await this.audit.updateOne(
 			{ mo_no: change.mo_no, year_month: change.year_month, ...this.revisionFilter(change.revision) },
-			literalSizes
+			usePipeline
 				? [{ $set: { size_ledger: ledger, revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] } } }]
 				: { $set: defaults, $inc: increments },
 			{ session }

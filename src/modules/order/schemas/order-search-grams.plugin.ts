@@ -86,7 +86,8 @@ export function orderSearchPlugin(schema: Schema, options: { field: 'mo_no' | 'p
 				identifier = filter[field] as string
 			}
 			if (writesGrams && identifier === undefined) throw new Error('Cannot update search n-grams independently')
-			if (identifier !== undefined) update.push({ $set: { search_ngrams: { $literal: orderSearchGrams(identifier) } } })
+			if (identifier !== undefined)
+				update.push({ $set: { search_ngrams: { $literal: orderSearchGrams(identifier) } } })
 			return update
 		}
 		const changes = update as Record<string, unknown>

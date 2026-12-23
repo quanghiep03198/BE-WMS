@@ -87,52 +87,34 @@ export class ManufacturingOrderExchangeLedgerRepository {
 				.read('primary')
 				.session(session)
 				.lean()
-			const defaults: Record<string, number> = {}
+			let auditLedger: string | Record<string, unknown> = '$size_ledger'
 			for (const [size, ledger] of Object.entries(order.size_ledger)) {
 				if (audit && Object.hasOwn(audit.size_ledger, size)) continue
-				defaults[`size_ledger.${size}.order_qty`] = ledger.order_qty
-				defaults[`size_ledger.${size}.beginning_inventory_qty`] = 0
-				if (!sizes.has(size)) defaults[`size_ledger.${size}.stocked_in_qty`] = 0
-				if ((sizes.get(size)?.shippedOutQty ?? 0) === 0) defaults[`size_ledger.${size}.shipped_out_qty`] = 0
-				defaults[`size_ledger.${size}.supplemental_stocked_in_qty`] = 0
-				defaults[`size_ledger.${size}.supplemental_shipped_out_qty`] = 0
-			}
-			let auditLedger: string | Record<string, unknown> = '$size_ledger'
-			if (literalSizes) {
-				for (const [size, ledger] of Object.entries(order.size_ledger)) {
-					if (audit && Object.hasOwn(audit.size_ledger, size)) continue
-					const initial = {
-						order_qty: ledger.order_qty,
-						beginning_inventory_qty: 0,
-						...(!sizes.has(size) && { stocked_in_qty: 0 }),
-						...((sizes.get(size)?.shippedOutQty ?? 0) === 0 && { shipped_out_qty: 0 }),
-						supplemental_stocked_in_qty: 0,
-						supplemental_shipped_out_qty: 0
-					}
-					auditLedger = setLiteralField(auditLedger, size, (previous) => ({
-						$mergeObjects: [{ $ifNull: [previous, {}] }, { $literal: initial }]
-					}))
+				const initial = {
+					order_qty: ledger.order_qty,
+					beginning_inventory_qty: 0,
+					...(!sizes.has(size) && { stocked_in_qty: 0 }),
+					...((sizes.get(size)?.shippedOutQty ?? 0) === 0 && { shipped_out_qty: 0 }),
+					supplemental_stocked_in_qty: 0,
+					supplemental_shipped_out_qty: 0
 				}
+				auditLedger = setLiteralField(auditLedger, size, (previous) => ({
+					$mergeObjects: [{ $ifNull: [previous, {}] }, { $literal: initial }]
+				}))
 			}
 			await this.moInventoryAuditModel.updateOne(
 				{ mo_no: mo, year_month: yearMonth },
-				literalSizes
-					? [
-							{
-								$set: {
-									size_ledger: incrementSizeLedger(increments, auditLedger),
-									inventory_closure_status: {
-										$cond: [{ $eq: [{ $type: '$_id' }, 'missing'] }, 'pending', '$inventory_closure_status']
-									},
-									revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
-								}
-							}
-						]
-					: {
-							$setOnInsert: { mo_no: mo, year_month: yearMonth, inventory_closure_status: 'pending' },
-							$set: defaults,
-							$inc: { ...increments, revision: 1 }
-						},
+				[
+					{
+						$set: {
+							size_ledger: incrementSizeLedger(increments, auditLedger),
+							inventory_closure_status: {
+								$cond: [{ $eq: [{ $type: '$_id' }, 'missing'] }, 'pending', '$inventory_closure_status']
+							},
+							revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
+						}
+					}
+				],
 				{ session, upsert: true }
 			)
 		}

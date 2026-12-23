@@ -17,7 +17,6 @@ import {
 	MoInventoryAudit,
 	MoInventoryAuditSchema
 } from '@modules/inventory/infrastructure/persistence/mongodb/schemas/inventory-audit.schema'
-import { ManufacturingOrder, ManufacturingOrderSchema } from '@modules/order/schemas/manufacturing-order.schema'
 import {
 	InventoryAuditControl,
 	InventoryAuditControlSchema,
@@ -28,6 +27,7 @@ import {
 	InventoryAuditWriteGuard,
 	InventoryAuditWriteGuardSchema
 } from '@modules/inventory/infrastructure/persistence/mongodb/schemas/inventory-closure.schema'
+import { ManufacturingOrder, ManufacturingOrderSchema } from '@modules/order/schemas/manufacturing-order.schema'
 import { assertInventoryTestMongoUri } from './inventory-test-mongo-safety'
 
 const uri = 'mongodb://127.0.0.1:27017/data_warehouse_test?directConnection=true'
@@ -353,7 +353,15 @@ describe('inventory audit model integration', () => {
 			await repository.persistCheckout(
 				marker,
 				nextMonth,
-				[{ mo_no: marker, year_month: nextMonth, inventory_closure_status: 'pending', size_ledger: {}, test_marker: marker }],
+				[
+					{
+						mo_no: marker,
+						year_month: nextMonth,
+						inventory_closure_status: 'pending',
+						size_ledger: {},
+						test_marker: marker
+					}
+				],
 				false
 			)
 			expect(await audits.countDocuments({ test_marker: marker })).toBe(0)

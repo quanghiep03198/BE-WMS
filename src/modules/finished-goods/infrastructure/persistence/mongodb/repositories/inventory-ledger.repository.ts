@@ -90,8 +90,7 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 		return Array.from(sizes, (size) => {
 			const sizePath = `size_ledger.${size}` as const
 			const sizeValue = size.includes('.') ? getLiteralField('$size_ledger', size) : null
-			const fieldValue = (field: string) =>
-				sizeValue ? getLiteralField(sizeValue, field) : `$${sizePath}.${field}`
+			const fieldValue = (field: string) => (sizeValue ? getLiteralField(sizeValue, field) : `$${sizePath}.${field}`)
 			const after = (field: 'stocked_in_qty' | 'total_return_tx' | 'total_recall_tx' | 'shipped_out_qty') => {
 				const path = `${sizePath}.${field}` as const
 				return { $add: [{ $ifNull: [fieldValue(field), 0] }, delta[path] ?? 0] }
@@ -109,7 +108,6 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 					{ $lte: [effectiveInbound, orderQty] }
 				]
 			}
-
 		})
 	}
 
@@ -199,7 +197,14 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 		const inventoryUpdate = await this.manufacturingOrderModel.updateOne(
 			this.createManufacturingOrderGuardFilter(pendingInventoryFluctuation, incrementExpression),
 			this.hasLiteralSize(incrementExpression)
-				? [{ $set: { size_ledger: incrementSizeLedger(incrementExpression), revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] } } }]
+				? [
+						{
+							$set: {
+								size_ledger: incrementSizeLedger(incrementExpression),
+								revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
+							}
+						}
+					]
 				: { $inc: { ...incrementExpression, revision: 1 } },
 			{ session: this.txHost.tx }
 		)
@@ -221,7 +226,14 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 		await this.dailyMoInventoryLedgerModel.updateOne(
 			{ date, mo_no: pendingInventoryFluctuation.mo_no },
 			this.hasLiteralSize(dailyIncrements)
-				? [{ $set: { size_ledger: incrementSizeLedger(dailyIncrements), [`transaction_history.${transactionId}`]: { $literal: transaction } } }]
+				? [
+						{
+							$set: {
+								size_ledger: incrementSizeLedger(dailyIncrements),
+								[`transaction_history.${transactionId}`]: { $literal: transaction }
+							}
+						}
+					]
 				: {
 						$setOnInsert: { mo_no: pendingInventoryFluctuation.mo_no, date },
 						$inc: dailyIncrements,
@@ -437,9 +449,7 @@ export class InventoryLedgerRepository implements IInventoryLedgerRepository {
 	): Array<Record<string, unknown>> {
 		return Object.entries(decrementExpression).map(([path, decrement]) => {
 			const { size, field } = parseSizeLedgerPath(path)
-			const value = size.includes('.')
-				? getLiteralField(getLiteralField('$size_ledger', size), field)
-				: `$${path}`
+			const value = size.includes('.') ? getLiteralField(getLiteralField('$size_ledger', size), field) : `$${path}`
 			return { $gte: [{ $ifNull: [value, 0] }, -Number(decrement)] }
 		})
 	}
