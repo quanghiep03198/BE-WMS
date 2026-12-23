@@ -1,4 +1,22 @@
 {
+	"__inputs": [
+		{
+			"name": "DS_PROMETHEUS",
+			"label": "Prometheus",
+			"description": "",
+			"type": "datasource",
+			"pluginId": "prometheus",
+			"pluginName": "Prometheus"
+		},
+		{
+			"name": "DS_LOKI",
+			"label": "Loki",
+			"description": "",
+			"type": "datasource",
+			"pluginId": "loki",
+			"pluginName": "Loki"
+		}
+	],
 	"annotations": {
 		"list": [
 			{
@@ -15,11 +33,10 @@
 			}
 		]
 	},
-	"description": "Backend WMS dashboard: Node.js process metrics on top, BullMQ queue metrics (bullmq_jobs_gauge / bullmq_jobs_total) below.",
 	"editable": true,
 	"fiscalYearStartMonth": 0,
 	"graphTooltip": 0,
-	"id": 4,
+	"id": null,
 	"links": [],
 	"panels": [
 		{
@@ -38,7 +55,7 @@
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
 			"fieldConfig": {
 				"defaults": {
@@ -116,12 +133,11 @@
 					"sort": "none"
 				}
 			},
-			"pluginVersion": "11.5.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"expr": "irate(process_cpu_user_seconds_total{instance=~\"$instance\"}[2m]) * 100",
 					"format": "time_series",
@@ -132,7 +148,7 @@
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"expr": "irate(process_cpu_system_seconds_total{instance=~\"$instance\"}[2m]) * 100",
 					"format": "time_series",
@@ -142,12 +158,13 @@
 				}
 			],
 			"title": "Process CPU Usage",
-			"type": "timeseries"
+			"type": "timeseries",
+			"pluginVersion": "11.5.1"
 		},
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
 			"fieldConfig": {
 				"defaults": {
@@ -225,12 +242,11 @@
 					"sort": "none"
 				}
 			},
-			"pluginVersion": "11.5.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"expr": "nodejs_eventloop_lag_seconds{instance=~\"$instance\"}",
 					"format": "time_series",
@@ -240,12 +256,13 @@
 				}
 			],
 			"title": "Event Loop Lag",
-			"type": "timeseries"
+			"type": "timeseries",
+			"pluginVersion": "11.5.1"
 		},
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
 			"fieldConfig": {
 				"defaults": {
@@ -284,7 +301,6 @@
 				"y": 1
 			},
 			"id": 3,
-			"maxDataPoints": 100,
 			"options": {
 				"colorMode": "none",
 				"graphMode": "none",
@@ -300,29 +316,30 @@
 				"textMode": "name",
 				"wideLayout": true
 			},
-			"pluginVersion": "11.5.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"expr": "sum(nodejs_version_info{instance=~\"$instance\"}) by (version)",
 					"format": "time_series",
-					"instant": false,
-					"interval": "",
 					"intervalFactor": 1,
 					"legendFormat": "{{version}}",
-					"refId": "A"
+					"refId": "A",
+					"instant": false,
+					"interval": ""
 				}
 			],
 			"title": "Node.js Version",
-			"type": "stat"
+			"type": "stat",
+			"maxDataPoints": 100,
+			"pluginVersion": "11.5.1"
 		},
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
 			"fieldConfig": {
 				"defaults": {
@@ -365,7 +382,6 @@
 				"y": 4
 			},
 			"id": 4,
-			"maxDataPoints": 100,
 			"options": {
 				"colorMode": "none",
 				"graphMode": "area",
@@ -381,12 +397,11 @@
 				"textMode": "auto",
 				"wideLayout": true
 			},
-			"pluginVersion": "11.5.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"expr": "sum(changes(process_start_time_seconds{instance=~\"$instance\"}[1m]))",
 					"format": "time_series",
@@ -396,12 +411,14 @@
 				}
 			],
 			"title": "Process Restart Times",
-			"type": "stat"
+			"type": "stat",
+			"maxDataPoints": 100,
+			"pluginVersion": "11.5.1"
 		},
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
 			"fieldConfig": {
 				"defaults": {
@@ -479,12 +496,11 @@
 					"sort": "none"
 				}
 			},
-			"pluginVersion": "11.5.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"expr": "process_resident_memory_bytes{instance=~\"$instance\"}",
 					"format": "time_series",
@@ -495,7 +511,7 @@
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"expr": "nodejs_heap_size_total_bytes{instance=~\"$instance\"}",
 					"format": "time_series",
@@ -506,7 +522,7 @@
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"expr": "nodejs_heap_size_used_bytes{instance=~\"$instance\"}",
 					"format": "time_series",
@@ -517,7 +533,7 @@
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"expr": "nodejs_external_memory_bytes{instance=~\"$instance\"}",
 					"format": "time_series",
@@ -527,12 +543,13 @@
 				}
 			],
 			"title": "Process Memory Usage",
-			"type": "timeseries"
+			"type": "timeseries",
+			"pluginVersion": "11.5.1"
 		},
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
 			"fieldConfig": {
 				"defaults": {
@@ -610,12 +627,11 @@
 					"sort": "none"
 				}
 			},
-			"pluginVersion": "11.5.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"expr": "nodejs_active_handles_total{instance=~\"$instance\"}",
 					"format": "time_series",
@@ -626,7 +642,7 @@
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"expr": "nodejs_active_requests_total{instance=~\"$instance\"}",
 					"format": "time_series",
@@ -636,7 +652,8 @@
 				}
 			],
 			"title": "Active Handlers/Requests Total",
-			"type": "timeseries"
+			"type": "timeseries",
+			"pluginVersion": "11.5.1"
 		},
 		{
 			"collapsed": false,
@@ -654,9 +671,8 @@
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
-			"description": "Current backlog across the selected queues. Backlog includes waiting, active, delayed, prioritized, and waiting-children jobs.",
 			"fieldConfig": {
 				"defaults": {
 					"color": {
@@ -668,7 +684,7 @@
 						"steps": [
 							{
 								"color": "green",
-								"value": 0
+								"value": null
 							},
 							{
 								"color": "orange",
@@ -706,12 +722,11 @@
 				"textMode": "auto",
 				"wideLayout": true
 			},
-			"pluginVersion": "12.4.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "sum(bullmq_jobs_gauge{queue=~\"$queue\",state=~\"waiting|active|delayed|prioritized|waiting-children\"})",
@@ -722,14 +737,15 @@
 				}
 			],
 			"title": "Total Backlog",
-			"type": "stat"
+			"type": "stat",
+			"description": "Current backlog across the selected queues. Backlog includes waiting, active, delayed, prioritized, and waiting-children jobs.",
+			"pluginVersion": "11.5.1"
 		},
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
-			"description": "Jobs currently being processed.",
 			"fieldConfig": {
 				"defaults": {
 					"color": {
@@ -742,7 +758,7 @@
 						"steps": [
 							{
 								"color": "blue",
-								"value": 0
+								"value": null
 							}
 						]
 					},
@@ -772,12 +788,11 @@
 				"textMode": "auto",
 				"wideLayout": true
 			},
-			"pluginVersion": "12.4.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "sum(bullmq_jobs_gauge{queue=~\"$queue\",state=\"active\"})",
@@ -788,14 +803,15 @@
 				}
 			],
 			"title": "Active Jobs",
-			"type": "stat"
+			"type": "stat",
+			"description": "Jobs currently being processed.",
+			"pluginVersion": "11.5.1"
 		},
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
-			"description": "Delayed and prioritized jobs waiting for their turn to run.",
 			"fieldConfig": {
 				"defaults": {
 					"color": {
@@ -807,7 +823,7 @@
 						"steps": [
 							{
 								"color": "green",
-								"value": 0
+								"value": null
 							},
 							{
 								"color": "orange",
@@ -845,12 +861,11 @@
 				"textMode": "auto",
 				"wideLayout": true
 			},
-			"pluginVersion": "12.4.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "sum(bullmq_jobs_gauge{queue=~\"$queue\",state=~\"delayed|prioritized\"})",
@@ -861,14 +876,15 @@
 				}
 			],
 			"title": "Delayed / Prioritized",
-			"type": "stat"
+			"type": "stat",
+			"description": "Delayed and prioritized jobs waiting for their turn to run.",
+			"pluginVersion": "11.5.1"
 		},
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
-			"description": "Current failed jobs that remain in the failed set.",
 			"fieldConfig": {
 				"defaults": {
 					"color": {
@@ -880,7 +896,7 @@
 						"steps": [
 							{
 								"color": "green",
-								"value": 0
+								"value": null
 							},
 							{
 								"color": "red",
@@ -914,12 +930,11 @@
 				"textMode": "auto",
 				"wideLayout": true
 			},
-			"pluginVersion": "12.4.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "sum(bullmq_jobs_gauge{queue=~\"$queue\",state=\"failed\"})",
@@ -930,14 +945,15 @@
 				}
 			],
 			"title": "Failed Jobs",
-			"type": "stat"
+			"type": "stat",
+			"description": "Current failed jobs that remain in the failed set.",
+			"pluginVersion": "11.5.1"
 		},
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
-			"description": "Jobs completed during the latest BullMQ one-minute bucket.",
 			"fieldConfig": {
 				"defaults": {
 					"color": {
@@ -950,7 +966,7 @@
 						"steps": [
 							{
 								"color": "green",
-								"value": 0
+								"value": null
 							}
 						]
 					},
@@ -980,12 +996,11 @@
 				"textMode": "auto",
 				"wideLayout": true
 			},
-			"pluginVersion": "12.4.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "sum(increase(bullmq_jobs_total{queue=~\"$queue\",status=\"completed\"}[1m]))",
@@ -996,29 +1011,27 @@
 				}
 			],
 			"title": "Completed Last Minute",
-			"type": "stat"
+			"type": "stat",
+			"description": "Jobs completed during the latest BullMQ one-minute bucket.",
+			"pluginVersion": "11.5.1"
 		},
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
-			"description": "Share of failed jobs over the last five minutes.",
 			"fieldConfig": {
 				"defaults": {
 					"color": {
 						"mode": "thresholds"
 					},
-					"decimals": 1,
 					"mappings": [],
-					"max": 100,
-					"min": 0,
 					"thresholds": {
 						"mode": "absolute",
 						"steps": [
 							{
 								"color": "green",
-								"value": 0
+								"value": null
 							},
 							{
 								"color": "orange",
@@ -1030,7 +1043,10 @@
 							}
 						]
 					},
-					"unit": "percent"
+					"unit": "none",
+					"decimals": 1,
+					"max": 100,
+					"min": 0
 				},
 				"overrides": []
 			},
@@ -1056,12 +1072,11 @@
 				"textMode": "auto",
 				"wideLayout": true
 			},
-			"pluginVersion": "12.4.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "100 * sum(increase(bullmq_jobs_total{queue=~\"$queue\",status=\"failed\"}[5m])) / clamp_min(sum(increase(bullmq_jobs_total{queue=~\"$queue\",status=\"completed\"}[5m])) + sum(increase(bullmq_jobs_total{queue=~\"$queue\",status=\"failed\"}[5m])), 1)",
@@ -1072,14 +1087,15 @@
 				}
 			],
 			"title": "5m Failure Rate",
-			"type": "stat"
+			"type": "stat",
+			"description": "Share of failed jobs over the last five minutes.",
+			"pluginVersion": "11.5.1"
 		},
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
-			"description": "Backlog state composition over time for the selected queues.",
 			"fieldConfig": {
 				"defaults": {
 					"color": {
@@ -1109,7 +1125,6 @@
 							"type": "linear"
 						},
 						"showPoints": "never",
-						"showValues": false,
 						"spanNulls": false,
 						"stacking": {
 							"group": "A",
@@ -1125,7 +1140,7 @@
 						"steps": [
 							{
 								"color": "green",
-								"value": 0
+								"value": null
 							}
 						]
 					},
@@ -1199,29 +1214,30 @@
 					"sort": "desc"
 				}
 			},
-			"pluginVersion": "12.4.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "sum by (state) (bullmq_jobs_gauge{queue=~\"$queue\",state=~\"waiting|active|delayed|prioritized|waiting-children\"})",
+					"instant": false,
 					"legendFormat": "{{state}}",
 					"range": true,
 					"refId": "A"
 				}
 			],
 			"title": "Backlog By State",
-			"type": "timeseries"
+			"type": "timeseries",
+			"description": "Backlog state composition over time for the selected queues.",
+			"pluginVersion": "11.5.1"
 		},
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
-			"description": "Completed and failed jobs per minute, derived from BullMQ history.",
 			"fieldConfig": {
 				"defaults": {
 					"color": {
@@ -1251,7 +1267,6 @@
 							"type": "linear"
 						},
 						"showPoints": "never",
-						"showValues": false,
 						"spanNulls": false,
 						"stacking": {
 							"group": "A",
@@ -1267,7 +1282,7 @@
 						"steps": [
 							{
 								"color": "green",
-								"value": 0
+								"value": null
 							}
 						]
 					},
@@ -1326,15 +1341,15 @@
 					"sort": "desc"
 				}
 			},
-			"pluginVersion": "12.4.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "sum(rate(bullmq_jobs_total{queue=~\"$queue\",status=\"completed\"}[5m])) * 60",
+					"instant": false,
 					"legendFormat": "Completed",
 					"range": true,
 					"refId": "A"
@@ -1342,24 +1357,26 @@
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "sum(rate(bullmq_jobs_total{queue=~\"$queue\",status=\"failed\"}[5m])) * 60",
+					"instant": false,
 					"legendFormat": "Failed",
 					"range": true,
 					"refId": "B"
 				}
 			],
 			"title": "Throughput",
-			"type": "timeseries"
+			"type": "timeseries",
+			"description": "Completed and failed jobs per minute, derived from BullMQ history.",
+			"pluginVersion": "11.5.1"
 		},
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
-			"description": "Failure share over time for the selected queues.",
 			"fieldConfig": {
 				"defaults": {
 					"color": {
@@ -1390,7 +1407,6 @@
 							"type": "linear"
 						},
 						"showPoints": "never",
-						"showValues": false,
 						"spanNulls": false,
 						"stacking": {
 							"group": "A",
@@ -1407,7 +1423,7 @@
 						"steps": [
 							{
 								"color": "green",
-								"value": 0
+								"value": null
 							},
 							{
 								"color": "orange",
@@ -1443,29 +1459,30 @@
 					"sort": "none"
 				}
 			},
-			"pluginVersion": "12.4.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "100 * sum(rate(bullmq_jobs_total{queue=~\"$queue\",status=\"failed\"}[5m])) / clamp_min(sum(rate(bullmq_jobs_total{queue=~\"$queue\",status=\"completed\"}[5m])) + sum(rate(bullmq_jobs_total{queue=~\"$queue\",status=\"failed\"}[5m])), 0.000001)",
+					"instant": false,
 					"legendFormat": "Failure %",
 					"range": true,
 					"refId": "A"
 				}
 			],
 			"title": "Failure Ratio",
-			"type": "timeseries"
+			"type": "timeseries",
+			"description": "Failure share over time for the selected queues.",
+			"pluginVersion": "11.5.1"
 		},
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
-			"description": "Current distribution of queue states across the selection.",
 			"fieldConfig": {
 				"defaults": {
 					"color": {
@@ -1587,12 +1604,11 @@
 					"sort": "none"
 				}
 			},
-			"pluginVersion": "12.4.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "sum by (state) (bullmq_jobs_gauge{queue=~\"$queue\"})",
@@ -1603,14 +1619,15 @@
 				}
 			],
 			"title": "Current State Mix",
-			"type": "piechart"
+			"type": "piechart",
+			"description": "Current distribution of queue states across the selection.",
+			"pluginVersion": "11.6.0"
 		},
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
-			"description": "Queues with the largest current backlog.",
 			"fieldConfig": {
 				"defaults": {
 					"color": {
@@ -1643,8 +1660,7 @@
 						"mode": "absolute",
 						"steps": [
 							{
-								"color": "blue",
-								"value": 0
+								"color": "blue"
 							}
 						]
 					},
@@ -1682,23 +1698,25 @@
 				"xTickLabelRotation": 0,
 				"xTickLabelSpacing": 0
 			},
-			"pluginVersion": "12.4.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "topk(10, sum by (queue) (bullmq_jobs_gauge{queue=~\"$queue\",state=~\"waiting|active|delayed|prioritized|waiting-children\"}))",
-					"format": "table",
 					"instant": true,
 					"legendFormat": "",
 					"range": false,
-					"refId": "A"
+					"refId": "A",
+					"format": "table"
 				}
 			],
 			"title": "Top Queues By Backlog",
+			"type": "barchart",
+			"description": "Queues with the largest current backlog.",
+			"pluginVersion": "11.6.0",
 			"transformations": [
 				{
 					"id": "organize",
@@ -1711,15 +1729,13 @@
 						}
 					}
 				}
-			],
-			"type": "barchart"
+			]
 		},
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
-			"description": "Queues with the most failed jobs still present.",
 			"fieldConfig": {
 				"defaults": {
 					"color": {
@@ -1752,8 +1768,7 @@
 						"mode": "absolute",
 						"steps": [
 							{
-								"color": "red",
-								"value": 0
+								"color": "red"
 							}
 						]
 					},
@@ -1791,23 +1806,25 @@
 				"xTickLabelRotation": 0,
 				"xTickLabelSpacing": 0
 			},
-			"pluginVersion": "12.4.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "topk(10, sum by (queue) (bullmq_jobs_gauge{queue=~\"$queue\",state=\"failed\"}))",
-					"format": "table",
 					"instant": true,
 					"legendFormat": "",
 					"range": false,
-					"refId": "A"
+					"refId": "A",
+					"format": "table"
 				}
 			],
 			"title": "Top Queues By Failed Jobs",
+			"type": "barchart",
+			"description": "Queues with the most failed jobs still present.",
+			"pluginVersion": "11.6.0",
 			"transformations": [
 				{
 					"id": "organize",
@@ -1820,15 +1837,13 @@
 						}
 					}
 				}
-			],
-			"type": "barchart"
+			]
 		},
 		{
 			"datasource": {
 				"type": "prometheus",
-				"uid": "{{dataSourceId}}"
+				"uid": "${DS_PROMETHEUS}"
 			},
-			"description": "Per-queue queue depth and one-hour throughput summary.",
 			"fieldConfig": {
 				"defaults": {
 					"color": {
@@ -1839,9 +1854,6 @@
 						"cellOptions": {
 							"type": "auto"
 						},
-						"footer": {
-							"reducers": []
-						},
 						"inspect": false
 					},
 					"mappings": [],
@@ -1849,8 +1861,7 @@
 						"mode": "absolute",
 						"steps": [
 							{
-								"color": "green",
-								"value": 0
+								"color": "green"
 							}
 						]
 					},
@@ -1884,6 +1895,12 @@
 			"id": 19,
 			"options": {
 				"cellHeight": "sm",
+				"footer": {
+					"countRows": false,
+					"fields": "",
+					"reducer": ["sum"],
+					"show": false
+				},
 				"showHeader": true,
 				"sortBy": [
 					{
@@ -1892,101 +1909,103 @@
 					}
 				]
 			},
-			"pluginVersion": "12.4.1",
 			"targets": [
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "sum by (queue) (bullmq_jobs_gauge{queue=~\"$queue\",state=\"waiting\"})",
-					"format": "table",
 					"instant": true,
 					"legendFormat": "",
 					"range": false,
-					"refId": "A"
+					"refId": "A",
+					"format": "table"
 				},
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "sum by (queue) (bullmq_jobs_gauge{queue=~\"$queue\",state=\"active\"})",
-					"format": "table",
 					"instant": true,
 					"legendFormat": "",
 					"range": false,
-					"refId": "B"
+					"refId": "B",
+					"format": "table"
 				},
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "sum by (queue) (bullmq_jobs_gauge{queue=~\"$queue\",state=~\"delayed|prioritized\"})",
-					"format": "table",
 					"instant": true,
 					"legendFormat": "",
 					"range": false,
-					"refId": "C"
+					"refId": "C",
+					"format": "table"
 				},
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "sum by (queue) (bullmq_jobs_gauge{queue=~\"$queue\",state=\"failed\"})",
-					"format": "table",
 					"instant": true,
 					"legendFormat": "",
 					"range": false,
-					"refId": "D"
+					"refId": "D",
+					"format": "table"
 				},
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "sum by (queue) (increase(bullmq_jobs_total{queue=~\"$queue\",status=\"completed\"}[1h]))",
-					"format": "table",
 					"instant": true,
 					"legendFormat": "",
 					"range": false,
-					"refId": "E"
+					"refId": "E",
+					"format": "table"
 				},
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "sum by (queue) (increase(bullmq_jobs_total{queue=~\"$queue\",status=\"failed\"}[1h]))",
-					"format": "table",
 					"instant": true,
 					"legendFormat": "",
 					"range": false,
-					"refId": "F"
+					"refId": "F",
+					"format": "table"
 				},
 				{
 					"datasource": {
 						"type": "prometheus",
-						"uid": "{{dataSourceId}}"
+						"uid": "${DS_PROMETHEUS}"
 					},
 					"editorMode": "code",
 					"expr": "100 * sum by (queue) (increase(bullmq_jobs_total{queue=~\"$queue\",status=\"failed\"}[1h])) / clamp_min(sum by (queue) (increase(bullmq_jobs_total{queue=~\"$queue\",status=\"completed\"}[1h])) + sum by (queue) (increase(bullmq_jobs_total{queue=~\"$queue\",status=\"failed\"}[1h])), 1)",
-					"format": "table",
 					"instant": true,
 					"legendFormat": "",
 					"range": false,
-					"refId": "G"
+					"refId": "G",
+					"format": "table"
 				}
 			],
 			"title": "Queue Detail",
+			"type": "table",
+			"description": "Per-queue queue depth and one-hour throughput summary.",
+			"pluginVersion": "11.6.0",
 			"transformations": [
 				{
 					"id": "joinByField",
@@ -2029,22 +2048,184 @@
 						}
 					}
 				}
+			]
+		},
+		{
+			"collapsed": false,
+			"gridPos": {
+				"h": 1,
+				"w": 24,
+				"x": 0,
+				"y": 46
+			},
+			"id": 102,
+			"panels": [],
+			"title": "Logs",
+			"type": "row"
+		},
+		{
+			"datasource": {
+				"type": "loki",
+				"uid": "${DS_LOKI}"
+			},
+			"fieldConfig": {
+				"defaults": {
+					"custom": {
+						"drawStyle": "bars",
+						"fillOpacity": 80,
+						"stacking": {
+							"mode": "normal"
+						}
+					}
+				},
+				"overrides": [
+					{
+						"matcher": {
+							"id": "byName",
+							"options": "debug"
+						},
+						"properties": [
+							{
+								"id": "color",
+								"value": {
+									"fixedColor": "blue",
+									"mode": "fixed"
+								}
+							}
+						]
+					},
+					{
+						"matcher": {
+							"id": "byName",
+							"options": "info"
+						},
+						"properties": [
+							{
+								"id": "color",
+								"value": {
+									"fixedColor": "green",
+									"mode": "fixed"
+								}
+							}
+						]
+					},
+					{
+						"matcher": {
+							"id": "byName",
+							"options": "warning"
+						},
+						"properties": [
+							{
+								"id": "color",
+								"value": {
+									"fixedColor": "orange",
+									"mode": "fixed"
+								}
+							}
+						]
+					},
+					{
+						"matcher": {
+							"id": "byName",
+							"options": "error"
+						},
+						"properties": [
+							{
+								"id": "color",
+								"value": {
+									"fixedColor": "red",
+									"mode": "fixed"
+								}
+							}
+						]
+					},
+					{
+						"matcher": {
+							"id": "byName",
+							"options": "critical"
+						},
+						"properties": [
+							{
+								"id": "color",
+								"value": {
+									"fixedColor": "purple",
+									"mode": "fixed"
+								}
+							}
+						]
+					}
+				]
+			},
+			"gridPos": {
+				"h": 6,
+				"w": 24,
+				"x": 0,
+				"y": 47
+			},
+			"id": 103,
+			"options": {},
+			"targets": [
+				{
+					"datasource": {
+						"type": "loki",
+						"uid": "${DS_LOKI}"
+					},
+					"expr": "sum by (level) (count_over_time({service_name=~\"$log_service\", level=~\"$log_level\"} |~ `(?i)$log_search` [$__auto]))",
+					"refId": "A",
+					"legendFormat": "{{level}}"
+				}
 			],
-			"type": "table"
+			"title": "Log Volume by Level",
+			"type": "timeseries"
+		},
+		{
+			"datasource": {
+				"type": "loki",
+				"uid": "${DS_LOKI}"
+			},
+			"fieldConfig": {
+				"defaults": {},
+				"overrides": []
+			},
+			"gridPos": {
+				"h": 16,
+				"w": 24,
+				"x": 0,
+				"y": 53
+			},
+			"id": 104,
+			"options": {
+				"enableLogDetails": true,
+				"showTime": true,
+				"sortOrder": "Descending",
+				"wrapLogMessage": true
+			},
+			"targets": [
+				{
+					"datasource": {
+						"type": "loki",
+						"uid": "${DS_LOKI}"
+					},
+					"expr": "{service_name=~\"$log_service\", level=~\"$log_level\"} |~ `(?i)$log_search`",
+					"refId": "A"
+				}
+			],
+			"title": "Log",
+			"type": "logs"
 		}
 	],
 	"preload": false,
 	"refresh": "",
 	"schemaVersion": 40,
-	"tags": ["nodejs", "bullmq"],
+	"tags": [],
 	"templating": {
 		"list": [
 			{
 				"current": {
-					"text": ["127.0.0.1:3001"],
-					"value": ["127.0.0.1:3001"]
+					"text": "All",
+					"value": ["$__all"]
 				},
-				"datasource": "{{dataSourceId}}",
+				"datasource": "${DS_PROMETHEUS}",
 				"definition": "label_values(nodejs_version_info, instance)",
 				"includeAll": true,
 				"label": "Instance",
@@ -2058,13 +2239,11 @@
 				"type": "query"
 			},
 			{
-				"allValue": ".+",
 				"current": {
-					"selected": true,
 					"text": "All",
 					"value": "$__all"
 				},
-				"datasource": "{{dataSourceId}}",
+				"datasource": "${DS_PROMETHEUS}",
 				"definition": "label_values(bullmq_jobs_gauge, queue)",
 				"includeAll": true,
 				"label": "Queue",
@@ -2075,18 +2254,74 @@
 				"refresh": 1,
 				"regex": "",
 				"sort": 1,
+				"type": "query",
+				"allValue": ".+"
+			},
+			{
+				"allValue": ".+",
+				"current": {
+					"text": "All",
+					"value": ["$__all"]
+				},
+				"datasource": {
+					"type": "loki",
+					"uid": "${DS_LOKI}"
+				},
+				"includeAll": true,
+				"label": "Log service",
+				"multi": true,
+				"name": "log_service",
+				"options": [],
+				"query": {
+					"label": "service_name",
+					"refId": "v",
+					"stream": "",
+					"type": 1
+				},
+				"refresh": 2,
 				"type": "query"
+			},
+			{
+				"allValue": ".*",
+				"current": {
+					"text": "All",
+					"value": ["$__all"]
+				},
+				"includeAll": true,
+				"label": "Log level",
+				"multi": true,
+				"name": "log_level",
+				"options": [],
+				"query": "debug,info,warning,error,critical",
+				"type": "custom"
+			},
+			{
+				"current": {
+					"text": "",
+					"value": ""
+				},
+				"label": "Search in log",
+				"name": "log_search",
+				"options": [
+					{
+						"selected": true,
+						"text": "",
+						"value": ""
+					}
+				],
+				"query": "",
+				"type": "textbox"
 			}
 		]
 	},
 	"time": {
-		"from": "2026-09-09T04:29:24.567Z",
-		"to": "2026-09-09T08:29:24.567Z"
+		"from": "now-30m",
+		"to": "now"
 	},
 	"timepicker": {},
 	"timezone": "",
-	"title": "Backend WMS",
-	"uid": "{{dashboardUid}}",
-	"version": 5,
+	"title": "WMS Backend Metric Dashboard",
+	"uid": "__DASHBOARD_UID__",
+	"version": 1,
 	"weekStart": ""
 }
