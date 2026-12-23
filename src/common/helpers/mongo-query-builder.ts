@@ -1,42 +1,21 @@
 import isNil from 'lodash/isNil'
 import { FilterQuery, PipelineStage } from 'mongoose'
 
-/**
- * Infers the value type of a field — if the field is an array, returns the
- * element type (used for $in, $nin, $all...)
- */
 type FieldValue<T extends Record<string, any>, K extends keyof T> = T[K] extends (infer U)[] ? U : T[K]
 
 type Nullable<V> = V | null | undefined
 type ComparableValue = string | number | Date
 
 /**
- * Query builder that produces a FilterQuery for Mongoose, usable both for
- * `find()` and as a `$match` stage in an aggregation pipeline.
- *
- * Key changes compared to the original version:
- * 1) FIXED BUG: whereGreaterOrEqual/whereLessOrEqual previously used $gt/$lt
- *    by mistake instead of $gte/$lte.
- * 2) FIXED BUG: setting a field now merges the operator instead of
- *    overwriting the whole field → allows combining $gte + $lte on the SAME
- *    field (e.g. filtering a date range). Previously, calling
- *    whereLessOrEqual after whereGreaterOrEqual would wipe out the $gte
- *    condition set earlier.
- * 3) Comparison operators (whereEqual, whereNotEqual, whereGreaterThan,
- *    whereGreaterOrEqual, whereLessThan, whereLessOrEqual) now resolve their
- *    value with "explicit value wins, entry is the fallback": if `value` is
- *    passed and is not null/undefined, it's used as-is; otherwise the method
- *    falls back to `entry[field]`. Only skipped when BOTH are absent. This
- *    replaces the original behavior, which silently skipped the condition
- *    whenever `entry[field]` was missing even if a valid `value` was passed.
- * 4) whereLike: automatically escapes regex special characters (avoids
- *    runtime errors / regex injection when the pattern comes from user
- *    input), drops the meaningless 'g' flag, defaults to case-insensitive.
- * 5) Added: whereBetween, whereNotIn, whereExists, whereContains,
- *    whereAnyContains (OR search across multiple fields),
- *    whereArrayContainsAll, whereArraySize, whereOr, whereAnd, raw()
- *    (escape hatch), isEmpty(), toMatchStage() (dynamic $match stage for
- *    aggregation pipelines).
+ * @author [quanghiep03198](https://github.com/quanghiep03198)
+ * @since 2026-08-15
+ * @description Class để build dynamic MongoDB queries dựa trên entry object và giá trị explicit.
+ * @example
+ * const query = MongoQueryBuilder.from({ status: 'active' })
+ *   .whereEqual('status')
+ *   .whereFieldsAreNotNull('updated_at')
+ *   .build()
+ * // Resulting query: { status: { $eq: 'active' }, updated_at: { $ne: null } }
  */
 export class MongoQueryBuilder<T extends Record<string, any>> {
 	private query: FilterQuery<T> = {}

@@ -3,8 +3,9 @@ import { InjectModel } from '@nestjs/mongoose'
 import { format } from 'date-fns'
 import type { ClientSession } from 'mongoose'
 
-import { incrementSizeLedger, setLiteralField } from '@common/helpers/mongo-literal-field'
+import { setLiteralField } from '@common/helpers/mongo-literal-field'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { incrementSizeLedger } from '@modules/_shared/helpers/size-ledger-transformer.helper'
 import { ManufacturingOrderCapacityExceededError } from '@modules/finished-goods/application/exceptions/manufacturing-order-capacity-exceeded.exception'
 import { guardInventoryAuditWrites } from '@modules/inventory/infrastructure/persistence/mongodb/repositories/inventory-audit-write-guard'
 import {

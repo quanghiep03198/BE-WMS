@@ -7,8 +7,9 @@ import omit from 'lodash/omit'
 import { AnyBulkWriteOperation, mongo, Types, type ClientSession } from 'mongoose'
 import { randomUUID } from 'node:crypto'
 
-import { incrementSizeLedger, parseSizeLedgerPath, setLiteralField } from '@common/helpers/mongo-literal-field'
+import { setLiteralField } from '@common/helpers/mongo-literal-field'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { incrementSizeLedger, parseSizeLedgerPath } from '@modules/_shared/helpers/size-ledger-transformer.helper'
 import { IPendingInventoryFluctuation } from '@modules/finished-goods/application/ports/inventory-ledger.repository.port'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import {

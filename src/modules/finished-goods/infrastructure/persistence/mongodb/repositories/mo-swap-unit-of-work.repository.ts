@@ -6,9 +6,10 @@ import { format } from 'date-fns'
 import { mongo, type FilterQuery, type Model } from 'mongoose'
 
 import { VALID_EPC_PATTERN } from '@common/constants/regex'
-import { incrementSizeLedger, setLiteralField } from '@common/helpers/mongo-literal-field'
+import { setLiteralField } from '@common/helpers/mongo-literal-field'
 import { MongoQueryBuilder } from '@common/helpers/mongo-query-builder'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { incrementSizeLedger } from '@modules/_shared/helpers/size-ledger-transformer.helper'
 import {
 	MoSwapConcurrencyException,
 	type ExchangeInput,

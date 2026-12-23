@@ -7,13 +7,9 @@ import { flatten, unflatten } from 'flat'
 import { omitBy, pick, pickBy } from 'lodash'
 import { AnyBulkWriteOperation, mongo, MongooseBulkWriteOptions, type FilterQuery } from 'mongoose'
 
-import {
-	getLiteralField,
-	incrementSizeLedger,
-	parseSizeLedgerPath,
-	setLiteralField
-} from '@common/helpers/mongo-literal-field'
+import { getLiteralField, setLiteralField } from '@common/helpers/mongo-literal-field'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { incrementSizeLedger, parseSizeLedgerPath } from '@modules/_shared/helpers/size-ledger-transformer.helper'
 import { NoManfacturingOrderLedgerUpdatedException } from '@modules/finished-goods/application/exceptions/no-manufacturing-order-ledger-updated.exception'
 import { NoStockTransactionRolledbackException } from '@modules/finished-goods/application/exceptions/no-stock-transaction-rolledback.exception'
 import {
