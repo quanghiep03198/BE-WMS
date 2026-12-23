@@ -64,7 +64,7 @@ export class GetScanningMosHandler implements IQueryHandler<GetScanningMosQuery>
 								color_sn: '$color_sn',
 								factory_shoes_style: '$factory_shoes_style',
 								size_numcode: '$size_numcode',
-								previous_status: '$previous_status'
+								previous_status: { $ifNull: ['$previous_status', null] }
 							},
 							count: { $sum: 1 }
 						}
