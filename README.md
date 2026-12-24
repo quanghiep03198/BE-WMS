@@ -224,9 +224,15 @@ pnpm test:cov
 
 About system design, see the [system design documentation](docs/system-design.md).
 
-## Contributing
+## Contribution
 
-If you'd like to contribute to this project, please follow the contribution guidelines. We welcome all contributions, from minor fixes to new features.
+We welcome contributions to this project. If you'd like to contribute, please follow these steps:
+
+1. Fork the repository.
+2. Create a new branch for your feature or bug fix.
+3. Make your changes and commit them with clear messages.
+4. Push your changes to your forked repository.
+5. Open a pull request against the `develop` branch of the main repository.
 
 ## Branching Strategy
 
@@ -240,4 +246,5 @@ Create a feature branch for any new features or bug fixes.
 
 ## License
 
-This project is licensed under the MIT License. See the LICENSE file for more details.
+This project is proprietary and confidential.
+Copyright (c) 2026 GreenLand International. All Rights Reserved.

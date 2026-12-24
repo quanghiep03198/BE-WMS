@@ -1,10 +1,10 @@
 {
 	"name": "wms_backend",
-	"version": "1.0.0",
+	"version": "2.0.0",
 	"description": "RESTful API for warehouse management system",
 	"author": "quanghiep03198",
 	"private": true,
-	"license": "GreenLand",
+	"license": "UNLICENSED",
 	"type": "module",
 	"scripts": {
 		"build": "rspack build --mode production",
