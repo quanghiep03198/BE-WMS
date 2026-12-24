@@ -25,7 +25,7 @@ export const filterQueryDTO = z
 		sewing_line: z.string().optional(),
 		created_at: z
 			.string()
-			.refine((value) => !isNaN(Date.parse(value)), {
+			.refine((value) => !Number.isNaN(Date.parse(value)), {
 				message: 'Invalid date string'
 			})
 			.optional(),

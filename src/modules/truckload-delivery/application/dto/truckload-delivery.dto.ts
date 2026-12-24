@@ -16,11 +16,11 @@ export const filterQueryDTO = z
 	.object({
 		page: z
 			.string()
-			.refine((value) => !isNaN(+value))
+			.refine((value) => !Number.isNaN(+value))
 			.transform((value) => +value),
 		limit: z
 			.string()
-			.refine((value) => !isNaN(+value))
+			.refine((value) => !Number.isNaN(+value))
 			.transform((value) => +value),
 		from: z
 			.string()
