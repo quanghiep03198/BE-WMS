@@ -74,3 +74,6 @@ backup/
 
 .mock/
 mock/
+
+# TypeScript build info files
+*.tsbuildinfo
