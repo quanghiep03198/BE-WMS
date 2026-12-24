@@ -378,5 +378,4 @@ Các script migration ghi MO, EPC, match hoặc audit chỉ được chạy khi 
 
 ## 11. Việc còn tồn đọng
 
-- [ ] Thiếu E2E test và Integration test cho toàn bộ chức năng trong module
-- [ ] Chưa update lại document Postman
+- Chưa update lại document Postman
