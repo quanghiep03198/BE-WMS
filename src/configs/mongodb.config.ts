@@ -12,7 +12,6 @@ export default registerAs(MONGODB_CONFIG_TOKEN, (): MongooseModuleOptions => ({
 	replicaSet: env('MONGO_REPLICA_SET', { fallbackValue: 'rs0' }),
 	maxPoolSize: 24,
 	readPreference: 'primary', // * Prefer reading from secondary nodes in a replica set.
-	// sanitizeFilter: true,
 	writeConcern: {
 		/**
 		 * * Yêu cầu dữ liệu phải được ghi thành công trên đa số các node có quyền bỏ phiếu trong cụm.
@@ -25,6 +24,5 @@ export default registerAs(MONGODB_CONFIG_TOKEN, (): MongooseModuleOptions => ({
 		 */
 		journal: true
 	}
-
-	// autoIndex: env<RuntimeEnvironment>('NODE_ENV') === 'development'
+	// sanitizeFilter: true,	// ? Sanitize filter queries để chặn các cuộc tấn công injection. Tạm thời bị vô hiệu hóa do vấn đề tương thích.
 }))
