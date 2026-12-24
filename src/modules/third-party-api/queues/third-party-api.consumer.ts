@@ -6,10 +6,12 @@ import { Job } from 'bullmq'
 import { format } from 'date-fns'
 import { groupBy } from 'lodash'
 import { PinoLogger } from 'nestjs-pino'
+import { randomUUID } from 'node:crypto'
 
 import { FactoryCodeRef } from '@common/constants/factory'
 import { SuperJson } from '@common/utils'
-import { generateShortId } from '@common/utils/short-id.util'
+import { CdcEchoRegistryService } from '@databases/cdc/services/cdc-echo-registery.service'
+import { DATA_SOURCE_DATA_LAKE, DATABASE_SCHEMA } from '@databases/constants'
 import {
 	FINISHED_GOODS_AUDIT_REPOSITORY,
 	IFinishedGoodsAuditRepository
@@ -42,6 +44,7 @@ export class ThirdPartyApiConsumer extends WorkerHost {
 		private readonly logger: PinoLogger,
 		private readonly thirdPartyApiService: ThirdPartyApiService,
 		private readonly thirdPartyApiOAuth2Service: DeckersOAuth2Strategy,
+		private readonly echoRegistry: CdcEchoRegistryService,
 		private readonly eventGateway: FinishedGoodsGateway,
 		private readonly configService: ConfigService<ProcessEnv>
 	) {
@@ -187,7 +190,6 @@ export class ThirdPartyApiConsumer extends WorkerHost {
 	// * Step 3: Upsert data to database
 	private async upsertData(epcs: Array<ThirdPartyApiResponseData>, manufacturingOrders: Array<TManufacturingOrder>) {
 		const currentTimestamp = format(new Date(), 'yyyy-MM-dd HH:mm:ss')
-		const syncId = generateShortId()
 		const payload: UpsertEpcsMatchData = epcs.map((item) => {
 			const matchSpecs = manufacturingOrders.find((data) => data.mo_no === item.commandNumber.slice(0, 9))
 
@@ -208,15 +210,24 @@ export class ThirdPartyApiConsumer extends WorkerHost {
 			return {
 				...matchSpecs,
 				epc: item.epc,
-				sync_id: syncId,
+				sync_id: randomUUID(),
 				size_numcode: new SizeNumber(sizeNumber).normalize('padleft'),
 				size_qty: sizeQuantity ?? 1,
 				factory_code_produce: matchSpecs.factory_code_produce ?? this.configService.get('APP_TENANCY'),
 				remark: `[${currentTimestamp}] Info: Synchronized from Deckers API with command number "${item.commandNumber}"`
 			}
 		})
-		await this.epcRepository.upsertEpcsMatch(payload)
+
+		// * Register origins in the CDC echo registry, ensuring that the sync IDs are tracked for change data capture
+		await this.echoRegistry.registerOrigins(
+			DATA_SOURCE_DATA_LAKE,
+			DATABASE_SCHEMA,
+			'dv_rfidmatchmst_cust',
+			payload.map((raw) => raw.sync_id)
+		)
 		await this.finishedGoodsAuditRepository.upsertEpcsMatch(payload, true)
+
+		await this.epcRepository.upsertEpcsMatch(payload)
 	}
 
 	private async executeSync(data: string[], accessToken: string) {
