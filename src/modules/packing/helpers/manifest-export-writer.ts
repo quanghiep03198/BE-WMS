@@ -25,13 +25,19 @@ function safeCell(value: string | number | null): string | number | null {
 	return typeof value === 'string' && /^[=+\-@]/.test(value) ? `'${value}` : value
 }
 
+function stripTrailingApostrophes(value: string) {
+	let end = value.length
+	while (end > 0 && value[end - 1] === "'") end--
+	return value.slice(0, end)
+}
+
 function sheetPrefix(value: string, limit: number) {
 	let result = ''
 	for (const character of value) {
 		if (result.length + character.length > limit) break
 		result += character
 	}
-	return result.replace(/'+$/g, '') || 'Unknown'
+	return stripTrailingApostrophes(result) || 'Unknown'
 }
 
 export class ManifestExportWriter {
@@ -86,11 +92,12 @@ export class ManifestExportWriter {
 
 	private openSheet(style: string) {
 		let base =
-			Array.from(style, (character) => (character.charCodeAt(0) < 32 ? ' ' : character))
-				.join('')
-				.replace(/[*?:/\\[\]]/g, ' ')
-				.replace(/^'+|'+$/g, '')
-				.trim() || 'Unknown'
+			stripTrailingApostrophes(
+				Array.from(style, (character) => (character.charCodeAt(0) < 32 ? ' ' : character))
+					.join('')
+					.replace(/[*?:/\\[\]]/g, ' ')
+					.replace(/^'+/, '')
+			).trim() || 'Unknown'
 		if (base.toLocaleLowerCase('en-US') === 'history') base += '_'
 		let name = sheetPrefix(base, 31)
 		let suffix = 2
