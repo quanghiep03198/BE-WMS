@@ -1,4 +1,5 @@
 import 'dotenv/config'
+
 import { omit } from 'lodash'
 import mssql from 'mssql'
 
@@ -11,6 +12,21 @@ const args = getArgs({ mongoDbName: { type: 'string' }, mo: { type: 'string' } }
 
 async function main() {
 	const logger = new Logger()
+
+	if (process.env.DB_HOST !== '10.30.0.18') {
+		logger.error('This script can only be run against the host 10.30.0.18')
+		process.exit(1)
+	}
+
+	if (
+		typeof process.env.MONGO_URI !== 'string' ||
+		!process.env.MONGO_URI.replaceAll('mongodb://', '')
+			.split(',')
+			.every((ip) => ['localhost', '127.0.0.1'].includes(ip))
+	) {
+		logger.error('This script can only be run with a local MongoDB instance')
+		process.exit(1)
+	}
 
 	if (!args.mongoDbName) {
 		logger.error('Missing required argument: --mongoDbName <mongo_db_name>')
