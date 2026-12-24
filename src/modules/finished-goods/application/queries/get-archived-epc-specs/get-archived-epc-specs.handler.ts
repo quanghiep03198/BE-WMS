@@ -36,7 +36,7 @@ export class GetArchivedEpcSpecsHandler implements IQueryHandler<GetArchivedEpcS
 							// * Đang quét nhưng đã xóa
 							{
 								deleted: true,
-								inbound_times: { $ifNull: ['$inbound_times', 0] }
+								inbound_times: { $in: [0, null] }
 							},
 							// * Chưa xuất
 							{
@@ -44,8 +44,6 @@ export class GetArchivedEpcSpecsHandler implements IQueryHandler<GetArchivedEpcS
 								status: FinishedGoodsEpcStatus.IN_STOCK
 							}
 						]
-
-						// epc: { $regex: VALID_EPC_PATTERN }
 					}
 				},
 				{
