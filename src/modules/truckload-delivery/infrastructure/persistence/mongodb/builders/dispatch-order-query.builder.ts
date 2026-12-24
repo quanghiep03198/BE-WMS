@@ -48,7 +48,7 @@ const DEFAULT_SORT: Record<string, 1 | -1> = { created_at: -1, container_sealing
 
 /** Converts a SQL `LIKE` pattern (`%` and `_` wildcards) to a case-insensitive regular expression. */
 const likeToRegExp = (pattern: string): RegExp =>
-	new RegExp(`^${escapeRegExp(pattern).replace(/%/g, '.*').replace(/_/g, '.')}$`, 'i')
+	new RegExp(`^${escapeRegExp(pattern).replaceAll(/%/g, '.*').replaceAll(/_/g, '.')}$`, 'i')
 
 export function buildDispatchOrderFilter(where: UnflatedFilterQueryDTO['where'] = {}): FilterQuery<TruckloadDelivery> {
 	const filter: Record<string, unknown> = {}
