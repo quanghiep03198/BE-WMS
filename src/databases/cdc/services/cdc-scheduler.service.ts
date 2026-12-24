@@ -1,4 +1,5 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common'
+import { randomInt } from 'node:crypto'
 import { setTimeout as sleep, setImmediate as yieldToEventLoop } from 'node:timers/promises'
 
 import { DiscoveredCdcHandler } from './cdc-explorer.service'
@@ -40,7 +41,7 @@ export class CdcSchedulerService implements OnModuleDestroy {
 		let failures = 0
 
 		// Lệch pha ban đầu để các bảng không cùng poll một lúc.
-		await this.wait(Math.random() * pollIntervalMs)
+		await this.wait(randomInt(0, pollIntervalMs))
 
 		while (!signal.aborted) {
 			let outcome: CdcPollOutcome = 'error'
