@@ -7,7 +7,7 @@ import { StockedOutEvent } from './stocked-out.event'
 export class StockedOutHandler implements IEventHandler<StockedOutEvent> {
 	constructor(@InjectPinoLogger(StockedOutHandler.name) private readonly logger: PinoLogger) {}
 
-	async handle({ scannedEpcs }: StockedOutEvent) {
+	handle({ scannedEpcs }: StockedOutEvent) {
 		this.logger.info(`Upserted ${scannedEpcs.length} EPCs to MSSQL database successfully.`)
 	}
 }

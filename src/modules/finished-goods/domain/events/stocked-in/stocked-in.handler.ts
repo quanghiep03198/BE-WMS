@@ -7,7 +7,7 @@ import { StockedInEvent } from './stocked-in.event'
 export class StockedInHandler implements IEventHandler<StockedInEvent> {
 	constructor(@InjectPinoLogger(StockedInHandler.name) private readonly logger: PinoLogger) {}
 
-	async handle({ stockedInEpcs }: StockedInEvent) {
+	handle({ stockedInEpcs }: StockedInEvent) {
 		this.logger.info(`Upserted ${stockedInEpcs.length} EPCs to MSSQL database successfully.`)
 	}
 }

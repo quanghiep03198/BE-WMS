@@ -7,7 +7,7 @@ import { ExchangedManufacturingOrderEvent } from './exchanged-manufacturing-orde
 export class ExchangedManufacturingOrderHandler implements IEventHandler<ExchangedManufacturingOrderEvent> {
 	constructor(@InjectPinoLogger(ExchangedManufacturingOrderHandler.name) private readonly logger: PinoLogger) {}
 
-	public async handle({ exchangeSkus, targetMo }: ExchangedManufacturingOrderEvent) {
+	public handle({ exchangeSkus, targetMo }: ExchangedManufacturingOrderEvent) {
 		this.logger.info(`Updated ${exchangeSkus.length} EPCs to target MO ${targetMo} successfully.`)
 	}
 }
