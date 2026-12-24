@@ -67,7 +67,7 @@ export class FinishedGoodsEpcMatchCdcHandler implements ICdcHandler {
 						operation,
 						change.lsn.toLowerCase(),
 						sequence.toLowerCase(),
-						change.data.map(({ EPC_Code }) => EPC_Code).sort()
+						change.data.map(({ EPC_Code }) => EPC_Code).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
 					])
 				)
 				.digest('hex')
