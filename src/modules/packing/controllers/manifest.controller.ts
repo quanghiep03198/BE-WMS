@@ -2,7 +2,6 @@ import {
 	Body,
 	Controller,
 	Get,
-	Headers,
 	HttpCode,
 	Param,
 	Post,
@@ -16,13 +15,13 @@ import {
 import { ConfigService } from '@nestjs/config'
 import { FastifyReply } from 'fastify'
 import { Types } from 'mongoose'
-import { I18nService } from 'nestjs-i18n'
+import { I18n, I18nContext, I18nService } from 'nestjs-i18n'
 import { z } from 'zod'
 
-import { CommonRequestHeader } from '@common/constants'
 import { RequestUser, RequireAuthorized } from '@common/decorators'
 import { HttpExceptionFilter } from '@common/filters/http-exception.filter'
 import { ZodValidationPipe } from '@common/pipes'
+import { I18nTranslations } from '@generated/i18n.generated'
 import { UserRole } from '@modules/user/domain/constants'
 import {
 	ManifestFilterDto,
@@ -55,7 +54,7 @@ export class ManifestController {
 	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF, UserRole.INDUSTRIAL_ENGINEERING_STAFF)
 	async getPackingManifest(@Query(new ZodValidationPipe(manifestListValidator)) query: ManifestListDto) {
 		const factoryCode = this.configService.get<string>('APP_TENANCY')
-		return this.service.getList(validateFactory(factoryCode), query)
+		return this.service.getList(factoryCode, query)
 	}
 
 	@Post('exports')
@@ -63,17 +62,12 @@ export class ManifestController {
 	@Version('2')
 	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF, UserRole.INDUSTRIAL_ENGINEERING_STAFF)
 	async createExport(
+		@I18n() i18n: I18nContext<I18nTranslations>,
 		@RequestUser('_id') userId: Types.ObjectId,
-		@Headers(CommonRequestHeader.FACTORY_CODE) factoryCode: string,
-		@Headers('x-language') requestedLanguage: string | undefined,
 		@Body(new ZodValidationPipe(manifestFilterValidator)) filter: ManifestFilterDto
 	) {
-		const header = z.enum(['vi', 'en', 'cn']).safeParse(requestedLanguage?.trim().toLowerCase())
-		if (requestedLanguage !== undefined && !header.success) {
-			throw new UnprocessableEntityException('X-Language must be vi, en or cn')
-		}
-		const language = header.success ? header.data : 'en'
-		return this.exports.create(userId.toString(), validateFactory(factoryCode), filter, language)
+		const factoryCode = this.configService.get<string>('APP_TENANCY')
+		return this.exports.create(userId.toString(), factoryCode, filter, i18n.lang)
 	}
 
 	@Get('exports/:jobId')
