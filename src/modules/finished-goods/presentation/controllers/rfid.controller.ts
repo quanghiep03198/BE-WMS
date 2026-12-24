@@ -1,6 +1,5 @@
 import { FileFieldsInterceptor, StorageFile, UploadedFiles } from '@blazity/nest-file-fastify'
 import { InjectQueue } from '@nestjs/bullmq'
-import { Cache, CACHE_MANAGER } from '@nestjs/cache-manager'
 import {
 	BadRequestException,
 	Body,
@@ -8,7 +7,6 @@ import {
 	DefaultValuePipe,
 	Headers,
 	HttpStatus,
-	Inject,
 	Param,
 	ParseBoolPipe,
 	ParseIntPipe,
@@ -25,7 +23,6 @@ import { Queue } from 'bullmq'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 import { Gauge } from 'prom-client'
 import { Observable } from 'rxjs'
-import { z } from 'zod'
 
 import { CommonRequestHeader } from '@common/constants'
 import { HttpMethod, Public, RequireAuthorized, RouteHandler } from '@common/decorators'
@@ -41,7 +38,6 @@ import {
 	UpdateLastUseTimeEvent
 } from '@modules/rfid-device/domain/events/update-last-use-time.event'
 import { UserRole } from '@modules/user/domain/constants'
-import { PubSubService } from '@redis/pubsub.service'
 import { BULLMQ_JOBS_GAUGE } from '../../../../configs/bullmq.config'
 import { DeleteScanningEpcsCommand } from '../../application/commands/delete-scanning-epcs/delete-scanning-epcs.command'
 import { DeleteScanningMoCommand } from '../../application/commands/delete-scanning-mo/delete-scanning-mo.command'
@@ -78,12 +74,9 @@ export class RFIDController {
 		@InjectQueue(BULK_WRITE_OUTBOUND_EPCS_QUEUE) private readonly postOutboundDataQueue: Queue<PostReaderDataDTO>,
 		@InjectMetric(BULLMQ_JOBS_GAUGE) private readonly jobsGauge: Gauge<string>,
 		@InjectPinoLogger(RFIDController.name) private readonly logger: PinoLogger,
-		@Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
 		private readonly eventEmitter: EventEmitter2,
-		private readonly redisService: PubSubService,
 		private readonly commandBus: CommandBus,
 		private readonly queryBus: QueryBus
-		// private readonly csvImportService: CsvImportService
 	) {}
 
 	@Sse('inbound/sse')
@@ -258,67 +251,6 @@ export class RFIDController {
 		return job
 	}
 
-	/**
-	 * @deprecated
-	 * @returns
-	 */
-	@Sse('enable-deduplicate-inbound')
-	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF)
-	@UseFilters(HttpExceptionFilter)
-	getIsDeduplicationEnabled(): Observable<any> {
-		return new Observable((subscriber) => {
-			const sendStatus = (enabled: boolean | undefined) => {
-				if (!subscriber.closed) {
-					subscriber.next({ data: { enabled } })
-				}
-			}
-
-			const handleMessage = (message: string) => {
-				try {
-					const enabled = JSON.parse(message)
-					sendStatus(enabled)
-				} catch (error) {
-					this.logger.error(`Error parsing deduplication status message: ${error}`)
-				}
-			}
-
-			const setup = async () => {
-				try {
-					const enabled = await this.cacheManager.get<boolean>('cached:rfid:enable_deduplicate_inbound_epc')
-					sendStatus(enabled)
-					await this.redisService.subscribe('enable_deduplicate_inbound_epc', handleMessage)
-				} catch (error) {
-					this.logger.error(`Error setting up deduplication status stream: ${error}`)
-					if (!subscriber.closed) {
-						subscriber.error(error)
-					}
-				}
-			}
-
-			void setup()
-
-			return () => {
-				this.logger.info('Cleaning up deduplication status stream')
-				void this.redisService.unsubscribe('enable_deduplicate_inbound_epc')
-				subscriber.complete()
-			}
-		})
-	}
-
-	/**
-	 * @deprecated
-	 * @returns
-	 */
-	@RouteHandler({ endpoint: 'enable-deduplicate-inbound', method: HttpMethod.PUT })
-	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF)
-	@UseFilters(HttpExceptionFilter)
-	async enableDeduplication(
-		@Body(new ZodValidationPipe(z.object({ enabled: z.boolean() }))) payload: { enabled: boolean }
-	) {
-		await this.cacheManager.set<boolean>('cached:rfid:enable_deduplicate_inbound_epc', payload.enabled)
-		return await this.redisService.publish('enable_deduplicate_inbound_epc', JSON.stringify(payload.enabled))
-	}
-
 	@RouteHandler({
 		endpoint: ':stockFlow/scanning-manufacturing-orders',
 		method: HttpMethod.GET
@@ -403,10 +335,8 @@ export class RFIDController {
 					color_sn: filterQuery['color_sn:eq'],
 					size_numcode: filterQuery['size_numcode:eq'],
 					scannable: scannable,
-					po: undefined,
 					inbound_times: stockFlow === 'inbound' ? 0 : 1,
 					deleted: stockFlow === 'inbound' || shippedOutScanned
-					// outbound_device_sn: outboundScannedStatus
 				}
 			)
 		)
