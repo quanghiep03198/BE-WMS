@@ -67,7 +67,6 @@ export class RetriveArchivedEpcsHandler implements IQueryHandler<RetriveArchived
 				})
 			},
 			options: {
-				readPreference: 'secondaryPreferred' satisfies mongo.ReadPreferenceMode,
 				hint: queryHint[stockFlow]
 			}
 		})
