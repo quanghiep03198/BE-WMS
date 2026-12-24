@@ -1,10 +1,13 @@
-[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=quanghiep03198_BE-WMS&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=quanghiep03198_BE-WMS)
+# Backend WMS
 
-# Warehouse Management API
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=quanghiep03198_BE-WMS&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=quanghiep03198_BE-WMS)
 
 [![SonarCloud](https://sonarcloud.io/images/project_badges/sonarcloud-black.svg)](https://sonarcloud.io/summary/new_code?id=quanghiep03198_BE-WMS)
 
-This is a **RESTful API** for a **Warehouse Management System** built with **NestJS**. The API allows you to manage product inventories, monitor stock levels, and handle various warehouse operations. <br/> The project integrates **SQL Server** as the primary database using **TypeORM** and uses **Redis** for caching and performance optimization.
+## About
+
+The WMS backend provides APIs for managing warehouses, products, and inbound, outbound, and transfer operations.
+The system supports inventory tracking, RFID, user management, and operational reporting.
 
 ## Table of Contents
 
@@ -18,21 +21,16 @@ This is a **RESTful API** for a **Warehouse Management System** built with **Nes
 
 ## Features
 
-- Product catalog and inventory tracking\*\*
+- Product catalog and inventory tracking
 - Inbound and outbound stock management
-- Warehouse transfer operations
 - RFID-based item tracking
 - User and role management
 - Audit logs for warehouse activities
 - Multi-language support for warehouse operations
 - Reporting and analytics for inventory and warehouse performance
-- Notification system for critical warehouse events
 - Support for multiple warehouses and locations
 - Stocktaking and inventory adjustment workflows
-- Supplier and customer management
 - Order processing and fulfillment
-- Barcode and QR code integration for inventory handling
-- Customizable business rules for warehouse processes
 
 ## Technologies Stack
 
@@ -221,6 +219,10 @@ To run the unit tests:
 ```bash
 pnpm test:cov
 ```
+
+### System & Deployment Design
+
+About system design, see the [system design documentation](docs/system-design.md).
 
 ## Contributing
 
