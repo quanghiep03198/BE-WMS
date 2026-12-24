@@ -41,7 +41,6 @@ export class FlushCacheInterceptor implements NestInterceptor {
 					}
 				}
 			} catch (error) {
-				// Flush cache lỗi không được làm hỏng luồng chính
 				this.logger.error(
 					`Failed to flush cache pattern "${pattern}"`,
 					error instanceof Error ? error.stack : String(error)
