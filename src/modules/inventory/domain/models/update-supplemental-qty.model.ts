@@ -35,7 +35,7 @@ export class UpdateSupplementalQtyModel extends AggregateRoot {
 		this.updateMap = new Map(this.update.map((item) => [item.size_numcode, item]))
 	}
 
-	updateSupplementalQty(): Record<
+	public updateSupplementalQty(): Record<
 		`size_ledger.${string}.supplemental_stocked_in_qty` | `size_ledger.${string}.supplemental_shipped_out_qty`,
 		number
 	> {
