@@ -5,8 +5,10 @@ function isNil(value: any): boolean {
 }
 
 /**
- * Simple and focused JSON handler - Only 4 core methods (isValid, hasNestedJson, parse and stringify)
  * @class SuperJson
+ * @description Simple and focused JSON handler - Only 4 core methods (isValid, hasNestedJson, parse and stringify)
+ * @author [quanghiep03198](https://github.com/quanghiep03198)
+ * @since 2025-05-05
  */
 export class SuperJson {
 	/**
