@@ -1,5 +1,10 @@
 ﻿import { DATABASE_DATA_LAKE } from '@databases/constants'
 
+/**
+ * @description Upsert EPCs match data into the dv_rfidmatchmst_cust table.
+ *
+ * ! **Do not update because some of EPCs already exchanged command number**
+ */
 export default /* SQL */ `
 MERGE INTO ${DATABASE_DATA_LAKE}.dbo.dv_rfidmatchmst_cust AS target
 USING (
@@ -43,11 +48,5 @@ WHEN NOT MATCHED THEN
       source.factory_code_orders, source.factory_name_orders, source.factory_code_produce, source.factory_name_produce, source.size_qty, source.remark,
       'Y', GETDATE(), CAST(GETDATE() AS DATE), 'A', 'A', 0
    )
--- * Note: Do not update because some of EPCs already exchanged command number
--- WHEN MATCHED THEN 
---    UPDATE SET 
---       target.mo_no = source.mo_no, 
---       target.remark = source.remark
 ;
-
 `
