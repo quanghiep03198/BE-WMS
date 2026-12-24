@@ -4,7 +4,7 @@ import { InjectDataSource } from '@nestjs/typeorm'
 import type { DataSource, QueryRunner } from 'typeorm'
 
 import { CdcEchoRegistryService } from '@databases/cdc/services/cdc-echo-registery.service'
-import { DATA_SOURCE_DATA_LAKE } from '@databases/constants'
+import { DATA_SOURCE_DATA_LAKE, DATABASE_SCHEMA } from '@databases/constants'
 import { FINISHED_GOODS_AUDIT_REPOSITORY } from '@modules/finished-goods/application/ports/finished-goods-audit.repository.port'
 import type { MoSyncIntent } from '@modules/finished-goods/application/ports/mo-swap-unit-of-work.port'
 import {
@@ -53,7 +53,7 @@ export class MoSyncOutboxWorker {
 							? item.epcs.map(({ sync_id }) => sync_id)
 							: item.payload.map(({ sync_id }) => sync_id)
 					stage = 'register'
-					await this.echo.registerOrigins(DATA_SOURCE_DATA_LAKE, 'dbo', 'dv_rfidmatchmst_cust', markers)
+					await this.echo.registerOrigins(DATA_SOURCE_DATA_LAKE, DATABASE_SCHEMA, 'dv_rfidmatchmst_cust', markers)
 					stage = 'write'
 					await this.sql.applyMoSyncIntent(item, runner)
 					stage = 'commit'
@@ -102,7 +102,7 @@ export class MoSyncOutboxWorker {
 
 	private async acquireLock(runner: QueryRunner): Promise<void> {
 		const result: unknown = await runner.query(
-			`DECLARE @result INT;
+			/* SQL */ `DECLARE @result INT;
 			 EXEC @result = sp_getapplock @Resource = @0, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 0;
 			 SELECT @result AS result;`,
 			[MO_SYNC_LOCK_RESOURCE]
