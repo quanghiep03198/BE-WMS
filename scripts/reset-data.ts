@@ -20,9 +20,9 @@ async function main() {
 
 	if (
 		typeof process.env.MONGO_URI !== 'string' ||
-		!process.env.MONGO_URI.replaceAll('mongodb://', '')
+		process.env.MONGO_URI.replaceAll('mongodb://', '')
 			.split(',')
-			.every((ip) => ['localhost', '127.0.0.1'].includes(ip))
+			.some((ip) => !['localhost', '127.0.0.1'].includes(ip.split(':')[0]))
 	) {
 		logger.error('This script can only be run with a local MongoDB instance')
 		process.exit(1)
