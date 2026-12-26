@@ -56,10 +56,7 @@ export class DeleteScanningMoHandler implements ICommandHandler<DeleteScanningMo
 							},
 							status: { $ifNull: ['$previous_status', null] },
 							storage_location: '$previous_storage_location',
-							revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] },
-							outbound_device_sn: {
-								$cond: [{ $ne: ['$outbound_device_sn', null] }, null, '$outbound_device_sn']
-							}
+							revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
 						}
 					}
 				],

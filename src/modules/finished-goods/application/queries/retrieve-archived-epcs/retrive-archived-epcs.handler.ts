@@ -6,6 +6,7 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 
 import { MongoQueryBuilder } from '@common/helpers/mongo-query-builder'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import { StockFlow } from '@modules/finished-goods/domain/types'
 import {
 	FinishedGoodsEpc,
@@ -32,16 +33,16 @@ export class RetriveArchivedEpcsHandler implements IQueryHandler<RetriveArchived
 			.whereLike('epc')
 			.when(stockFlow === 'inbound', (builder) =>
 				builder
+					.whereFieldIsNull('previous_status')
 					.whereIn('inbound_times', [0, null])
 					.whereFieldsAreNull('inbound_at', 'storage_location', 'outbound_device_sn')
 			)
 			.when(stockFlow === 'outbound', (builder) => {
 				return builder
+					.whereEqual('status', FinishedGoodsEpcStatus.IN_STOCK)
 					.whereGreaterOrEqual('inbound_times', 1)
-					.whereFieldsAreNotNull('inbound_at', 'storage_location')
+					.whereFieldsAreNotNull('inbound_at', 'storage_location', 'outbound_device_sn')
 					.whereFieldsAreNull('outbound_at', 'po')
-					.when(filterQuery.deleted === true, (b) => b.whereFieldIsNotNull('outbound_device_sn'))
-					.when(filterQuery.deleted === false, (b) => b.whereFieldIsNull('outbound_device_sn'))
 			})
 			.build()
 
@@ -61,10 +62,7 @@ export class RetriveArchivedEpcsHandler implements IQueryHandler<RetriveArchived
 				scannable: true,
 				factory_shoes_style: 1,
 				color_sn: 1,
-				size_numcode: 1,
-				...(stockFlow === 'outbound' && {
-					scanned: { $and: [{ $ne: ['$outbound_device_sn', null] }, { $eq: ['$deleted', true] }] }
-				})
+				size_numcode: 1
 			},
 			options: {
 				hint: queryHint[stockFlow]

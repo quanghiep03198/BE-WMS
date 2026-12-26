@@ -319,8 +319,7 @@ export class RFIDController {
 		@Query('_page', new DefaultValuePipe(1), ParseIntPipe) page: number,
 		@Query('_limit', new DefaultValuePipe(100), ParseIntPipe) limit: number,
 		@Query('scannable:eq', new ParseBoolPipe({ optional: true })) scannable: boolean,
-		@Query('scanned:eq', new ParseBoolPipe({ optional: true })) shippedOutScanned: boolean,
-		@Query() filterQuery: Omit<RFIDSearchParams, '_page' | '_limit' | 'scannable:eq' | 'scanned:eq'>
+		@Query() filterQuery: Omit<RFIDSearchParams, '_page' | '_limit' | 'scannable:eq'>
 	) {
 		if (stockFlow !== 'inbound' && stockFlow !== 'outbound') throw new BadRequestException('Invalid type')
 
@@ -334,9 +333,8 @@ export class RFIDController {
 					factory_shoes_style: filterQuery['shoes_style:eq'],
 					color_sn: filterQuery['color_sn:eq'],
 					size_numcode: filterQuery['size_numcode:eq'],
-					scannable: scannable,
-					inbound_times: stockFlow === 'inbound' ? 0 : 1,
-					deleted: stockFlow === 'inbound' || shippedOutScanned
+					scannable: stockFlow === 'outbound' ? true : scannable,
+					deleted: stockFlow === 'inbound'
 				}
 			)
 		)
