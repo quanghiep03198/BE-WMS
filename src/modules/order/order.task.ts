@@ -41,6 +41,12 @@ export class OrderTask {
 
 	@Cron(CronExpression.EVERY_MINUTE, { name: 'SYNC_MANUFACTURING_ORDER_EVERY_MINUTE' })
 	public async handleSyncManufacturingOrder() {
+		const isProduction = this.configService.get('NODE_ENV') === 'production'
+		if (!isProduction) {
+			this.logger.warn(`Skipping sync of manufacturing orders in non-production environment.`)
+			return
+		}
+
 		const modifiedManufacturingOrders = await this.dataSource.query<Array<ManufacturingOrder>>(
 			recentlyModifiedManufacturingOrderSql,
 			[this.configService.get('APP_TENANCY')]
@@ -94,6 +100,13 @@ export class OrderTask {
 
 	@Cron(CronExpression.EVERY_MINUTE, { name: 'SYNC_PURCHASE_ORDER_EVERY_MINUTE' })
 	public async handleSyncPurchaseOrder() {
+		const isProduction = this.configService.get('NODE_ENV') === 'production'
+
+		if (!isProduction) {
+			this.logger.warn(`Skipping sync of manufacturing orders in non-production environment.`)
+			return
+		}
+
 		const modifiedPurchaseOrders = await this.dataSource.query<Array<PurchaseOrder>>(
 			recentlyModifiedPurchaseOrdersSql
 		)
