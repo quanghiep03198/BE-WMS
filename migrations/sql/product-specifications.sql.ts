@@ -43,5 +43,6 @@ WHERE    a.isactive = 'Y'
          AND CAST (ISNULL(shoestyle_codecust, '') + '/' + ISNULL(shoestyle_namecust, '') AS NVARCHAR (255)) <> '/'
          AND cl.product_variants IS NOT NULL
          AND c.brand_code IN ('UG', 'TV', 'KB')
+         AND YEAR(a.created) = @created
 ORDER BY brand_name ASC;
 `

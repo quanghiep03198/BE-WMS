@@ -97,6 +97,11 @@ chọn, tất cả các bước được chạy theo thứ tự:
 14. `defective_goods`
 15. `excel_report` (tạo báo cáo Excel; không phải collection MongoDB)
 
+Bước `product_specifications` truy vấn tuần tự theo năm tạo dữ liệu nguồn,
+từ năm 2019 đến năm hiện tại. Các biến thể của cùng sản phẩm được gộp qua
+các năm trước khi ghi vào MongoDB; nếu một truy vấn thất bại, bước dừng và
+không ghi dữ liệu sản phẩm.
+
 Ví dụ, thêm `--step storage_locations` để chỉ chạy bước kho và vị trí lưu trữ,
 hoặc `--from-step mo_inventory_audit` để chạy tiếp từ kiểm kê đến báo cáo.
 Các tùy chọn bắt buộc vẫn phải được cung cấp. Các bước bị bỏ qua không tự
