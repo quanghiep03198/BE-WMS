@@ -46,7 +46,7 @@ export const envConfigDTO = z.object({
 	FILES_ORPHAN_DAYS: z.coerce.number().positive().default(7),
 
 	// * Redis
-	REDIS_HOST: z.ipv4(),
+	REDIS_HOST: z.hostname(),
 	REDIS_PORT: z
 		.string()
 		.trim()
