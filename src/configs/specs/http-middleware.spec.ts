@@ -59,7 +59,7 @@ describe('HTTP middleware registration', () => {
 		warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation()
 		const module = await Test.createTestingModule({
 			imports: [
-				ConfigModule.forRoot({ isGlobal: true }),
+				ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
 				LoggerModule.forRoot({ ...loggerConfig(), pinoHttp: { enabled: false } }),
 				I18nHttpModule
 			],

@@ -226,12 +226,12 @@ describe('MO revision during inventory writes', () => {
 	})
 
 	it('increments EPC revision when restoring a deleted EPC', async () => {
-		const updateManyDeleted = jest.fn().mockResolvedValue(undefined)
-		const handler = new RestoreDeletedEpcsHandler({ updateManyDeleted } as never)
+		const updateManyWithDeleted = jest.fn().mockResolvedValue(undefined)
+		const handler = new RestoreDeletedEpcsHandler({ updateManyWithDeleted } as never)
 
 		await handler.execute({ epcs: ['EPC-1'] })
 
-		expect(updateManyDeleted).toHaveBeenCalledWith(
+		expect(updateManyWithDeleted).toHaveBeenCalledWith(
 			{ epc: { $in: ['EPC-1'] } },
 			expect.objectContaining({ $inc: { revision: 1 } }),
 			expect.anything()
@@ -699,19 +699,13 @@ describe('MO revision during inventory writes', () => {
 	})
 
 	it('increments revision when ERP sync changes an MO', async () => {
-		const query = jest
-			.fn()
-			.mockResolvedValueOnce([{ created: new Date('2026-01-02'), updated: new Date('2026-01-02') }])
-			.mockResolvedValueOnce([{ mo_no: 'MO-1', size_ledger: '{"8":{"order_qty":5}}' }])
+		const query = jest.fn().mockResolvedValue([{ mo_no: 'MO-1', size_ledger: '{"8":{"order_qty":5}}' }])
 		const bulkWrite = jest.fn().mockResolvedValue(undefined)
 		const task = new OrderTask(
+			{ get: () => 'production' } as never,
 			{ query } as never,
 			{ bulkWrite } as never,
 			{} as never,
-			{
-				get: jest.fn().mockResolvedValue({ created: new Date('2026-01-01'), updated: new Date('2026-01-01') }),
-				set: jest.fn().mockResolvedValue(undefined)
-			} as never,
 			{ info: jest.fn(), warn: jest.fn() }
 		)
 
@@ -733,19 +727,13 @@ describe('MO revision during inventory writes', () => {
 	})
 
 	it('preserves decimal size keys in ERP manufacturing-order updates', async () => {
-		const query = jest
-			.fn()
-			.mockResolvedValueOnce([{ created: new Date('2026-01-02'), updated: new Date('2026-01-02') }])
-			.mockResolvedValueOnce([{ mo_no: 'MO-1', size_ledger: '{"05.5":{"order_qty":5}}' }])
+		const query = jest.fn().mockResolvedValue([{ mo_no: 'MO-1', size_ledger: '{"05.5":{"order_qty":5}}' }])
 		const bulkWrite = jest.fn().mockResolvedValue(undefined)
 		const task = new OrderTask(
+			{ get: () => 'production' } as never,
 			{ query } as never,
 			{ bulkWrite } as never,
 			{} as never,
-			{
-				get: jest.fn().mockResolvedValue({ created: new Date('2026-01-01'), updated: new Date('2026-01-01') }),
-				set: jest.fn().mockResolvedValue(undefined)
-			} as never,
 			{ info: jest.fn(), warn: jest.fn() }
 		)
 
@@ -766,19 +754,15 @@ describe('MO revision during inventory writes', () => {
 	it('preserves decimal size keys in ERP purchase-order synchronization', async () => {
 		const query = jest
 			.fn()
-			.mockResolvedValueOnce([{ created: new Date('2026-01-02'), updated: new Date('2026-01-02') }])
-			.mockResolvedValueOnce([
+			.mockResolvedValue([
 				{ po: 'PO-1', shipping_progress: '{"05.5":{"order_qty":5}}', packing: '{"MO-1":{"05.5":5}}' }
 			])
 		const bulkWrite = jest.fn().mockResolvedValue(undefined)
 		const task = new OrderTask(
+			{ get: () => 'production' } as never,
 			{ query } as never,
 			{} as never,
 			{ bulkWrite } as never,
-			{
-				get: jest.fn().mockResolvedValue({ created: new Date('2026-01-01'), updated: new Date('2026-01-01') }),
-				set: jest.fn().mockResolvedValue(undefined)
-			} as never,
 			{ info: jest.fn(), warn: jest.fn() }
 		)
 
