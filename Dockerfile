@@ -1,30 +1,24 @@
-FROM node:current-slim AS base
+FROM node:24-bookworm-slim AS build
 
-ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
-
-RUN corepack enable
-RUN npm install pm2 -g
-
-COPY . /app
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+ENV HUSKY=0
 WORKDIR /app
 
-FROM base AS prod-deps
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --prod --fix-lockfile
+RUN corepack enable && corepack prepare pnpm@11.4.0 --activate
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
+COPY . .
+RUN NODE_ENV=production pnpm build
 
-FROM base AS build
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --fix-lockfile
-RUN pnpm build
-
-FROM base
-
-# Copy built files and ecosystem config from development stage
-COPY --from=prod-deps /app/node_modules /app/node_modules
-COPY --from=build /app/dist /app/dist
-COPY --from=base /app/ecosystem.config.cjs ./ecosystem.config.cjs
-
+FROM node:24-bookworm-slim AS runtime
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/dist ./dist
+COPY --from=build --chown=node:node /app/package.json ./package.json
+RUN mkdir -p logs && chown node:node logs
+USER node
 EXPOSE 3001
-
-# CMD ["pm2-runtime", "ecosystem.config.cjs"]
-CMD ["pnpm", "start:prod"]
+CMD ["pm2-runtime", "ecosystem.config.cjs"]
 
