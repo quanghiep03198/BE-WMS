@@ -1,22 +1,8 @@
-import {
-	Body,
-	Controller,
-	Get,
-	HttpCode,
-	Param,
-	Post,
-	Query,
-	Res,
-	UnprocessableEntityException,
-	UseFilters,
-	Version,
-	VERSION_NEUTRAL
-} from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, Param, Post, Query, Res, UseFilters } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { FastifyReply } from 'fastify'
 import { Types } from 'mongoose'
 import { I18n, I18nContext, I18nService } from 'nestjs-i18n'
-import { z } from 'zod'
 
 import { RequestUser, RequireAuthorized } from '@common/decorators'
 import { HttpExceptionFilter } from '@common/filters/http-exception.filter'
@@ -33,12 +19,6 @@ import { manifestTitle } from '../helpers/manifest-title'
 import { ManifestExportService } from '../services/manifest-export.service'
 import { ManifestService } from '../services/manifest.service'
 
-function validateFactory(factoryCode: string) {
-	const factory = z.string().trim().min(1).max(10).safeParse(factoryCode)
-	if (!factory.success) throw new UnprocessableEntityException('Invalid X-User-Factory header')
-	return factory.data
-}
-
 @Controller('packing-manifest')
 @UseFilters(HttpExceptionFilter)
 export class ManifestController {
@@ -50,7 +30,6 @@ export class ManifestController {
 	) {}
 
 	@Get()
-	@Version('2')
 	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF, UserRole.INDUSTRIAL_ENGINEERING_STAFF)
 	async getPackingManifest(@Query(new ZodValidationPipe(manifestListValidator)) query: ManifestListDto) {
 		const factoryCode = this.configService.get<string>('APP_TENANCY')
@@ -59,7 +38,6 @@ export class ManifestController {
 
 	@Post('exports')
 	@HttpCode(200)
-	@Version('2')
 	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF, UserRole.INDUSTRIAL_ENGINEERING_STAFF)
 	async createExport(
 		@I18n() i18n: I18nContext<I18nTranslations>,
@@ -71,14 +49,12 @@ export class ManifestController {
 	}
 
 	@Get('exports/:jobId')
-	@Version('2')
 	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF, UserRole.INDUSTRIAL_ENGINEERING_STAFF)
 	async exportStatus(@RequestUser('_id') userId: Types.ObjectId, @Param('jobId') jobId: string) {
 		return this.exports.status(userId.toString(), jobId)
 	}
 
 	@Get('exports/:jobId/download')
-	@Version([VERSION_NEUTRAL, '2'])
 	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF, UserRole.INDUSTRIAL_ENGINEERING_STAFF)
 	async downloadExport(
 		@RequestUser('_id') userId: Types.ObjectId,

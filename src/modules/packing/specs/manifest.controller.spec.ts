@@ -1,13 +1,15 @@
 import { VersioningType } from '@nestjs/common'
-import { ConfigService } from '@nestjs/config'
+import { ConfigModule, ConfigService } from '@nestjs/config'
 import { FastifyAdapter, NestFastifyApplication } from '@nestjs/platform-fastify'
 import { Test } from '@nestjs/testing'
 import { I18nService } from 'nestjs-i18n'
 import { PinoLogger } from 'nestjs-pino'
+import { join } from 'node:path'
 import { Readable } from 'node:stream'
 
 import { JwtAuthGuard } from '@modules/auth/guards/jwt-auth.guard'
 import { RolesGuard } from '@modules/auth/guards/roles.guard'
+import { I18nHttpModule } from '../../../i18n/i18n-http.module'
 
 import 'reflect-metadata'
 
@@ -16,7 +18,7 @@ import { ManifestExportService } from '../services/manifest-export.service'
 import { ManifestService } from '../services/manifest.service'
 
 describe('manifest list API', () => {
-	it('routes v2 through validation and returns the unwrapped contract', async () => {
+	it('routes manifest requests without an API version and returns the unwrapped contract', async () => {
 		const getList = jest.fn().mockResolvedValue({
 			data: [],
 			totalDocs: 0,
@@ -40,15 +42,23 @@ describe('manifest list API', () => {
 		}
 		const getConfig = jest.fn((key: string) => (key === 'APP_TENANCY' ? 'VA1' : undefined))
 		const module = await Test.createTestingModule({
+			imports: [ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }), I18nHttpModule],
 			controllers: [ManifestController],
 			providers: [
 				{ provide: ManifestService, useValue: { getList } },
 				{ provide: ManifestExportService, useValue: exports },
-				{ provide: ConfigService, useValue: { get: getConfig } },
 				{ provide: I18nService, useValue: { t: (key: string) => key } },
 				{ provide: PinoLogger, useValue: { error: jest.fn() } }
 			]
 		})
+			.overrideProvider(ConfigService)
+			.useValue({
+				get: getConfig,
+				getOrThrow: () => ({
+					fallbackLanguage: 'en',
+					loaderOptions: { path: join(process.cwd(), 'src', 'i18n'), watch: false }
+				})
+			})
 			.overrideGuard(JwtAuthGuard)
 			.useValue({
 				canActivate: (context) => {
@@ -65,7 +75,7 @@ describe('manifest list API', () => {
 		await app.init()
 		await app.getHttpAdapter().getInstance().ready()
 		try {
-			const headers = { 'x-api-version': '2', 'x-user-factory': 'VA1' }
+			const headers = { 'x-user-factory': 'VA1' }
 			const response = await app.inject({ method: 'GET', url: '/api/packing-manifest?_page=2', headers })
 			expect(response.statusCode).toBe(200)
 			expect(response.json()).toEqual({
@@ -105,13 +115,14 @@ describe('manifest list API', () => {
 			const withoutFactoryHeader = await app.inject({
 				method: 'GET',
 				url: '/api/packing-manifest',
-				headers: { 'x-api-version': '2' }
+				headers: {}
 			})
 			expect(withoutFactoryHeader.statusCode).toBe(200)
 			expect(getList).toHaveBeenLastCalledWith('VA1', { page: 1, pageSize: 100 })
-			getConfig.mockReturnValueOnce(undefined)
-			const invalidFactory = await app.inject({ method: 'GET', url: '/api/packing-manifest', headers })
-			expect(invalidFactory.statusCode).toBe(422)
+			getConfig.mockReturnValueOnce('VB2')
+			const configuredFactory = await app.inject({ method: 'GET', url: '/api/packing-manifest', headers })
+			expect(configuredFactory.statusCode).toBe(200)
+			expect(getList).toHaveBeenLastCalledWith('VB2', { page: 1, pageSize: 100 })
 			expect(
 				(await app.inject({ method: 'GET', url: '/api/packing-manifest?sortBy=invalid', headers })).statusCode
 			).toBe(422)
@@ -123,7 +134,7 @@ describe('manifest list API', () => {
 						headers: { ...headers, 'x-api-version': '1' }
 					})
 				).statusCode
-			).toBe(404)
+			).toBe(200)
 			const post = await app.inject({
 				method: 'POST',
 				url: '/api/packing-manifest/exports',
@@ -136,10 +147,12 @@ describe('manifest list API', () => {
 			const exportWithoutFactoryHeader = await app.inject({
 				method: 'POST',
 				url: '/api/packing-manifest/exports',
-				headers: { 'x-api-version': '2' },
+				headers: {},
 				payload: { po: 'A' }
 			})
-			expect(exportWithoutFactoryHeader.statusCode).toBe(422)
+			expect(exportWithoutFactoryHeader.statusCode).toBe(200)
+			expect(exportWithoutFactoryHeader.json()).toEqual({ jobId: 'job' })
+			expect(exports.create).toHaveBeenLastCalledWith('507f1f77bcf86cd799439011', 'VA1', { po: 'A' }, 'en')
 			expect(
 				(
 					await app.inject({
@@ -149,14 +162,16 @@ describe('manifest list API', () => {
 						payload: { po: 'A' }
 					})
 				).statusCode
-			).toBe(404)
+			).toBe(200)
 			const status = await app.inject({ method: 'GET', url: '/api/packing-manifest/exports/job', headers })
+			expect(status.statusCode).toBe(200)
 			expect(status.json()).toEqual({ status: 'pending', processedRows: 0, totalRows: 0 })
 			const download = await app.inject({
 				method: 'GET',
 				url: '/api/packing-manifest/exports/job/download',
 				headers
 			})
+			expect(download.statusCode).toBe(200)
 			expect(download.body).toBe('xlsx')
 			expect(download.headers['content-type']).toContain('spreadsheetml')
 			const browserDownload = await app.inject({
@@ -165,6 +180,15 @@ describe('manifest list API', () => {
 			})
 			expect(browserDownload.statusCode).toBe(200)
 			expect(browserDownload.body).toBe('xlsx')
+			for (const request of [
+				{ method: 'GET' as const, url: '/api/packing-manifest' },
+				{ method: 'POST' as const, url: '/api/packing-manifest/exports', payload: { po: 'A' } },
+				{ method: 'GET' as const, url: '/api/packing-manifest/exports/job' },
+				{ method: 'GET' as const, url: '/api/packing-manifest/exports/job/download' }
+			]) {
+				const result = await app.inject({ ...request, headers: { 'x-api-version': '2' } })
+				expect(result.statusCode).toBe(200)
+			}
 		} finally {
 			await app.close()
 		}
