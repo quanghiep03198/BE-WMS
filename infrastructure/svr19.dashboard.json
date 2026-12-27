@@ -2217,7 +2217,7 @@
 	"preload": false,
 	"refresh": "",
 	"schemaVersion": 40,
-	"tags": [],
+	"tags": ["nodejs", "bullmq", "loki"],
 	"templating": {
 		"list": [
 			{
