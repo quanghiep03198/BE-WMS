@@ -1,21 +1,24 @@
 name: Deploy app to Windows Server (Self-hosted)
 
+# * In the future, should change to merge_group from develop/staging to main branch
+
 on:
-  pull_request:
-    types: [closed]
+  push:
     branches:
-      - main
+      - staging
+  pull_request:
+    branches:
+      - staging
+  workflow_dispatch:
 
 jobs:
   sonarcloud:
-    if: ${{ github.event.pull_request.merged == true && (github.event.pull_request.head.ref == 'develop' || github.event.pull_request.head.ref == 'staging') }}
     name: SonarCloud
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
 
       - name: SonarCloud Scan
         uses: SonarSource/sonarcloud-github-action@master
@@ -24,14 +27,13 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
 
   deploy-server-19:
-    if: ${{ github.event.pull_request.merged == true && (github.event.pull_request.head.ref == 'develop' || github.event.pull_request.head.ref == 'staging') }}
+    if: ${{github.ref == 'refs/heads/staging'}}
     name: Deploy to server 0.19
     runs-on: [self-hosted, "Server-19"]
     steps:
       - uses: actions/checkout@v4
         with:
           clean: false
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
 
       - name: Load environment variables
         env:
@@ -52,14 +54,13 @@ jobs:
           pm2 save
 
   deploy-server-201:
-    if: ${{ github.event.pull_request.merged == true && (github.event.pull_request.head.ref == 'develop' || github.event.pull_request.head.ref == 'staging') }}
+    if: ${{github.ref == 'refs/heads/staging'}}
     name: Deploy to server 201.201
     runs-on: [self-hosted, "Server-201201"]
     steps:
       - uses: actions/checkout@v4
         with:
           clean: false
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
       - name: Load environment variables
         env:
           DEPLOY_ENV: ${{ secrets.ENV_VARIABLE_SVR201201 }}
@@ -79,14 +80,13 @@ jobs:
           pm2 save
 
   deploy-server-5251:
-    if: ${{ github.event.pull_request.merged == true && (github.event.pull_request.head.ref == 'develop' || github.event.pull_request.head.ref == 'staging') }}
+    if: ${{github.ref == 'refs/heads/staging'}}
     name: Deploy to server 5.251
     runs-on: [self-hosted, "Server-5251"]
     steps:
       - uses: actions/checkout@v4
         with:
           clean: false
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
 
       - name: Load environment variables
         run: |
