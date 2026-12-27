@@ -2,14 +2,7 @@ import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/c
 import { ConfigService } from '@nestjs/config'
 import { HttpAdapterHost } from '@nestjs/core'
 import { FastifyInstance } from 'fastify'
-import {
-	AcceptLanguageResolver,
-	HeaderResolver,
-	I18nMiddleware,
-	I18nModule,
-	I18nOptions,
-	QueryResolver
-} from 'nestjs-i18n'
+import { AcceptLanguageResolver, I18nMiddleware, I18nModule, I18nOptions, QueryResolver } from 'nestjs-i18n'
 
 import { I18N_CONFIG_TOKEN } from '../configs/i18n.config'
 
@@ -21,11 +14,7 @@ import { I18N_CONFIG_TOKEN } from '../configs/i18n.config'
 				...configService.getOrThrow<I18nOptions>(I18N_CONFIG_TOKEN),
 				disableMiddleware: true
 			}),
-			resolvers: [
-				{ use: QueryResolver, options: ['lng'] },
-				new HeaderResolver(['X-Language']),
-				AcceptLanguageResolver
-			]
+			resolvers: [{ use: QueryResolver, options: ['lng'] }, AcceptLanguageResolver]
 		})
 	]
 })

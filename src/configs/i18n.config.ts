@@ -1,5 +1,5 @@
 import { registerAs } from '@nestjs/config'
-import { AcceptLanguageResolver, HeaderResolver, type I18nOptions } from 'nestjs-i18n'
+import { AcceptLanguageResolver, type I18nOptions } from 'nestjs-i18n'
 import path from 'node:path'
 
 import { env } from '@common/utils'
@@ -17,6 +17,6 @@ export default registerAs(I18N_CONFIG_TOKEN, (): I18nOptions => {
 			watch: env('NODE_ENV') === 'development'
 		},
 		typesOutputPath: path.resolve(process.cwd(), 'src', 'generated', 'i18n.generated.ts'),
-		resolvers: [AcceptLanguageResolver, new HeaderResolver(['Accept-Language'])]
+		resolvers: [AcceptLanguageResolver]
 	}
 })
