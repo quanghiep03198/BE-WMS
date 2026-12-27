@@ -87,6 +87,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           clean: false
+
       - name: Load environment variables
         env:
           DEPLOY_ENV: ${{ secrets.ENV_VARIABLE_SVR201201 }}
@@ -116,9 +117,10 @@ jobs:
           clean: false
 
       - name: Load environment variables
+        env:
+          DEPLOY_ENV: ${{ secrets.ENV_VARIABLE_SVR5251 }}
         run: |
-          $env = "${{ secrets.ENV_VARIABLE_SVR5251 }}"
-          $env | Out-File -FilePath .env -Encoding utf8
+          $env:DEPLOY_ENV | Out-File -FilePath .env -Encoding utf8
 
       - name: Install dependencies
         run: |
