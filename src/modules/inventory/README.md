@@ -227,25 +227,25 @@ Các event thuộc `inventory/domain` là event nội bộ của NestJS CQRS, kh
 
 Các model sau được [InventoryModule](./inventory.module.ts) đăng ký trên `DATA_WAREHOUSE_CONNECTION`:
 
-| Collection | Schema | Dữ liệu chính / vai trò |
-| ---------- | ------ | ----------------------- |
-| `mo_inventory_audit` | [MoInventoryAudit](./infrastructure/persistence/mongodb/schemas/inventory-audit.schema.ts) | Audit tồn kho theo MO/tháng: trạng thái chốt, vị trí kho, revision và `size_ledger` chứa số lượng theo size |
-| `inventory_audit_control` | [InventoryAuditControl](./infrastructure/persistence/mongodb/schemas/inventory-closure.schema.ts) | Document điều khiển checkout (`_id: "checkout"`); lưu `rollback_month` và `revision` |
+| Collection                          | Schema                                                                                                     | Dữ liệu chính / vai trò                                                                                                  |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `mo_inventory_audit`                | [MoInventoryAudit](./infrastructure/persistence/mongodb/schemas/inventory-audit.schema.ts)                 | Audit tồn kho theo MO/tháng: trạng thái chốt, vị trí kho, revision và `size_ledger` chứa số lượng theo size              |
+| `inventory_audit_control`           | [InventoryAuditControl](./infrastructure/persistence/mongodb/schemas/inventory-closure.schema.ts)          | Document điều khiển checkout (`_id: "checkout"`); lưu `rollback_month` và `revision`                                     |
 | `inventory_audit_rollback_snapshot` | [InventoryAuditRollbackSnapshot](./infrastructure/persistence/mongodb/schemas/inventory-closure.schema.ts) | Bản sao audit tháng hiện tại khi rollback, gắn `rollback_month`, `mo_no` và `year_month` để phục vụ tính lại khi kết đơn |
-| `inventory_audit_operation_lock` | [InventoryAuditOperationLock](./infrastructure/persistence/mongodb/schemas/inventory-closure.schema.ts) | Khóa thao tác checkout/rollback (`_id: "checkout"`), lưu `owner`, `expires_at` và `fenced_at` |
-| `inventory_audit_write_guard` | [InventoryAuditWriteGuard](./infrastructure/persistence/mongodb/schemas/inventory-closure.schema.ts) | Document revision theo tháng/bucket, dùng tạo xung đột ghi giữa checkout và các writer tham gia giao thức |
+| `inventory_audit_operation_lock`    | [InventoryAuditOperationLock](./infrastructure/persistence/mongodb/schemas/inventory-closure.schema.ts)    | Khóa thao tác checkout/rollback (`_id: "checkout"`), lưu `owner`, `expires_at` và `fenced_at`                            |
+| `inventory_audit_write_guard`       | [InventoryAuditWriteGuard](./infrastructure/persistence/mongodb/schemas/inventory-closure.schema.ts)       | Document revision theo tháng/bucket, dùng tạo xung đột ghi giữa checkout và các writer tham gia giao thức                |
 
 Module còn sử dụng model MO/PO từ [OrderModule](../order/order.module.ts), model EPC và ledger ngày từ [FinishedGoodsModule](../finished-goods/finished-goods.module.ts). Tích hợp MSSQL ánh xạ riêng qua [InventoryAuditEntity](./infrastructure/persistence/mssql/entities/inventory-report.entity.ts) tới bảng `dv_invprodmst`.
 
 ### 6.2 Liên kết và tham chiếu
 
-| Liên kết | Cách lưu / ý nghĩa |
-| -------- | ------------------ |
-| Audit → MO | `mo_no` là chuỗi; virtual `mo_specification` ghép với `ManufacturingOrder.mo_no` |
-| Audit → vị trí kho | `storage_locations` là mảng ObjectId `ref: StorageLocation`, mặc định `[]` và có autopopulate |
-| Audit → số lượng theo size | `size_ledger` là object có key là mã size; mỗi giá trị chứa số lượng đặt, tồn đầu kỳ, nhập/xuất và nhập/xuất bổ sung |
-| Rollback → snapshot | `rollback_month` trên control xác định kỳ đang được mở lại; snapshot lưu bản sao audit tháng hiện tại theo MO để hợp nhất khi kết đơn lại |
-| Checkout / writer → guard | Khóa guard có dạng `<year_month>:<bucket>`; writer chọn bucket theo MO, checkout chạm tất cả bucket của các tháng liên quan |
+| Liên kết                   | Cách lưu / ý nghĩa                                                                                                                        |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Audit → MO                 | `mo_no` là chuỗi; virtual `mo_specification` ghép với `ManufacturingOrder.mo_no`                                                          |
+| Audit → vị trí kho         | `storage_locations` là mảng ObjectId `ref: StorageLocation`, mặc định `[]` và có autopopulate                                             |
+| Audit → số lượng theo size | `size_ledger` là object có key là mã size; mỗi giá trị chứa số lượng đặt, tồn đầu kỳ, nhập/xuất và nhập/xuất bổ sung                      |
+| Rollback → snapshot        | `rollback_month` trên control xác định kỳ đang được mở lại; snapshot lưu bản sao audit tháng hiện tại theo MO để hợp nhất khi kết đơn lại |
+| Checkout / writer → guard  | Khóa guard có dạng `<year_month>:<bucket>`; writer chọn bucket theo MO, checkout chạm tất cả bucket của các tháng liên quan               |
 
 `ref` và virtual populate hỗ trợ truy vấn nhưng không tạo khóa ngoại hay bảo đảm document được tham chiếu tồn tại. Snapshot và các collection điều khiển liên hệ với audit bằng dữ liệu ứng dụng, không phải FK.
 
@@ -316,15 +316,15 @@ Các tên trong bảng là **class exception nội bộ**, không phải mã l�
 
 Các endpoint điều chỉnh bổ sung, checkout và rollback checkout dùng [InventoryAuditExceptionFilter](./presentation/filters/inventory-audit.filter.ts):
 
-| Exception | Tình huống | HTTP |
-| --------- | ---------- | ---- |
-| `SupplementalQtyExcessException` | Số lượng điều chỉnh làm vượt hạn mức hoặc số xuất lớn hơn số nhập khả dụng | `400 Bad Request` |
-| `CheckoutTimeNotElapsedException`, `CheckoutNotAvailableException` | Tháng hoặc thời điểm không nằm trong lịch cho phép checkout | `400 Bad Request` |
-| `AlreadyCheckedOutException` | Kỳ đã được kết đơn | `409 Conflict` |
-| `DuplicatedCheckoutProcessException`, `ClosureLockExpiredException` | Đang có thao tác checkout/rollback khác hoặc khóa không còn hiệu lực | `409 Conflict` |
-| `RollbackNotAvailableException`, `CheckoutNotRollbackableException` | Ngoài thời gian cho phép rollback hoặc kỳ không đủ điều kiện rollback | `409 Conflict` |
-| `EarlierRollbackUnresolvedException`, `ManualCheckoutRequiresRollbackException` | Còn kỳ rollback chưa xử lý hoặc checkout thủ công ngày 2 chưa rollback kỳ tương ứng | `409 Conflict` |
-| `EarlierInventoryMonthPendingException`, `InventoryNotEligibleForCheckoutException`, `NextInventoryMonthCompletedException` | Có tháng trước chưa chốt, kỳ cần chốt không đủ điều kiện hoặc tháng kế tiếp đã chốt | `409 Conflict` |
+| Exception                                                                                                                   | Tình huống                                                                          | HTTP              |
+| --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------------- |
+| `SupplementalQtyExcessException`                                                                                            | Số lượng điều chỉnh làm vượt hạn mức hoặc số xuất lớn hơn số nhập khả dụng          | `400 Bad Request` |
+| `CheckoutTimeNotElapsedException`, `CheckoutNotAvailableException`                                                          | Tháng hoặc thời điểm không nằm trong lịch cho phép checkout                         | `400 Bad Request` |
+| `AlreadyCheckedOutException`                                                                                                | Kỳ đã được kết đơn                                                                  | `409 Conflict`    |
+| `DuplicatedCheckoutProcessException`, `ClosureLockExpiredException`                                                         | Đang có thao tác checkout/rollback khác hoặc khóa không còn hiệu lực                | `409 Conflict`    |
+| `RollbackNotAvailableException`, `CheckoutNotRollbackableException`                                                         | Ngoài thời gian cho phép rollback hoặc kỳ không đủ điều kiện rollback               | `409 Conflict`    |
+| `EarlierRollbackUnresolvedException`, `ManualCheckoutRequiresRollbackException`                                             | Còn kỳ rollback chưa xử lý hoặc checkout thủ công ngày 2 chưa rollback kỳ tương ứng | `409 Conflict`    |
+| `EarlierInventoryMonthPendingException`, `InventoryNotEligibleForCheckoutException`, `NextInventoryMonthCompletedException` | Có tháng trước chưa chốt, kỳ cần chốt không đủ điều kiện hoặc tháng kế tiếp đã chốt | `409 Conflict`    |
 
 Filter giữ mã của `HttpException` (ví dụ `ConflictException` khi audit không còn được chỉnh sửa), ánh xạ `TokenExpiredError` sang `401`; lỗi không được nhận diện mặc định là `500`. Đọc và xuất báo cáo dùng filter chung, không dùng bảng ánh xạ checkout này.
 
@@ -334,25 +334,25 @@ Các exception dưới đây thuộc [domain exceptions](../finished-goods/domai
 
 Với `stock-in`, `stock-out` và `recall`, [StockExceptionFilter](../finished-goods/presentation/filters/stock-exception.filter.ts) ánh xạ:
 
-| Exception | Tình huống | HTTP qua StockExceptionFilter |
-| --------- | ---------- | ------------------------------ |
-| `ExcessInboundOrderException` | Số lượng nhập vượt hạn mức | `400 Bad Request` |
-| `ExcessOutboundOrderException` | Số lượng xuất vượt hạn mức | `400 Bad Request` |
-| `InsufficientInventoryException` | Tồn kho không đủ | `400 Bad Request` |
-| `NoEligibleInStockEpcException`, `NoEligibleRecallEpcException`, `NoEligibleStockOutEpcException` | Không có EPC đủ điều kiện nhập, thu hồi hoặc xuất tương ứng | `400 Bad Request` |
-| `StockTransactionNotRollbackableException`, `NoStockTransactionRolledbackException` | Giao dịch hoặc dữ liệu không còn đủ điều kiện hoàn tác | `422 Unprocessable Entity` |
-| `NoManfacturingOrderLedgerUpdatedException` | Không cập nhật được ledger MO theo điều kiện ghi | `422 Unprocessable Entity` |
-| `UpdateFinishedGoodsEpcsConflictException` | Không cập nhật đủ EPC theo điều kiện ghi | `422 Unprocessable Entity` |
+| Exception                                                                                         | Tình huống                                                  | HTTP qua StockExceptionFilter |
+| ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------- |
+| `ExcessInboundOrderException`                                                                     | Số lượng nhập vượt hạn mức                                  | `400 Bad Request`             |
+| `ExcessOutboundOrderException`                                                                    | Số lượng xuất vượt hạn mức                                  | `400 Bad Request`             |
+| `InsufficientInventoryException`                                                                  | Tồn kho không đủ                                            | `400 Bad Request`             |
+| `NoEligibleInStockEpcException`, `NoEligibleRecallEpcException`, `NoEligibleStockOutEpcException` | Không có EPC đủ điều kiện nhập, thu hồi hoặc xuất tương ứng | `400 Bad Request`             |
+| `StockTransactionNotRollbackableException`, `NoStockTransactionRolledbackException`               | Giao dịch hoặc dữ liệu không còn đủ điều kiện hoàn tác      | `422 Unprocessable Entity`    |
+| `NoManfacturingOrderLedgerUpdatedException`                                                       | Không cập nhật được ledger MO theo điều kiện ghi            | `422 Unprocessable Entity`    |
+| `UpdateFinishedGoodsEpcsConflictException`                                                        | Không cập nhật đủ EPC theo điều kiện ghi                    | `422 Unprocessable Entity`    |
 
 **Lưu ý:** `DELETE /finished-goods/transactions/:stockFlow/:transactionId` hiện dùng [HttpExceptionFilter](../../common/filters/http-exception.filter.ts), không dùng `StockExceptionFilter`. Do đó các exception rollback kế thừa `Error` ở bảng trên mặc định thành `500` tại endpoint này, không phải `422`.
 
 Với `exchange-manufacturing-order` và `upsert-epcs-match`, [MoExchageExceptionFilter](../finished-goods/presentation/filters/mo-exchange.filter.ts) ánh xạ:
 
-| Exception | Tình huống | HTTP qua MoExchageExceptionFilter |
-| --------- | ---------- | ---------------------------------- |
-| `ExcessInboundOrderException` | Vượt hạn mức nhập của MO | `400 Bad Request` |
-| `MismatchingMoSpecsException`, `MismatchingSizeNumberException` | Thông số MO hoặc size không khớp | `400 Bad Request` |
-| `NoExchangableEpcException` | Không có EPC có thể trao đổi | `404 Not Found` |
+| Exception                                                             | Tình huống                                                | HTTP qua MoExchageExceptionFilter                                                                                   |
+| --------------------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `ExcessInboundOrderException`                                         | Vượt hạn mức nhập của MO                                  | `400 Bad Request`                                                                                                   |
+| `MismatchingMoSpecsException`, `MismatchingSizeNumberException`       | Thông số MO hoặc size không khớp                          | `400 Bad Request`                                                                                                   |
+| `NoExchangableEpcException`                                           | Không có EPC có thể trao đổi                              | `404 Not Found`                                                                                                     |
 | `NoExchangableMoException`, `ManufacturingOrderCapacityExceededError` | Không có MO đích phù hợp hoặc guard cập nhật MO không đạt | `500 Internal Server Error` theo nhánh mặc định của filter, nếu exception đến filter mà không được chuyển đổi trước |
 
 Hai filter FinishedGoods mặc định trả `500` cho exception không được ánh xạ. Không áp dụng mã HTTP của một filter cho endpoint dùng filter khác.
@@ -384,7 +384,7 @@ Hai filter FinishedGoods mặc định trả `500` cho exception không được
 
 Hướng dẫn sửa đổi và kiểm thử nằm trong [TESTING.md](./TESTING.md).
 
-## 12. Việc còn tồn đọng
+## 10. Việc còn tồn đọng
 
 - [ ] Thiếu E2E test và Integration test cho toàn bộ chức năng trong module
 - [ ] Chưa update lại document Postman
