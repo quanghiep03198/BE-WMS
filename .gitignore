@@ -15,6 +15,9 @@ yarn-debug.log*
 yarn-error.log*
 lerna-debug.log*
 
+# Agent
+.superpowers
+
 # OS
 .DS_Store
 
