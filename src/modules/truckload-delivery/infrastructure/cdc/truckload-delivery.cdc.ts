@@ -4,12 +4,15 @@ import { isUndefined, omitBy, uniq } from 'lodash'
 import omit from 'lodash/omit'
 import { Types } from 'mongoose'
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
-import { Equal, Not, QueryDeepPartialEntity, Repository } from 'typeorm'
+import { Equal, Not, Repository } from 'typeorm'
 
 import { CdcHandler } from '@databases/cdc/decorators'
 import { CdcEchoRegistryService } from '@databases/cdc/services/cdc-echo-registery.service'
 import { CdcChangeContext, ICdcHandler } from '@databases/cdc/types'
 import { DATA_SOURCE_DATA_LAKE, DATA_WAREHOUSE_CONNECTION, DATABASE_SCHEMA, RecordStatus } from '@databases/constants'
+import { Bit } from '@databases/transformers/bool.transformer'
+import { TruckloadDeliveryStatus } from '@modules/truckload-delivery/domain/constants'
+import { TruckloadDeliveryDispatchOrder } from '@modules/truckload-delivery/domain/types'
 import { TruckloadDelivery, TruckloadDeliveryModel } from '../persistence/mongodb/schemas/truckload-delivery.schema'
 import { TruckloadDeliveryEntity } from '../persistence/mssql/entities/truckload-delivery.entity'
 
@@ -19,29 +22,25 @@ export const TRUCKLOAD_DELIVERY_TABLE = 'dv_truckload_delivery'
 export const getDeletedRowEchoKey = (dispatchOrder: string, po: string) => `delete:${dispatchOrder}:${po}`
 
 type TruckloadDeliveryCdcRow = {
-	sync_id?: string | null
 	keyid: number
-	isactive?: string
-	dispatch_order: string
+	sync_id: Nullish<string>
+	dispatch_order: TruckloadDeliveryDispatchOrder
 	po: string
 	outbound_qty: number
-	factory_code?: string
-	license_plate?: string | null
-	container_number?: string | null
-	seal_number?: string | null
-	approval_status?: string
-	factory_entrance_time?: Date | null
-	container_sealing_time?: Date | null
-	factory_departure_time?: Date | null
-	actual_factory_departure_time?: Date | null
-	punctured_container?: boolean
-	smelling_container?: boolean
-	moist_container?: boolean
-	ie_signature?: string | null
-	warehouse_officer_signature?: string | null
-	security_1_signature?: string | null
-	security_2_signature?: string | null
-	remark?: string | null
+	factory_code: FactoryCode
+	approval_status: TruckloadDeliveryStatus
+	isactive: RecordStatus
+	license_plate: Nullish<string>
+	container_number: Nullish<string>
+	seal_number: Nullish<string>
+	punctured_container: Bit
+	smelling_container: Bit
+	moist_container: Bit
+	factory_entrance_time: Nullish<Date>
+	container_sealing_time: Nullish<Date>
+	factory_departure_time: Nullish<Date>
+	actual_factory_departure_time: Nullish<Date>
+	remark: Nullish<string>
 }
 
 const normalizeCode = (value: string | null | undefined) =>
@@ -177,7 +176,12 @@ export class TruckloadDeliveryCdcHandler implements ICdcHandler<TruckloadDeliver
 
 		await this.repository.update(
 			{ dispatch_order: Equal(row.dispatch_order), id: Not(Equal(row.keyid)) },
-			omit(row, ['dispatch_order', 'po', 'outbound_qty', 'keyid']) as QueryDeepPartialEntity<TruckloadDeliveryEntity>
+			{
+				...omit(row, ['dispatch_order', 'po', 'outbound_qty', 'keyid']),
+				moist_container: Boolean(row.moist_container),
+				punctured_container: Boolean(row.punctured_container),
+				smelling_container: Boolean(row.smelling_container)
+			}
 		)
 	}
 
