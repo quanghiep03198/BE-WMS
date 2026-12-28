@@ -28,7 +28,7 @@ export class GetArchivedEpcSpecsHandler implements IQueryHandler<GetArchivedEpcS
 			}>([
 				{
 					$match: {
-						scannable: { $ne: null },
+						scannable: { $in: [true, false] },
 						mo_no: { $ne: FALLBACK_VALUE },
 						factory_shoes_style: { $ne: FALLBACK_VALUE },
 						size_numcode: { $ne: FALLBACK_VALUE },
