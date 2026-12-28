@@ -34,84 +34,79 @@ Generic function names (`handle`, `process`, `execute`, `run`) are only acceptab
 Organise by **modules/feature first**, not by technical layer.
 
 ```
-
+   ├── .compodoc/
+   ├── .github/
+   │ └── workflows
+   │ └── cicd.yml
+   ├── .husky/
+   ├── .vscode/
+   ├── docs/
+   ├── logs/
+   ├── node_modules/
+   ├── infrastructure/
+   ├── src/
+   │ ├── common/
+   │ │ ├── constants/
+   │ │ ├── decorators/
+   │ │ ├── filters/
+   │ │ ├── helper/
+   │ │ ├── interceptors/
+   │ │ ├── pipes/
+   │ │ ├── types/
+   │ │ ├── interceptors/
+   │ │ └── utils/
+   │ ├── configs/
+   │ │ ├── app.config.ts
+   │ │ └── app.config.validator.ts
+   │ ├── databases/
+   │ │ ├── constants/
+   │ │ ├── migrations/
+   │ │ ├── seeds/
+   │ │ ├── transformers/
+   │ │ ├── data-source.ts
+   │ │ ├── database.module.ts
+   │ │ └── seed.ts
+   │ ├── events/
+   │ │ └── event.gateway.ts
+   │ ├── generated/
+   │ │ └── i18n.generated.ts
+   │ ├── i18n/
+   │ │ ├── cn/
+   │ │ ├── en/
+   │ │ ├── km/
+   │ │ └── vi/
+   │ ├── jobs/
+   │ │ └── rotate-log.job.ts
+   │ ├── redis/
+   │ │ ├── constants/
+   │ │ ├── redis.module.ts
+   │ │ └── redis.service.ts
+   │ ├── modules/
+   │ │ ├── auth/
+   │ │ ├── users/
+   │ │ ├── rfid/
+   │ │ └── ...
+   │ ├── app.module.ts
+   │ ├── app.controller.ts
+   │ ├── main.ts
+   │ └── ...
+   ├── test/
+   ├── .env.example
+   ├── commitlint.config.js
+   ├── docker-compose.yaml
+   ├── Dockerfile
+   ├── ecosystem.config.cjs
+   ├── nest-cli.json
+   ├── package.json
+   ├── pnpm-lock.yaml
+   ├── sonar-project.properties
+   ├── tsconfig.build.json
+   ├── tsconfig.json
+   ├── rspack.config.js
+   └── ...
 ```
 
-├── .compodoc/
-├── .github/
-│ └── workflows
-│ └── cicd.yml
-├── .husky/
-├── .vscode/
-├── docs/
-├── logs/
-├── node_modules/
-├── infrastructure/
-├── src/
-│ ├── common/
-│ │ ├── constants/
-│ │ ├── decorators/
-│ │ ├── filters/
-│ │ ├── helper/
-│ │ ├── interceptors/
-│ │ ├── pipes/
-│ │ ├── types/
-│ │ ├── interceptors/
-│ │ └── utils/
-│ ├── configs/
-│ │ ├── app.config.ts
-│ │ └── app.config.validator.ts
-│ ├── databases/
-│ │ ├── constants/
-│ │ ├── migrations/
-│ │ ├── seeds/
-│ │ ├── transformers/
-│ │ ├── data-source.ts
-│ │ ├── database.module.ts
-│ │ └── seed.ts
-│ ├── events/
-│ │ └── event.gateway.ts
-│ ├── generated/
-│ │ └── i18n.generated.ts
-│ ├── i18n/
-│ │ ├── cn/
-│ │ ├── en/
-│ │ └── vi/
-│ ├── jobs/
-│ │ └── rotate-log.job.ts
-│ ├── redis/
-│ │ ├── constants/
-│ │ ├── redis.module.ts
-│ │ └── redis.service.ts
-│ ├── modules/
-│ │ ├── auth/
-│ │ ├── users/
-│ │ ├── rfid/
-│ │ └── ...
-│ ├── app.module.ts
-│ ├── app.controller.ts
-│ ├── main.ts
-│ └── ...
-├── test/
-├── .env.example
-├── commitlint.config.js
-├── docker-compose.yaml
-├── Dockerfile
-├── ecosystem.config.cjs
-├── nest-cli.json
-├── package.json
-├── pnpm-lock.yaml
-├── sonar-project.properties
-├── tsconfig.build.json
-├── tsconfig.json
-├── rspack.config.js
-└── ...
-
-```
-
-```
-
-`shared/` — add code here only when at least two modules use it and the logic is genuinely generic.  
+`shared/` — add code here only when at least two modules use it and the logic is genuinely generic.
 `infrastructure/` — no business logic here; only integration with external systems.
 
 ---
@@ -192,10 +187,12 @@ Never log: passwords, access/refresh tokens, secret keys, private keys, full pay
 ## API
 
 - Uniform response envelope across the entire system:
-   ```json
-   { "data": {}, "meta": {}, "error": null }
-   { "data": null, "meta": {}, "error": { "code": "USER_NOT_FOUND", "message": "User not found" } }
-   ```
+
+```json
+   { "metadata": {}, "status": 200, "message": "", "timestamp": "2026-01-01T00:00:00Z", "path": "/api/example" }
+   { "metadata": null, "status": 404, "message": "Not Found", "timestamp": "2026-01-01T00:00:00Z", "path": "/api/example" }
+```
+
 - All list endpoints must support **pagination** (`page`, `limit`, `total`, `totalPages`, `hasNextPage`). Use cursor-based pagination when appropriate.
 - Public APIs or APIs with multiple dependents need explicit **versioning** (`/api/v1/`, `/api/v2/`).
 
