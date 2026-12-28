@@ -2,7 +2,7 @@
 
 Tài liệu mô tả cách các thành phần của hệ thống quản lý kho (WMS) kết nối và được triển khai. Sơ đồ hệ thống giải thích **ứng dụng hoạt động như thế nào**; sơ đồ triển khai giải thích **ứng dụng được đưa lên máy chủ như thế nào**.
 
-## System Architecture Diagram
+## 1. System Architecture Diagram
 
 ```mermaid
 flowchart LR
@@ -64,7 +64,7 @@ flowchart LR
 | **Data Layer — dữ liệu**         | MongoDB, Redis Cache              | MongoDB lưu dữ liệu nghiệp vụ; Redis lưu tạm dữ liệu để hỗ trợ truy cập nhanh.         |
 | **Integration Layer — tích hợp** | BullMQ và worker, CDC, SQL Server | Xử lý việc nền và trao đổi dữ liệu với hệ thống cũ; BullMQ dùng Redis để lưu hàng đợi. |
 
-## Deployment Diagram
+## 2. Deployment Diagram
 
 ```mermaid
 flowchart TB
@@ -74,6 +74,7 @@ flowchart TB
         GIT --> ACTION[GitHub Actions]
         ACTION --> RUNNER[Self-hosted Runner]
     end
+
     subgraph DEP["Deployment Architecture"]
         direction LR
         IIS[IIS / React PWA]
@@ -81,28 +82,60 @@ flowchart TB
         DATA[(Data Services)]
         API --> DATA
     end
+
+    subgraph OBS["Observability & Monitoring"]
+        direction LR
+        PROM[Prometheus]
+        COLLECTOR[Log Collector]
+        LOKI[Grafana Loki]
+        GRAFANA[Grafana Dashboard]
+
+        COLLECTOR -->|Push Logs| LOKI
+        GRAFANA -->|PromQL| PROM
+        GRAFANA -->|LogQL| LOKI
+    end
+
     RUNNER -->|Deploy Frontend| IIS
     RUNNER -->|Deploy Backend| API
+
+    PROM -->|Scrape Metrics| API
+    API -.->|Application Logs| COLLECTOR
+
     class DEV,GIT,ACTION,RUNNER purple
     class IIS,API blue
     class DATA green
+    class PROM,LOKI,GRAFANA,COLLECTOR orange
 ```
 
-### Luồng triển khai
+### Luồng triển khai và vận hành
 
-1. Lập trình viên đưa mã nguồn lên GitHub; GitHub Actions chạy quy trình tự động.
-2. Với backend, self-hosted runner là máy do nhóm quản lý: máy này lấy mã nguồn, cài thư viện, build ứng dụng và yêu cầu PM2 khởi động lại ứng dụng NestJS.
-3. IIS cung cấp giao diện React PWA; backend kết nối các dịch vụ dữ liệu như MongoDB, Redis và SQL Server theo cấu hình môi trường.
+1. Lập trình viên đưa mã nguồn lên GitHub; GitHub Actions kích hoạt quy trình CI/CD tự động theo cấu hình workflow.
+2. Self-hosted Runner chạy trên máy chủ do nhóm quản lý, thực hiện lấy mã nguồn, cài đặt thư viện, build ứng dụng và yêu cầu PM2 khởi động lại backend NestJS.
+3. IIS Web Server phục vụ giao diện React PWA. Client giao tiếp với backend thông qua REST API, Socket.IO và Server-Sent Events (SSE).
+4. Backend kết nối với MongoDB, Redis và SQL Server để xử lý nghiệp vụ, lưu trữ, quản lý cache và đồng bộ dữ liệu.
+5. Nhóm Observability & Monitoring hỗ trợ giám sát hệ thống thông qua Prometheus, Loki và Grafana.
 
-Sơ đồ thể hiện frontend và backend ở mức tổng quan. Workflow trong repository này triển khai **backend bằng PM2** khi chạy trên nhánh `staging`; không mô tả bước triển khai frontend lên IIS. Docker Compose là một lựa chọn chạy ứng dụng và Redis, không phải bước được thể hiện trong workflow backend hiện tại.
+Workflow hiện tại thực hiện triển khai backend bằng PM2 trên nhánh `staging`, chưa bao gồm quy trình tự động triển khai frontend lên IIS. Docker Compose là một phương án đóng gói và vận hành ứng dụng, không phải bước triển khai trong workflow backend hiện tại.
 
-### Vì sao triển khai như vậy?
+### Giám sát và theo dõi hệ thống
 
-- **GitHub Actions và runner riêng** tự động hóa các bước lặp lại và cho phép chạy triển khai trên máy chủ do nhóm quản lý.
-- **PM2** quản lý tiến trình backend và hỗ trợ khởi động lại ứng dụng; **IIS** phục vụ giao diện web.
-- **Tách ứng dụng và dịch vụ dữ liệu theo vai trò** giúp cấu hình, vận hành và xử lý sự cố rõ ràng hơn; sơ đồ không khẳng định chúng luôn nằm trên các máy chủ riêng.
+- **Prometheus:** Thu thập các chỉ số hiệu suất và trạng thái hoạt động của ứng dụng từ các metrics endpoint được cấu hình.
+- **Grafana Loki:** Lưu trữ và hỗ trợ truy vấn nhật ký ứng dụng tập trung.
+- **Grafana:** Trực quan hóa metrics và log thông qua dashboard, hỗ trợ theo dõi hiệu suất, phát hiện bất thường và phân tích sự cố.
 
-### Components Diagram
+Nhóm giám sát hoạt động độc lập với luồng xử lý nghiệp vụ chính, hỗ trợ quá trình vận hành và bảo trì hệ thống.
+
+### Vì sao lựa chọn kiến trúc triển khai này?
+
+- **Automated Deployment:** GitHub Actions và Self-hosted Runner tự động hóa quá trình build và triển khai, giảm thao tác thủ công.
+- **Process Management:** PM2 quản lý vòng đời tiến trình backend, hỗ trợ Cluster Mode và tự động khởi động lại khi tiến trình gặp sự cố.
+- **Separation of Concerns:** Phân tách trách nhiệm giữa Web Server, Application Runtime, Data Services và Monitoring Services.
+- **Observability:** Giám sát tập trung metrics và log, giúp nâng cao khả năng phát hiện, phân tích và xử lý sự cố.
+- **Maintainability & Scalability:** Tạo điều kiện thuận lợi cho việc bảo trì, nâng cấp và mở rộng từng thành phần khi cần thiết.
+
+> Sơ đồ mô tả kiến trúc triển khai và vận hành ở mức tổng quan, không mặc định các dịch vụ phải được triển khai trên những máy chủ vật lý riêng biệt hoặc toàn bộ quy trình CI/CD và giám sát đã được tự động hóa.
+
+## 3. Components Diagram
 
 Dự án sử dụng thư viện `@compodoc/compodoc` để xây dựng sơ đồ thành phần (Components Diagram) của ứng dụng NestJS, giúp trực quan hóa các module, service và mối quan hệ giữa chúng. Để mở sơ đồ này, hãy mở terminal và chạy lệnh sau:
 
