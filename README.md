@@ -198,6 +198,75 @@ pnpm build
 pm2 start ecosystem.config.cjs
 ```
 
+### Running with Docker
+
+The Compose stack includes the NestJS API (run by PM2), a MongoDB replica set
+(primary, secondary, arbiter) and Redis. **SQL Server is not included** and
+must be running separately.
+
+**Prerequisites:** Docker with Docker Compose v2. Ports `3001`, `6379`,
+`27017`, `27018` and `27019` must be free.
+
+1. Create the `.env` file from the example:
+
+```pwsh
+cp .env.example .env
+```
+
+Then set at least these values:
+
+```env
+HOST=0.0.0.0
+REDIS_PASSWORD=your_redis_password
+```
+
+If SQL Server runs on the host machine, use `host.docker.internal` as its
+hostname instead of `localhost`.
+
+2. Build and start the stack:
+
+```pwsh
+docker compose up -d --build
+```
+
+3. Verify that everything is running:
+
+```pwsh
+docker compose ps -a
+docker compose logs mongo-init
+docker compose logs -f node
+```
+
+`mongo-init` initializes the replica set and then exits with code `0`. This is
+expected. The API is available at http://localhost:3001.
+
+#### Common commands
+
+| Command                             | Description                            |
+| ----------------------------------- | -------------------------------------- |
+| `docker compose up -d --build node` | Rebuild the API after changes          |
+| `docker compose up -d`              | Apply changes made to `.env`           |
+| `docker compose exec node pm2 list` | Show the PM2 process status            |
+| `docker compose down`               | Stop the stack and keep the data       |
+| `docker compose down -v`            | Stop the stack and **delete all data** |
+
+#### Connecting to MongoDB from the host
+
+Add this line to your `hosts` file:
+
+```
+127.0.0.1 mongo-primary mongo-secondary mongo-arbiter
+```
+
+Then connect with:
+
+```
+mongodb://mongo-primary:27017,mongo-secondary:27018/data_warehouse?replicaSet=rs0
+```
+
+> MongoDB runs without authentication, so its ports are bound to `127.0.0.1`
+> only. Do not expose them to the network.
+
 ### Show documentation for the Application
 
 To view project code structure with Compodoc, open your terminal and run the below command

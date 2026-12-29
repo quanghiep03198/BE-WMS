@@ -21,6 +21,7 @@ export default defineConfig(
 			'src/generated/i18n.generated.ts',
 			'*.mongodb.js',
 			'eslint.config.js',
+			'mongo-replset.config.js',
 			'rspack.config.ts'
 		]
 	},

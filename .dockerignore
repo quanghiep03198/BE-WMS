@@ -2,8 +2,9 @@
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
+!nest-cli.json
 !rspack.config.ts
 !tsconfig.json
 !tsconfig.build.json
+!ecosystem.config.cjs
 !src
-!src/**
