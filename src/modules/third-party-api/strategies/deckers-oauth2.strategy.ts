@@ -49,7 +49,7 @@ export class DeckersOAuth2Strategy implements IThirdPartyOAuth2Strategy {
 			const accessToken = await this.getTokenByFactory(factoryCode)
 			if (!accessToken) {
 				const oauth2TokenResponse = await this.fetchOauth2Token(factoryCode)
-				this.setTokenByFactory(factoryCode, oauth2TokenResponse.access_token, oauth2TokenResponse.expires_in)
+				await this.setTokenByFactory(factoryCode, oauth2TokenResponse.access_token, oauth2TokenResponse.expires_in)
 				return oauth2TokenResponse.access_token
 			}
 			return accessToken
