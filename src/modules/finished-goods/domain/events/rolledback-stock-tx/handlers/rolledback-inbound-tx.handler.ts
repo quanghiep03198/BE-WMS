@@ -7,7 +7,7 @@ import { RolledBackInboundTxEvent } from '../impl/rolledback-inbound-tx.event'
 export class RolledBackInboundTxHandler implements IEventHandler<RolledBackInboundTxEvent> {
 	constructor(@InjectPinoLogger(RolledBackInboundTxHandler.name) private readonly logger: PinoLogger) {}
 
-	public async handle({ rolledBackEpcs }: RolledBackInboundTxEvent) {
+	public handle({ rolledBackEpcs }: RolledBackInboundTxEvent) {
 		this.logger.info(`Rolled back ${rolledBackEpcs.length} EPCs successfully.`)
 	}
 }
