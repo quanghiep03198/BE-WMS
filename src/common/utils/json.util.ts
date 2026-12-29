@@ -144,71 +144,42 @@ export class SuperJson {
 	/**
 	 * Recursively stringify objects/arrays (keep primitives as-is)
 	 */
-	private static recursiveStringify(value: any, currentDepth: number = 0, maxDepth: number = -1, space?: number): any {
-		// Check depth limit (maxDepth = -1 means unlimited)
-		if (maxDepth !== -1 && currentDepth >= maxDepth) {
-			// At max depth, return primitive representation
-			if (isNil(value) || isPrimitive(value)) {
-				return value
-			}
-			return value // Convert complex objects to string
-		}
+	private static recursiveStringify(value: any, currentDepth: number, maxDepth: number, space?: number): any {
+		if (maxDepth !== -1 && currentDepth >= maxDepth) return value
+		if (isPrimitive(value)) return value
+		if (typeof value !== 'object') return JSON.stringify(value)
 
-		// Handle null, undefined, primitives - keep as-is
-		if (isNil(value) || isPrimitive(value)) {
-			return value
-		}
+		// Array elements inherit indentation, while object properties stay compact.
+		const stringifyChild = (child: any, indent?: number) => {
+			if (child === null || typeof child !== 'object') return child
 
-		// Handle arrays - stringify nested objects/arrays
-		if (Array.isArray(value)) {
-			return value.map((item) => {
-				if (item && (typeof item === 'object' || Array.isArray(item))) {
-					try {
-						return JSON.stringify(this.recursiveStringify(item, currentDepth + 1, maxDepth, space), null, space)
-					} catch {
-						return String(item)
-					}
-				}
-				return item // Keep primitives
-			})
-		}
-
-		// Handle objects - stringify nested objects/arrays
-		if (value && typeof value === 'object') {
-			// Handle special objects
-			if (value instanceof Date) {
-				return value.toISOString()
-			}
-
-			if (value instanceof RegExp) {
-				return value.toString()
-			}
-
-			// Handle plain objects
-			if (value.constructor === Object) {
-				const result: Record<string, any> = {}
-				for (const [key, val] of Object.entries(value)) {
-					if (val && (typeof val === 'object' || Array.isArray(val))) {
-						try {
-							result[key] = JSON.stringify(this.recursiveStringify(val, currentDepth + 1, maxDepth, space))
-						} catch {
-							result[key] = String(val)
-						}
-					} else {
-						result[key] = val // Keep primitives
-					}
-				}
-				return result
-			}
-
-			// For other objects, try to convert
 			try {
-				return JSON.parse(JSON.stringify(value))
+				const nested = this.recursiveStringify(child, currentDepth + 1, maxDepth, space)
+				return JSON.stringify(nested, null, indent)
 			} catch {
-				return String(value)
+				return String(child)
 			}
 		}
 
-		return JSON.stringify(value)
+		if (Array.isArray(value)) {
+			return value.map((item) => stringifyChild(item, space))
+		}
+
+		if (value instanceof Date) return value.toISOString()
+		if (value instanceof RegExp) return value.toString()
+
+		if (value.constructor === Object) {
+			const result: Record<string, any> = {}
+			for (const [key, child] of Object.entries(value)) {
+				result[key] = stringifyChild(child)
+			}
+			return result
+		}
+
+		try {
+			return JSON.parse(JSON.stringify(value))
+		} catch {
+			return String(value)
+		}
 	}
 }
