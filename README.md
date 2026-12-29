@@ -147,7 +147,7 @@ If you are confusing about NestJS (A progressive NodeJS Framework), we already w
 
 1. Clone the repository:
 
-```bash
+```pwsh
 git clone https://github.com/quanghiep03198/BE-WMS.git <dir_name>
 
 cd <dir_name>
@@ -155,7 +155,7 @@ cd <dir_name>
 
 2. Install the dependencies:
 
-```bash
+```pwsh
  pnpm install
 ```
 
@@ -165,7 +165,7 @@ cd <dir_name>
 
 The application uses environment variables for configuration. Create a .env file in the root of the project and add the following environment variables from _env.example_:
 
-```bash
+```pwsh
 cp .env.example .env
 ```
 
@@ -173,9 +173,11 @@ cp .env.example .env
 
 To initialize the database schema using TypeORM, run:
 
-```bash
-pnpm migration:run
+```pwsh
+pnpm typeorm-migration:run
 ```
+
+To migrate data from SQL Server to MongoDB see the [migration documentation](migrations/README.md).
 
 This will create the necessary tables and relationships in SQL Server.
 
@@ -183,15 +185,15 @@ This will create the necessary tables and relationships in SQL Server.
 
 To start the development server:
 
-```bash
-pnpm start:dev
+```pwsh
+pnpm dev
 ```
 
 The API will now be available at http://localhost:3001.
 
 To run the production build with Bun under PM2, make sure `pm2` are on `PATH` for the account running PM2 (including self-hosted deployment runners):
 
-```bash
+```pwsh
 pnpm build
 pm2 start ecosystem.config.cjs
 ```
@@ -200,7 +202,7 @@ pm2 start ecosystem.config.cjs
 
 To view project code structure with Compodoc, open your terminal and run the below command
 
-```bash
+```pwsh
 pnpm compodoc
 ```
 
@@ -216,8 +218,8 @@ pnpm start:devtools
 
 To run the unit tests:
 
-```bash
-pnpm test:cov
+```pwsh
+pnpm test
 ```
 
 ### System & Deployment Design

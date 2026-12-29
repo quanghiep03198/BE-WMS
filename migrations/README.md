@@ -1,4 +1,4 @@
-# Đồng bộ kho
+# Đồng bộ dữ liệu từ SQL Server sang MongoDB
 
 CLI Bun này đồng bộ dữ liệu nguồn liên quan đến kho từ MSSQL vào MongoDB,
 sau đó tạo báo cáo Excel từ dữ liệu MongoDB.
@@ -18,7 +18,7 @@ sau đó tạo báo cáo Excel từ dữ liệu MongoDB.
 Chạy từ thư mục gốc của repository:
 
 ```sh
-pnpm test:migrations
+pnpm test:mongo-migration
 ```
 
 Kiểm thử tích hợp MongoDB yêu cầu `WAREHOUSE_SYNC_TEST_MONGO_URI`; nếu không
@@ -52,31 +52,31 @@ devDependencies của dự án, bao gồm `ts-node` và `typescript`. Script ch�
 `migrations/.env`, không đọc `.env` ở thư mục gốc. Chạy từ thư mục gốc:
 
 ```sh
-pnpm data:migrations --help
-pnpm data:migrations --concurrency 4 --batch-size 5000 --include-backups --no-cutoff --from-step finished_goods_epcs_match
+pnpm mongo-migration --help
+pnpm mongo-migration --concurrency 4 --batch-size 5000 --include-backups --no-cutoff --from-step finished_goods_epcs_match
 ```
 
 ## Tùy chọn và giá trị mặc định
 
-| Tùy chọn                        | Giá trị mặc định / hành vi                                                                |
-| ------------------------------- | ----------------------------------------------------------------------------------------- |
-| `--db-host <host>`              | Biến môi trường `DB_HOST`                                                                 |
-| `--mongo-db-name <name>`        | Biến môi trường `MONGO_DB_NAME`                                                           |
-| `--factory-code <code>`         | Biến môi trường `APP_TENANCY`                                                             |
-| `--device-sn-101 <serial>`      | `DEVICE_SN_101` trong `migrations/.env`                                                   |
-| `--device-sn-103 <serial>`      | `DEVICE_SN_103` trong `migrations/.env`                                                   |
-| `--include-backups`             | Bao gồm dữ liệu quét backup hằng ngày; mặc định không bật                                |
-| `--concurrency <n>`             | Số worker EPC; mặc định 4                                                                |
-| `--batch-size <1000-5000>`      | Kích thước batch ghi EPC; mặc định 1.000                                                 |
-| `--chunk-size <rows>`           | Kích thước chunk của worker EPC; mặc định 10.000, tối thiểu bằng kích thước batch        |
-| `--write-mode <upsert\|insert>` | Chế độ ghi EPC; mặc định `upsert`                                                        |
-| `--no-cutoff`                   | Bỏ mốc thời gian lọc dữ liệu quét cho đơn hàng, lệnh sản xuất và tiến độ PO hằng ngày    |
-| `--creator-username <username>` | `quanghiep`                                                                               |
-| `--output-filename <file>`      | `.tmp/warehouse-sync-<timestamp>.xlsx`                                                     |
-| `--log-filename <file>`         | `logs/data-migration.log`                                                                 |
-| `--step <collection>`           | Chỉ chạy bước tương ứng với collection được chỉ định                                     |
-| `--from-step <collection>`      | Chạy từ bước tương ứng với collection được chỉ định đến bước tạo báo cáo                 |
-| `--help`                        | In hướng dẫn và thoát mà không kết nối cơ sở dữ liệu                                    |
+| Tùy chọn                        | Giá trị mặc định / hành vi                                                            |
+| ------------------------------- | ------------------------------------------------------------------------------------- |
+| `--db-host <host>`              | Biến môi trường `DB_HOST`                                                             |
+| `--mongo-db-name <name>`        | Biến môi trường `MONGO_DB_NAME`                                                       |
+| `--factory-code <code>`         | Biến môi trường `APP_TENANCY`                                                         |
+| `--device-sn-101 <serial>`      | `DEVICE_SN_101` trong `migrations/.env`                                               |
+| `--device-sn-103 <serial>`      | `DEVICE_SN_103` trong `migrations/.env`                                               |
+| `--include-backups`             | Bao gồm dữ liệu quét backup hằng ngày; mặc định không bật                             |
+| `--concurrency <n>`             | Số worker EPC; mặc định 4                                                             |
+| `--batch-size <1000-5000>`      | Kích thước batch ghi EPC; mặc định 1.000                                              |
+| `--chunk-size <rows>`           | Kích thước chunk của worker EPC; mặc định 10.000, tối thiểu bằng kích thước batch     |
+| `--write-mode <upsert\|insert>` | Chế độ ghi EPC; mặc định `upsert`                                                     |
+| `--no-cutoff`                   | Bỏ mốc thời gian lọc dữ liệu quét cho đơn hàng, lệnh sản xuất và tiến độ PO hằng ngày |
+| `--creator-username <username>` | `quanghiep`                                                                           |
+| `--output-filename <file>`      | `.tmp/warehouse-sync-<timestamp>.xlsx`                                                |
+| `--log-filename <file>`         | `logs/data-migration.log`                                                             |
+| `--step <collection>`           | Chỉ chạy bước tương ứng với collection được chỉ định                                  |
+| `--from-step <collection>`      | Chạy từ bước tương ứng với collection được chỉ định đến bước tạo báo cáo              |
+| `--help`                        | In hướng dẫn và thoát mà không kết nối cơ sở dữ liệu                                  |
 
 Không thể kết hợp `--step` và `--from-step`. Nếu không có một trong hai tùy
 chọn, tất cả các bước được chạy theo thứ tự:
@@ -90,12 +90,12 @@ chọn, tất cả các bước được chạy theo thứ tự:
 7. `daily_po_shipping_progress`
 8. `rfid_devices`
 9. `finished_goods_epcs_match`
-10. `finished_goods_epcs`
-11. `mo_inventory_audit`
-12. `daily_mo_inventory_ledger`
-13. `truckload_delivery`
-14. `defective_goods`
-15. `excel_report` (tạo báo cáo Excel; không phải collection MongoDB)
+10.   `finished_goods_epcs`
+11.   `mo_inventory_audit`
+12.   `daily_mo_inventory_ledger`
+13.   `truckload_delivery`
+14.   `defective_goods`
+15.   `excel_report` (tạo báo cáo Excel; không phải collection MongoDB)
 
 Bước `product_specifications` truy vấn tuần tự theo năm tạo dữ liệu nguồn,
 từ năm 2019 đến năm hiện tại. Các biến thể của cùng sản phẩm được gộp qua
@@ -233,8 +233,8 @@ minh khóa đã hết hạn; khóa không tự hết hạn.
    `<ten_database_dich>` bằng tên thực tế):
 
    ```javascript
-   const targetDb = db.getSiblingDB("<ten_database_dich>")
-   const lock = targetDb.getCollection("warehouse_sync_locks").findOne({ _id: "finished_goods_epcs" })
+   const targetDb = db.getSiblingDB('<ten_database_dich>')
+   const lock = targetDb.getCollection('warehouse_sync_locks').findOne({ _id: 'finished_goods_epcs' })
    printjson(lock)
    ```
 
@@ -250,12 +250,12 @@ minh khóa đã hết hạn; khóa không tự hết hạn.
    `owner`:
 
    ```javascript
-   if (!lock || typeof lock.owner !== "string") {
-     throw new Error("Không tìm thấy khóa hợp lệ; kiểm tra lại database và document")
+   if (!lock || typeof lock.owner !== 'string') {
+   	throw new Error('Không tìm thấy khóa hợp lệ; kiểm tra lại database và document')
    }
-   const result = targetDb.getCollection("warehouse_sync_locks").deleteOne({
-     _id: "finished_goods_epcs",
-     owner: lock.owner
+   const result = targetDb.getCollection('warehouse_sync_locks').deleteOne({
+   	_id: 'finished_goods_epcs',
+   	owner: lock.owner
    })
    printjson(result)
    ```
@@ -264,6 +264,7 @@ minh khóa đã hết hạn; khóa không tự hết hạn.
    còn tồn tại: kiểm tra lại, không xóa bằng bộ lọc rộng hơn. Không xóa toàn
    bộ collection khóa hoặc collection staging; staging có thể cần cho chẩn
    đoán và được giữ lại khi đồng bộ thất bại.
+
 5. Chạy lại bước EPC với chế độ `upsert` mặc định sau khi đảm bảo dữ liệu
    tiên quyết đã có:
 
