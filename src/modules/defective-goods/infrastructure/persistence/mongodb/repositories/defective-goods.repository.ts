@@ -81,12 +81,14 @@ export class DefectiveGoodsRepository
 	public async find(
 		filter: FilterQuery<DefectiveGoodsDocument>,
 		projection: ProjectionType<DefectiveGoodsDocument> = null,
-		options: QueryOptions<DefectiveGoodsDocument> = { lean: { virtuals: true, autopopulate: true } },
+		options: QueryOptions<DefectiveGoodsDocument> = null,
 		queryFn: Extract<keyof DefectiveGoodsModel, 'find' | 'findWithDeleted' | 'findDeleted'> = 'find' as const
 	) {
-		const documents = await this.defectiveGoodsModel[queryFn](filter, projection, options).lean<
-			IDefectiveGoodsProps[]
-		>({
+		const documents = await this.defectiveGoodsModel[queryFn](
+			filter,
+			projection,
+			options ?? { lean: { virtuals: true, autopopulate: true } }
+		).lean<IDefectiveGoodsProps[]>({
 			virtuals: true,
 			autopopulate: true
 		})
