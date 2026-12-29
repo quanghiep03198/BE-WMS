@@ -9,7 +9,7 @@ export class DefectiveDescriptionUnicode1790726400001 implements MigrationInterf
 		)
 	}
 
-	public async down(): Promise<void> {
+	public down(): Promise<void> {
 		throw new Error('Cannot revert defective_description to SQL Server text without risking Unicode data loss')
 	}
 }
