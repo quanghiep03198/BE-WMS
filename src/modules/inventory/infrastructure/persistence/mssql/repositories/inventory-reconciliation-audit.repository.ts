@@ -124,7 +124,7 @@ export class InventoryReconciliationAuditRepository implements IInventoryReconci
 	private async updateOneInventoryRecord(
 		queries: UpdateInventoryReportQueryDTO & { size_numcode: string },
 		update: QueryDeepPartialEntity<InventoryAuditEntity>,
-		options: { exactMatch?: boolean } = { exactMatch: true }
+		options?: Partial<{ exactMatch: boolean }>
 	) {
 		const POSSIBLE_SIZE_PREFIXES = ['', '0', 'K', 'T']
 		const sizeVariants = POSSIBLE_SIZE_PREFIXES.map((prefix) => `${prefix}${queries.size_numcode.replace(/^0/, '')}`)
@@ -138,7 +138,8 @@ export class InventoryReconciliationAuditRepository implements IInventoryReconci
 				mo_no: queries.mo_no,
 				inv_type: InventoryType.FINISHED_GOOD,
 				year_month: queries.year_month,
-				size_numcode: options.exactMatch ? queries.size_numcode : In(sizeVariants)
+				size_numcode:
+					typeof options?.exactMatch === 'boolean' && options.exactMatch ? queries.size_numcode : In(sizeVariants)
 			})
 			.andWhere(
 				new Brackets((qb) => {
