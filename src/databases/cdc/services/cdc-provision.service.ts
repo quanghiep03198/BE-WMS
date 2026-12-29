@@ -257,7 +257,7 @@ export class CdcProvisionerService {
 	private buildSignature(columns: CdcColumn[], supportsNetChanges: boolean): string {
 		const normalized = [...columns]
 			.map(({ name, type, maxLength }) => `${name.toLowerCase()}:${type.toLowerCase()}:${maxLength}`)
-			.sort()
+			.sort((a, b) => a.localeCompare(b))
 			.join(',')
 		return `${normalized}|${supportsNetChanges}`
 	}
