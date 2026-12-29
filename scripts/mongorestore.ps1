@@ -1,9 +1,11 @@
 param(
 	[string]$BackupRoot = "",
 	[string]$DbHost = "rs0/localhost:27017,localhost:27018,localhost:27019",
+	[string]$DbName = "",
 	[switch]$Drop
 )
 
+# Select database to restore if not specified
 $projectRoot = Split-Path -Parent $PSScriptRoot
 if ([string]::IsNullOrWhiteSpace($BackupRoot)) {
 	$BackupRoot = Join-Path $projectRoot ".backup\mongodb"
@@ -50,12 +52,41 @@ if ([string]::IsNullOrWhiteSpace($mongorestorePath)) {
 	exit 1
 }
 
-$latestZip = Get-ChildItem -Path $BackupRoot -Filter "*.zip" -File |
+if ([string]::IsNullOrWhiteSpace($DbName)) {
+	$dbDirs = @(Get-ChildItem -Path $BackupRoot -Directory |
+		Where-Object { $_.Name -notlike "_restore_tmp_*" -and (Test-Path (Join-Path $_.FullName "*.zip")) })
+
+	if ($dbDirs.Count -eq 0) {
+		Log "ERROR: no database backup folder found in $BackupRoot"
+		exit 1
+	}
+
+	Write-Host "Select a database to restore:"
+	for ($i = 0; $i -lt $dbDirs.Count; $i++) {
+		Write-Host "  [$($i + 1)] $($dbDirs[$i].Name)"
+	}
+
+	$choice = 0
+	$answer = Read-Host "Select a database to restore (1-$($dbDirs.Count))"
+	if (-not [int]::TryParse($answer, [ref]$choice) -or $choice -lt 1 -or $choice -gt $dbDirs.Count) {
+		Log "ERROR: invalid choice '$answer'"
+		exit 1
+	}
+	$DbName = $dbDirs[$choice - 1].Name
+}
+
+$dbBackupRoot = Join-Path $BackupRoot $DbName
+if (-not (Test-Path -LiteralPath $dbBackupRoot -PathType Container)) {
+	Log "ERROR: backup folder not found: $dbBackupRoot"
+	exit 1
+}
+
+$latestZip = Get-ChildItem -Path $dbBackupRoot -Filter "*.zip" -File |
 	Sort-Object LastWriteTime -Descending |
 	Select-Object -First 1
 
 if (-not $latestZip) {
-	Log "ERROR: no backup zip found in $BackupRoot"
+	Log "ERROR: no backup zip found in $dbBackupRoot"
 	exit 1
 }
 
@@ -63,36 +94,36 @@ $extractRoot = Join-Path $BackupRoot ("_restore_tmp_" + (Get-Date -Format "yyyyM
 New-Item -ItemType Directory -Path $extractRoot -Force | Out-Null
 
 try {
-	Log "START restore from: $($latestZip.FullName)"
-	Expand-Archive -Path $latestZip.FullName -DestinationPath $extractRoot -Force
+	Log "START restore database '$DbName' from: $($latestZip.FullName)"
+	Expand-Archive -LiteralPath $latestZip.FullName -DestinationPath $extractRoot -Force
 
-	$sampleBson = Get-ChildItem -Path $extractRoot -Recurse -Filter "*.bson" -File |
+	$dbFolder = Get-ChildItem -Path $extractRoot -Recurse -Directory |
+		Where-Object { $_.Name -eq $DbName } |
 		Select-Object -First 1
 
-	if (-not $sampleBson) {
-		Log "ERROR: invalid backup zip. No .bson file found after unzip."
+	if (-not $dbFolder -or -not (Test-Path (Join-Path $dbFolder.FullName "*.bson"))) {
+		Log "ERROR: invalid backup zip. No .bson file found for database '$DbName'."
 		exit 1
 	}
 
-	$dbFolder = Split-Path -Parent $sampleBson.FullName
-	$dumpRoot = Split-Path -Parent $dbFolder
+	$dumpRoot = Split-Path -Parent $dbFolder.FullName
 
 	Log "Using mongorestore: $mongorestorePath"
 	Log "Restore source dir: $dumpRoot"
 
+	$restoreArgs = @(
+		"--host", $DbHost,
+		"--nsInclude", "$DbName.*",
+		"--dir", $dumpRoot
+	)
 	if ($Drop.IsPresent) {
-		& $mongorestorePath `
-			--host $DbHost `
-			--drop `
-			--dir $dumpRoot
-	} else {
-		& $mongorestorePath `
-			--host $DbHost `
-			--dir $dumpRoot
+		$restoreArgs += "--drop"
 	}
 
+	& $mongorestorePath @restoreArgs
+
 	if ($LASTEXITCODE -eq 0) {
-		Log "SUCCESS: restore completed"
+		Log "SUCCESS: restore '$DbName' completed"
 	} else {
 		Log "ERROR: mongorestore failed (exit code $LASTEXITCODE)"
 		exit 1

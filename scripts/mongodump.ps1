@@ -10,11 +10,12 @@ if ([string]::IsNullOrWhiteSpace($BackupRoot)) {
     $BackupRoot = Join-Path $projectRoot ".backup\mongodb"
 }
 
-$timestamp  = Get-Date -Format "yyyy-MM-dd_HH-mm"
-$backupPath = Join-Path $BackupRoot $timestamp
-$logFile    = Join-Path $projectRoot "logs\backup.log"
+$timestamp    = Get-Date -Format "yyyy-MM-dd_HH-mm"
+$dbBackupRoot = Join-Path $BackupRoot $DbName      # backup folder for this database
+$backupPath   = Join-Path $dbBackupRoot $timestamp
+$logFile      = Join-Path $projectRoot "logs\backup.log"
 
-New-Item -ItemType Directory -Path $BackupRoot -Force | Out-Null
+New-Item -ItemType Directory -Path $dbBackupRoot -Force | Out-Null
 New-Item -ItemType Directory -Path (Split-Path -Parent $logFile) -Force | Out-Null
 
 $mongohost  = $DbHost
@@ -50,7 +51,7 @@ function Log($msg) {
     Add-Content -Path $logFile -Value $line
 }
 
-# --- Dump ---
+# Dump
 Log "START backup database: $db"
 $mongodumpPath = Resolve-MongodumpPath
 if ([string]::IsNullOrWhiteSpace($mongodumpPath)) {
@@ -72,7 +73,7 @@ if ($LASTEXITCODE -eq 0) {
     exit 1
 }
 
-# --- Nén folder backup vừa tạo ---
+# Compress the backup folder into a zip file
 $zipPath = "$backupPath.zip"
 $tempZipPath = "$zipPath.$([guid]::NewGuid().ToString('N')).tmp"
 try {
@@ -106,11 +107,11 @@ try {
 }
 Log "COMPRESSED: $zipPath"
 
-# --- Chỉ giữ lại bản backup mới nhất ---
-Get-ChildItem -Path $BackupRoot -Filter "*.zip" -File |
-    Where-Object { $_.FullName -ne $zipPath } |
+# Only keep the latest backup zip, delete older ones
+Get-ChildItem -Path $dbBackupRoot -Filter "*.zip" -File |
+    Where-Object { $_.Name -ne "$timestamp.zip" } |
     ForEach-Object {
-        Remove-Item $_.FullName -Force
+        Remove-Item -LiteralPath $_.FullName -Force
         Log "DELETED old backup zip: $($_.Name)"
     }
 
