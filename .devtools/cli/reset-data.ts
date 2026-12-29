@@ -3,10 +3,10 @@ import 'dotenv/config'
 import { omit } from 'lodash'
 import mssql from 'mssql'
 
-import { MongoManager } from '../migrations/libs/mongoose'
-import { MssqlManager } from '../migrations/libs/mssql'
-import { getArgs } from '../migrations/utils/get-args'
-import { Logger } from '../migrations/utils/logger'
+import { MongoManager } from '../../migrations/libs/mongoose'
+import { MssqlManager } from '../../migrations/libs/mssql'
+import { getArgs } from '../../migrations/utils/get-args'
+import { Logger } from '../../migrations/utils/logger'
 
 const args = getArgs({ mongoDbName: { type: 'string' }, mo: { type: 'string' } })
 
