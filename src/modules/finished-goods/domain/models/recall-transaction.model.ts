@@ -3,6 +3,7 @@ import { entries, groupBy } from 'lodash'
 
 import { RecalledFromStockEvent } from '../events/recalled-from-stock/recalled-from-stock.event'
 import { InsufficientInventoryException } from '../exceptions/insufficient-inventory.exception'
+import { NoEligibleRecallEpcException } from '../exceptions/no-eligible-stock-move-epc.exception'
 import { ElectronicProductCode } from '../value-objects/epc.vo'
 import { SizeNumber } from '../value-objects/size-number.vo'
 import { isValidMoSizeProgress, type MoSizeProgress } from './mo-size-progress'
@@ -25,11 +26,18 @@ export class RecallFromStockTransaction extends AggregateRoot {
 	 * @throws InsufficientInventoryException if any size has insufficient stock for the recall
 	 */
 	public recallFromStock(): string {
+		this.assertHasPendingRecallEpcs()
 		this.assertSufficientInventory()
 
 		this.apply(new RecalledFromStockEvent(this.pendingRecallEpcs))
 
 		return this.id
+	}
+
+	private assertHasPendingRecallEpcs(): void {
+		if (this.pendingRecallEpcs.length === 0) {
+			throw new NoEligibleRecallEpcException()
+		}
 	}
 
 	private assertSufficientInventory(): void {
