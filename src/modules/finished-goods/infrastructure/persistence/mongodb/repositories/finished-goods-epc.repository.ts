@@ -17,6 +17,11 @@ import { MongoQueryBuilder } from '@common/helpers/mongo-query-builder'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { IDepartment } from '@modules/department/department.repository.interface'
 import {
+	NoEligibleInStockEpcException,
+	NoEligibleRecallEpcException,
+	NoEligibleStockOutEpcException
+} from '@modules/finished-goods/application/exceptions/no-eligible-stock-move-epc.exception'
+import {
 	FinishedGoodsEpcMatchData,
 	IFinishedGoodsEpcRepository
 } from '@modules/finished-goods/application/ports/finished-goods-epc.repository.port'
@@ -98,6 +103,10 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 			})
 			.read('primary' satisfies mongo.ReadPreferenceMode)
 
+		if (eligibleStockInEpcs.length === 0) {
+			throw new NoEligibleInStockEpcException()
+		}
+
 		return ElectronicProductCode.createFactory(
 			eligibleStockInEpcs.map((item) => ({
 				sku: item.epc,
@@ -129,6 +138,8 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 				status: FinishedGoodsEpcStatus.SCANNING
 			})
 			.read('primary' satisfies mongo.ReadPreferenceMode)
+
+		if (eligibleRecallEpcs.length === 0) throw new NoEligibleRecallEpcException()
 
 		return ElectronicProductCode.createFactory(
 			eligibleRecallEpcs.map((item) => ({
@@ -195,6 +206,8 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 		const pendingOutboundEpcs = extractedValues.every((facetGroup) => Array.isArray(facetGroup))
 			? extractedValues.flat()
 			: []
+
+		if (pendingOutboundEpcs.length === 0) throw new NoEligibleStockOutEpcException()
 
 		return ElectronicProductCode.createFactory(
 			pendingOutboundEpcs.map((item) => ({
