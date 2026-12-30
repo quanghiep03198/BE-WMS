@@ -1,13 +1,13 @@
-import { Injectable } from '@nestjs/common'
+import { Inject, Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
-import { InjectDataSource } from '@nestjs/typeorm'
 import { format, getDaysInMonth, subMonths } from 'date-fns'
-import { DataSource, IsNull, Not } from 'typeorm'
 
 // import { RFIDInventoryBackupEntity } from '../rfid/infrastructure/entities/rifd-inventory.entity'
-import { DATA_SOURCE_DATA_LAKE, DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import { DefectiveCategory } from '@modules/defective-goods/domain/constants'
-import { DefectiveGoodsEntity } from '@modules/defective-goods/infrastructure/persistence/mssql/entities/defective-goods.entity'
+import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import {
+	DEFECTIVE_GOODS_REPORT_REPOSITORY,
+	IDefectiveGoodsReportRepository
+} from '@modules/defective-goods/application/ports/defective-goods-report.repository.port'
 import {
 	DailyMoInventoryLedger,
 	DailyMoInventoryLedgerModel
@@ -25,7 +25,8 @@ export class StatisticService {
 		private readonly moInventoryAuditModel: MoInventoryAuditModel,
 		@InjectModel(DailyMoInventoryLedger.name, DATA_WAREHOUSE_CONNECTION)
 		private readonly dailyMoInventoryLedger: DailyMoInventoryLedgerModel,
-		@InjectDataSource(DATA_SOURCE_DATA_LAKE) private readonly dataSource: DataSource
+		@Inject(DEFECTIVE_GOODS_REPORT_REPOSITORY)
+		private readonly defectiveGoodsRepository: IDefectiveGoodsReportRepository
 	) {}
 
 	public async getInventoryComparison() {
@@ -265,34 +266,14 @@ export class StatisticService {
 	}
 
 	public async getDefectiveGoodsInventoryComposition() {
-		const data = await this.dataSource
-			.getRepository(DefectiveGoodsEntity)
-			.createQueryBuilder()
-			.select('defective_category')
-			.addSelect(
-				/* SQL */ `
-				SUM(
-					CASE 
-						WHEN unit = 'prs' AND defective_category = 'C' THEN 2
-						ELSE 1
-					END
-				)`,
-				'qty'
-			)
-			.where({ ri_cancel: false })
-			.andWhere({ inbound_date: Not(IsNull()) })
-			.andWhere({ storage_location: Not(IsNull()) })
-			.groupBy('defective_category')
-			.getRawMany()
+		const inventory = await this.defectiveGoodsRepository.getInventoryReport()
 
-		if (!data.some((item) => item.defective_category === DefectiveCategory.B_GRADE))
-			data.push({ defective_category: DefectiveCategory.B_GRADE, qty: 0 })
-		if (!data.some((item) => item.defective_category === DefectiveCategory.C_GRADE))
-			data.push({ defective_category: DefectiveCategory.C_GRADE, qty: 0 })
-		if (!data.some((item) => item.defective_category === DefectiveCategory.RESEARCH_DEVELOPMENT))
-			data.push({ defective_category: DefectiveCategory.RESEARCH_DEVELOPMENT, qty: 0 })
-
-		return data.sort((a, b) => a.defective_category.localeCompare(b.defective_category))
+		return Object.entries(Object.groupBy(inventory, (item) => item.defective_category)).map(
+			([defective_category, items]) => ({
+				defective_category,
+				qty: items.reduce((sum, item) => sum + (item.total_qty ?? 0), 0)
+			})
+		)
 	}
 
 	public async getAssemblyLineProductivity() {
