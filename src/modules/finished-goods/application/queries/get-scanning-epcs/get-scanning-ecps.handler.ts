@@ -1,4 +1,3 @@
-import { Logger } from '@nestjs/common'
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
 import { InjectModel } from '@nestjs/mongoose'
 import { FilterQuery, mongo } from 'mongoose'
@@ -16,8 +15,6 @@ import { GetScanningEpcsQuery } from './get-scanning-epcs.query'
 
 @QueryHandler(GetScanningEpcsQuery)
 export class GetScanningEpcsHandler implements IQueryHandler<GetScanningEpcsQuery> {
-	private readonly logger = new Logger(GetScanningEpcsHandler.name)
-
 	constructor(
 		@InjectModel(FinishedGoodsEpc.name, DATA_WAREHOUSE_CONNECTION)
 		private readonly finishedGoodsEpcModel: FinishedGoodsEpcModel
@@ -39,7 +36,7 @@ export class GetScanningEpcsHandler implements IQueryHandler<GetScanningEpcsQuer
 			.when(stockFlow === 'inbound', (builder) =>
 				builder
 					.whereFieldsAreEqual('inbound_device_sn', 'mo_no')
-					.whereFieldsAreNull('storage_location', 'outbound_at')
+					.whereFieldsAreNull('storage_location', 'outbound_at', 'outbound_device_sn')
 					.when(typeof filterQuery?.previous_status === 'undefined', (builder) =>
 						builder.whereFieldIsNull('previous_status')
 					)
