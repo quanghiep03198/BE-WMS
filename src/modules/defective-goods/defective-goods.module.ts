@@ -59,7 +59,8 @@ import { DefectiveGoodsController } from './presentation/controllers/defective-g
 		{ provide: DEFECTIVE_GOODS_STOCK_UNIT_OF_WORK, useClass: DefectiveGoodsMongoStockUnitOfWork },
 		DefectiveGoodsSaga,
 		DefectiveGoodsStockReportHandler
-	]
+	],
+	exports: [DEFECTIVE_GOODS_REPORT_REPOSITORY]
 })
 export class DefectiveGoodsModule implements OnModuleInit {
 	constructor(

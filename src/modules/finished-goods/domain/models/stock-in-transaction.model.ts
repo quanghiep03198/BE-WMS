@@ -3,7 +3,6 @@ import { entries, groupBy } from 'lodash'
 
 import { StockedInEvent } from '../events/stocked-in/stocked-in.event'
 import { ExcessInboundOrderException } from '../exceptions/excess-order.exception'
-import { NoEligibleInStockEpcException } from '../exceptions/no-eligible-stock-move-epc.exception'
 import { ElectronicProductCode } from '../value-objects/epc.vo'
 import { SizeNumber } from '../value-objects/size-number.vo'
 import { isValidMoSizeProgress, type MoSizeProgress } from './mo-size-progress'
@@ -28,16 +27,11 @@ export class StockInTransaction extends AggregateRoot {
 	 * @throws {ExcessInboundOrderException} nếu số lượng nhập kho vượt quá số lượng sản lượng quy định
 	 */
 	public stockIn(): string {
-		this.assertHasPendingEpcs()
 		this.assertNoExcessOrder()
 
 		this.apply(new StockedInEvent(this.pendingInStockEpcs))
 
 		return this.id
-	}
-
-	private assertHasPendingEpcs(): void {
-		if (this.pendingInStockEpcs.length === 0) throw new NoEligibleInStockEpcException()
 	}
 
 	private assertNoExcessOrder(): void {
