@@ -125,7 +125,7 @@ export class TruckloadDeliveryController {
 		message: 'common.updated',
 		exceptionFilter: TruckloadDeliveryExceptionFilter
 	})
-	@RequireAuthorized(UserRole.IE_STAFF, UserRole.FG_WAREHOUSE_STAFF)
+	@RequireAuthorized(UserRole.IE_STAFF, UserRole.FG_WAREHOUSE_STAFF, UserRole.SECURITY_GUARD)
 	async update(
 		@RequestUser() user: TRequestUser,
 		@Param('dispatchOrder') dispatchOrder: string,
