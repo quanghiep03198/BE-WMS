@@ -245,10 +245,15 @@ export class DispatchOrderModel extends AggregateRoot {
 	): void {
 		this.state[field] = signature
 		const isConfirmed = approvalStatus === TruckloadDeliveryStatus.CONFIRMED
+		const isAllActorSigned =
+			this.state.ie_signature &&
+			this.state.security_1_signature &&
+			this.state.security_2_signature &&
+			this.state.warehouse_officer_signature
 
 		if (field === 'security_1_signature') this.state.container_sealing_time = isConfirmed ? now : null
 		if (field === 'security_2_signature') {
-			if (approvalStatus) this.state.approval_status = approvalStatus
+			if (isAllActorSigned) this.state.approval_status = approvalStatus
 			this.state.factory_departure_time = isConfirmed ? now : null
 		}
 
