@@ -61,6 +61,9 @@ export class FinishedGoodsEpc {
 	@Prop({ type: Date })
 	last_scanned_at: Date
 
+	@Prop({ type: String })
+	current_station: Nullish<'WH101' | 'WH103'>
+
 	@Prop({ type: String, required: true })
 	inbound_device_sn: string
 
