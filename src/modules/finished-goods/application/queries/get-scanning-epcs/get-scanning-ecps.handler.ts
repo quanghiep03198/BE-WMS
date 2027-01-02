@@ -37,7 +37,7 @@ export class GetScanningEpcsHandler implements IQueryHandler<GetScanningEpcsQuer
 			.when(stockFlow === 'inbound', (builder) =>
 				builder
 					.whereFieldsAreEqual('inbound_device_sn', 'mo_no')
-					.whereFieldsAreNull('storage_location', 'outbound_at', 'outbound_device_sn')
+					.whereFieldsAreNull('storage_location', 'outbound_at')
 					.when(typeof filterQuery?.previous_status === 'undefined', (builder) =>
 						builder.whereFieldIsNull('previous_status')
 					)

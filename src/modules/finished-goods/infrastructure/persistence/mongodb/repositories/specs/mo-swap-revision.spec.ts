@@ -163,8 +163,31 @@ describe('MO revision during inventory writes', () => {
 			filterQuery: { mo_no: 'MO-1', inbound_device_sn: 'SN-1' }
 		})
 
-		expect(paginate.mock.calls[0][0]).toMatchObject({ current_station: { $eq: 'WH101' } })
+		expect(paginate.mock.calls[0][0]).toMatchObject({
+			current_station: { $eq: 'WH101' },
+			inbound_device_sn: { $eq: 'SN-1' },
+			mo_no: { $eq: 'MO-1' },
+			storage_location: { $eq: null },
+			outbound_at: { $eq: null }
+		})
 		expect(paginate.mock.calls[0][0]).not.toHaveProperty('outbound_device_sn')
+	})
+
+	it('keeps the outbound device filter when listing outbound scanning EPCs', async () => {
+		const paginate = jest.fn().mockResolvedValue({ data: [] })
+
+		await new GetScanningEpcsHandler({ paginate } as never).execute({
+			stockFlow: 'outbound',
+			pagination: { page: 1, limit: 10 },
+			filterQuery: {}
+		})
+
+		expect(paginate.mock.calls[0][0]).toMatchObject({
+			current_station: { $eq: 'WH103' },
+			outbound_device_sn: { $ne: null },
+			inbound_at: { $ne: null },
+			outbound_at: { $eq: null }
+		})
 	})
 
 	it.each([
