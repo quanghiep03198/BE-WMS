@@ -1,10 +1,8 @@
 import { IDepartment } from '@modules/department/department.repository.interface'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
-import { StockFlow } from '@modules/finished-goods/domain/types'
 import { ElectronicProductCode } from '@modules/finished-goods/domain/value-objects/epc.vo'
 import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
 import { IStorageLocation } from '@modules/warehouse/domain/interfaces/storage-location.interface'
-import { GetScanningEpcsBySizeQuery } from '../queries/get-scanning-epcs-by-size/get-scanning-epcs-by-size.query'
 
 export type FinishedGoodsEpcMatchData = {
 	epc: string
@@ -17,24 +15,6 @@ export type FinishedGoodsEpcMatchData = {
 }
 
 export interface IFinishedGoodsEpcRepository {
-	bulkWriteInventoryEpcs({
-		action,
-		payload
-	}: {
-		action: StockFlow
-		payload: {
-			epcs: Array<{
-				epc: string
-				mo_no: string
-				factory_shoes_style: string
-				color_sn: string
-				size_numcode: string
-				factory_code_produce: string
-			}>
-			deviceSerialNumber: string
-		}
-	}): Promise<void>
-
 	resolveIneligibleRestockEpcs(deviceSerialNumber: string, manufacturingOrder: string): Promise<void>
 
 	getEligibleStockInEpcs(
@@ -87,8 +67,6 @@ export interface IFinishedGoodsEpcRepository {
 	}): Promise<
 		Array<{ epc: string; mo_no: string; factory_shoes_style: string; color_sn: string; size_numcode: string }>
 	>
-
-	getScanningEpcsBySize(query: GetScanningEpcsBySizeQuery): Promise<Array<{ epc: string }>>
 
 	exchangeManufacturingOrder(pendingExchangeEpcs: Array<string>, targetMo: string): Promise<void>
 
