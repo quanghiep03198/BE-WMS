@@ -30,7 +30,7 @@ import { FinishedGoodsCdcHandlers } from './infrastructure/cdc'
 import { MongoEpcChangeStreamFactory } from './infrastructure/persistence/mongodb/epc-change-stream.factory'
 import { FinishedGoodsEpcRepository } from './infrastructure/persistence/mongodb/repositories/finished-goods-epc.repository'
 import { InventoryLedgerRepository } from './infrastructure/persistence/mongodb/repositories/inventory-ledger.repository'
-import { ManufacturingOrderExchangeLedgerRepository } from './infrastructure/persistence/mongodb/repositories/manufacturing-order-exchange-ledger.repository'
+import { MoExchangeLedgerRepository } from './infrastructure/persistence/mongodb/repositories/mo-exchange-ledger.repository'
 import { MoSwapUnitOfWorkRepository } from './infrastructure/persistence/mongodb/repositories/mo-swap-unit-of-work.repository'
 import { MoSyncCdcReceiptRepository } from './infrastructure/persistence/mongodb/repositories/mo-sync-cdc-receipt.repository'
 import { MoSyncOutboxRepository } from './infrastructure/persistence/mongodb/repositories/mo-sync-outbox.repository'
@@ -184,7 +184,7 @@ import { FinishedGoodsGateway } from './presentation/gateways/finished-goods.gat
 		...FinsishedGoodsQueueEvents,
 		...FinishedGoodsCdcHandlers,
 		FinishedGoodsGateway,
-		ManufacturingOrderExchangeLedgerRepository,
+		MoExchangeLedgerRepository,
 		// ...FinishedGoodsListeners,
 		{
 			provide: FINISHED_GOODS_EPC_REPOSITORY,

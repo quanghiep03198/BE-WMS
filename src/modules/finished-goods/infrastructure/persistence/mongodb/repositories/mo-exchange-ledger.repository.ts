@@ -25,7 +25,7 @@ export type ManufacturingOrderExchangeLedgerChanges = Map<
 >
 
 @Injectable()
-export class ManufacturingOrderExchangeLedgerRepository {
+export class MoExchangeLedgerRepository {
 	constructor(
 		@InjectModel(ManufacturingOrder.name, DATA_WAREHOUSE_CONNECTION)
 		private readonly manufacturingOrderModel: ManufacturingOrderModel,
