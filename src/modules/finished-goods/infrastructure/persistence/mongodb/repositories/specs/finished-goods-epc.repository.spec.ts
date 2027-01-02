@@ -20,7 +20,6 @@ describe('FinishedGoodsEpcRepository exchange counts', () => {
 			{ tx: {} } as never,
 			epcModel as never,
 			{ bulkWrite } as never,
-			{} as never,
 			{ reconcile } as never
 		)
 		const item = {
@@ -72,13 +71,7 @@ describe('FinishedGoodsEpcRepository exchange counts', () => {
 		const connection = createConnection()
 		const matchModel = connection.model('CdcInsertOnlyTest', FinishedGoodsEpcMatchSchema)
 		const bulkWrite = jest.spyOn(matchModel.collection, 'bulkWrite').mockResolvedValue({} as never)
-		const repository = new FinishedGoodsEpcRepository(
-			{ tx: {} } as never,
-			{} as never,
-			matchModel,
-			{} as never,
-			{} as never
-		)
+		const repository = new FinishedGoodsEpcRepository({ tx: {} } as never, {} as never, matchModel, {} as never)
 
 		await repository.insertEpcsMatchIfMissing([
 			{
@@ -115,7 +108,6 @@ describe('FinishedGoodsEpcRepository exchange counts', () => {
 			{ tx: {} } as never,
 			epcModel as never,
 			matchModel as never,
-			{} as never,
 			{ reconcile: jest.fn().mockResolvedValue(undefined) } as never
 		)
 
@@ -168,13 +160,7 @@ describe('FinishedGoodsEpcRepository exchange counts', () => {
 			}
 		])
 		const epcModel = { find: jest.fn().mockReturnValue({ lean }) }
-		const repository = new FinishedGoodsEpcRepository(
-			{} as never,
-			epcModel as never,
-			{} as never,
-			{} as never,
-			{} as never
-		)
+		const repository = new FinishedGoodsEpcRepository({} as never, epcModel as never, {} as never, {} as never)
 
 		const [result] = await repository.getPendingExchangeMos('device', ['SOURCE'])
 

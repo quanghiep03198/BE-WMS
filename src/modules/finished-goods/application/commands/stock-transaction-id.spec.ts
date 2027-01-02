@@ -67,6 +67,7 @@ describe('stock transaction handlers', () => {
 
 		await handler.execute({ command: { mo_no: 'MO', inbound_device_sn: 'device' } } as never)
 
+		expect(epcs.getEligibleRecallEpcs).toHaveBeenCalledWith('MO', 'device')
 		expect(ids.nextId).toHaveBeenCalledWith('recall')
 		expect(transactions.recallFromStock).toHaveBeenCalledWith('RC-261113-001', [])
 	})
