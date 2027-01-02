@@ -1,7 +1,6 @@
 import { IQueryHandler, QueryHandler } from '@nestjs/cqrs'
 import { InjectModel } from '@nestjs/mongoose'
 
-import { FALLBACK_VALUE } from '@common/constants'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import {
@@ -29,19 +28,23 @@ export class GetArchivedEpcSpecsHandler implements IQueryHandler<GetArchivedEpcS
 				{
 					$match: {
 						scannable: { $in: [true, false] },
-						mo_no: { $ne: FALLBACK_VALUE },
-						factory_shoes_style: { $ne: FALLBACK_VALUE },
-						size_numcode: { $ne: FALLBACK_VALUE },
+						current_station: null,
 						$or: [
 							// * Đang quét nhưng đã xóa
 							{
 								deleted: true,
-								inbound_times: { $in: [0, null] }
+								inbound_times: { $in: [0, null] },
+								inbound_at: null,
+								storage_location: null
 							},
 							// * Chưa xuất
 							{
 								inbound_times: { $gte: 1 },
-								status: FinishedGoodsEpcStatus.IN_STOCK
+								status: FinishedGoodsEpcStatus.IN_STOCK,
+								inbound_at: { $ne: null },
+								storage_location: { $ne: null },
+								outbound_at: null,
+								po: null
 							}
 						]
 					}

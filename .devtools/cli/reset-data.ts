@@ -178,7 +178,13 @@ async function main() {
 			await mongoManager.getRepository('finished_goods_epcs').updateMany(
 				{ mo_no: args.mo },
 				{
-					$set: { status: 'scanning', inbound_times: 0, scannable: true, deleted: false },
+					$set: {
+						status: 'scanning',
+						inbound_times: 0,
+						scannable: true,
+						deleted: false,
+						current_station: 'WH101'
+					},
 					$unset: {
 						previous_status: undefined,
 						inbound_at: undefined,
@@ -186,6 +192,7 @@ async function main() {
 						recalled_at: undefined,
 						returned_at: undefined,
 						storage_location: undefined,
+						previous_storage_location: undefined,
 						assembly_line: undefined,
 						outbound_device_sn: undefined,
 						po: undefined

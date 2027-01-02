@@ -1,18 +1,26 @@
 import { TransactionHost } from '@nestjs-cls/transactional'
+import { getModelToken } from '@nestjs/mongoose'
+import { Test } from '@nestjs/testing'
 import { format, subMonths } from 'date-fns'
 import { model } from 'mongoose'
 
+import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
+import { BulkWriteInventoryCommand } from '@modules/finished-goods/application/commands/bulk-write-inventory/bulk-write-inventory.command'
+import { BulkWriteInventoryHandler } from '@modules/finished-goods/application/commands/bulk-write-inventory/bulk-write-inventory.handler'
 import { DeleteScanningEpcsHandler } from '@modules/finished-goods/application/commands/delete-scanning-epcs/delete-scanning-epcs.handler'
 import { DeleteScanningMoHandler } from '@modules/finished-goods/application/commands/delete-scanning-mo/delete-scanning-mo.handler'
 import { RestoreDeletedEpcsHandler } from '@modules/finished-goods/application/commands/restore-deleted-epcs/restore-deleted-epcs.handler'
+import { FINISHED_GOODS_EPC_REPOSITORY } from '@modules/finished-goods/application/ports/finished-goods-epc.repository.port'
+import { GetScanningEpcsHandler } from '@modules/finished-goods/application/queries/get-scanning-epcs/get-scanning-ecps.handler'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
+import { FinishedGoodsEpc } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
 import { InventoryAuditCheckoutPipelineBuilder } from '@modules/inventory/infrastructure/persistence/mongodb/builders/inventory-audit-checkout-pipeline.builder'
 import { InventoryAuditRepository } from '@modules/inventory/infrastructure/persistence/mongodb/repositories/inventory-audit.repository'
 import { MoInventoryAuditSchema } from '@modules/inventory/infrastructure/persistence/mongodb/schemas/inventory-audit.schema'
 import { OrderTask } from '@modules/order/order.task'
 import { FinishedGoodsEpcRepository } from '../finished-goods-epc.repository'
 import { InventoryLedgerRepository } from '../inventory-ledger.repository'
-import { ManufacturingOrderExchangeLedgerRepository } from '../manufacturing-order-exchange-ledger.repository'
+import { MoExchangeLedgerRepository } from '../mo-exchange-ledger.repository'
 import { StockTransactionMongoRepository } from '../stock-transaction-mongo.repository'
 
 describe('MO revision during inventory writes', () => {
@@ -67,7 +75,7 @@ describe('MO revision during inventory writes', () => {
 			}),
 			updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 })
 		}
-		const repository = new ManufacturingOrderExchangeLedgerRepository(
+		const repository = new MoExchangeLedgerRepository(
 			orders as never,
 			Audit as never,
 			{ bulkWrite: jest.fn() } as never
@@ -82,7 +90,7 @@ describe('MO revision during inventory writes', () => {
 	it.each(['EPC', 'MO'] as const)('increments EPC revision when deleting a scanning %s', async (kind) => {
 		const updateMany = jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(undefined) })
 		if (kind === 'EPC')
-			await new DeleteScanningEpcsHandler({ updateMany } as never).execute({
+			await new DeleteScanningEpcsHandler({ deleteMany: jest.fn(), updateMany } as never).execute({
 				pendingDeleteEpcs: ['EPC-1'],
 				rescannable: true
 			})
@@ -99,6 +107,97 @@ describe('MO revision during inventory writes', () => {
 			])
 		)
 	})
+
+	it('hard deletes only never-booked Unknown EPCs, then reverts the rest of the selection', async () => {
+		const deleteMany = jest.fn().mockResolvedValue({ deletedCount: 1 })
+		const updateMany = jest.fn().mockResolvedValue({ modifiedCount: 1 })
+		const selection = {
+			scannable: true,
+			deleted: false,
+			status: FinishedGoodsEpcStatus.SCANNING,
+			epc: { $in: ['EPC-1', 'EPC-2'] }
+		}
+
+		await new DeleteScanningEpcsHandler({ deleteMany, updateMany } as never).execute({
+			pendingDeleteEpcs: ['EPC-1', 'EPC-2'],
+			rescannable: true
+		})
+
+		expect(deleteMany.mock.calls).toEqual([[{ ...selection, mo_no: 'Unknown', previous_status: null }]])
+		expect(updateMany.mock.calls[0][0]).toEqual(selection)
+		expect(deleteMany.mock.invocationCallOrder[0]).toBeLessThan(updateMany.mock.invocationCallOrder[0])
+	})
+
+	it('keeps outbound_device_sn as read history when deleting scanning EPCs', async () => {
+		const updateMany = jest.fn()
+
+		await new DeleteScanningEpcsHandler({ deleteMany: jest.fn(), updateMany } as never).execute({
+			pendingDeleteEpcs: ['EPC-1'],
+			rescannable: true
+		})
+
+		expect(updateMany.mock.calls[0][1][0].$set).toHaveProperty('current_station', null)
+		expect(updateMany.mock.calls[0][1][0].$set).not.toHaveProperty('outbound_device_sn')
+	})
+
+	it('deletes an inbound MO by scanning station instead of excluding EPCs with outbound history', async () => {
+		const updateMany = jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(undefined) })
+
+		await new DeleteScanningMoHandler({ updateMany } as never).execute({
+			stockFlow: 'inbound',
+			manufacturingOrder: 'MO-1',
+			rescannable: true,
+			deviceSerialNumber: 'SN-1'
+		})
+
+		expect(updateMany.mock.calls[0][0]).toMatchObject({ current_station: 'WH101' })
+		expect(updateMany.mock.calls[0][0]).not.toHaveProperty('outbound_device_sn')
+	})
+
+	it('lists inbound scanning EPCs that still carry outbound history', async () => {
+		const paginate = jest.fn().mockResolvedValue({ data: [] })
+
+		await new GetScanningEpcsHandler({ paginate } as never).execute({
+			stockFlow: 'inbound',
+			pagination: { page: 1, limit: 10 },
+			filterQuery: { mo_no: 'MO-1', inbound_device_sn: 'SN-1' }
+		})
+
+		expect(paginate.mock.calls[0][0]).toMatchObject({ current_station: { $eq: 'WH101' } })
+		expect(paginate.mock.calls[0][0]).not.toHaveProperty('outbound_device_sn')
+	})
+
+	it.each([
+		['inbound', 'WH101', 'SN-1'],
+		['outbound', 'WH103', undefined]
+	] as const)(
+		'hard deletes never-booked %s scans of the Unknown order and reverts the booked ones',
+		async (stockFlow, station, deviceSerialNumber) => {
+			const deleteMany = jest.fn().mockResolvedValue({ deletedCount: 1 })
+			const updateMany = jest.fn().mockReturnValue({ exec: jest.fn().mockResolvedValue(undefined) })
+
+			await new DeleteScanningMoHandler({ deleteMany, updateMany } as never).execute({
+				stockFlow,
+				manufacturingOrder: 'Unknown',
+				rescannable: false,
+				deviceSerialNumber
+			})
+
+			expect(deleteMany.mock.calls).toEqual([
+				[
+					{
+						scannable: true,
+						status: FinishedGoodsEpcStatus.SCANNING,
+						current_station: station,
+						mo_no: 'Unknown',
+						previous_status: null,
+						...(deviceSerialNumber && { inbound_device_sn: deviceSerialNumber })
+					}
+				]
+			])
+			expect(updateMany.mock.calls[0][0]).toMatchObject({ mo_no: 'Unknown', current_station: station })
+		}
+	)
 
 	it('preserves decimal size keys during outbound rollback', async () => {
 		const bulkWrite = jest.fn().mockResolvedValue({ matchedCount: 1 })
@@ -169,7 +268,6 @@ describe('MO revision during inventory writes', () => {
 				updateMany: epcUpdate
 			} as never,
 			{ updateMany: matchUpdate } as never,
-			{} as never,
 			{ reconcile: jest.fn().mockResolvedValue(undefined) } as never
 		)
 
@@ -198,7 +296,6 @@ describe('MO revision during inventory writes', () => {
 				bulkWrite: epcBulkWrite
 			} as never,
 			{ bulkWrite: matchBulkWrite } as never,
-			{} as never,
 			{ reconcile: jest.fn().mockResolvedValue(undefined) } as never
 		)
 
@@ -240,30 +337,27 @@ describe('MO revision during inventory writes', () => {
 
 	it('increments EPC revision when scanning an EPC', async () => {
 		const bulkWrite = jest.fn().mockResolvedValue(undefined)
-		const repository = new FinishedGoodsEpcRepository(
-			{} as never,
-			{ bulkWrite } as never,
-			{} as never,
-			{} as never,
-			{} as never
-		)
-
-		await repository.bulkWriteInventoryEpcs({
-			action: 'inbound',
-			payload: {
-				deviceSerialNumber: 'device',
-				epcs: [
-					{
-						epc: 'EPC-1',
-						mo_no: 'MO-1',
-						factory_shoes_style: 'style',
-						color_sn: 'color',
-						size_numcode: '8',
-						factory_code_produce: 'factory'
-					}
-				]
+		const getEpcsInformation = jest.fn().mockResolvedValue([
+			{
+				epc: 'EPC-1',
+				mo_no: 'MO-1',
+				factory_shoes_style: 'style',
+				color_sn: 'color',
+				size_numcode: '8',
+				factory_code_produce: 'factory'
 			}
-		})
+		])
+		const handler = new BulkWriteInventoryHandler({ getEpcsInformation } as never, { bulkWrite } as never)
+
+		await handler.execute(
+			new BulkWriteInventoryCommand({
+				action: 'inbound',
+				payload: {
+					sn: 'device',
+					data: { id: 'test', tagList: [{ epc: 'EPC-1', ant: 0, firstAnt: 0, firstTime: 0, lastTime: 0 }] }
+				}
+			})
+		)
 
 		expect(bulkWrite.mock.calls[0][0][0].updateOne.update).toEqual(
 			expect.arrayContaining([
@@ -272,15 +366,43 @@ describe('MO revision during inventory writes', () => {
 		)
 	})
 
+	it('injects the warehouse EPC model into the scanner command handler', async () => {
+		const bulkWrite = jest.fn().mockResolvedValue(undefined)
+		const getEpcsInformation = jest.fn().mockResolvedValue([
+			{
+				epc: 'EPC-1',
+				mo_no: 'MO-1',
+				factory_shoes_style: 'style',
+				color_sn: 'color',
+				size_numcode: '8',
+				factory_code_produce: 'factory'
+			}
+		])
+		const module = await Test.createTestingModule({
+			providers: [
+				BulkWriteInventoryHandler,
+				{ provide: FINISHED_GOODS_EPC_REPOSITORY, useValue: { getEpcsInformation } },
+				{ provide: getModelToken(FinishedGoodsEpc.name, DATA_WAREHOUSE_CONNECTION), useValue: { bulkWrite } }
+			]
+		}).compile()
+
+		await module.get(BulkWriteInventoryHandler).execute(
+			new BulkWriteInventoryCommand({
+				action: 'inbound',
+				payload: {
+					sn: 'device',
+					data: { id: 'test', tagList: [{ epc: 'EPC-1', ant: 0, firstAnt: 0, firstTime: 0, lastTime: 0 }] }
+				}
+			})
+		)
+
+		expect(bulkWrite).toHaveBeenCalledTimes(1)
+		await module.close()
+	})
+
 	it('increments EPC revision when restoring an ineligible scan', async () => {
 		const updateMany = jest.fn().mockResolvedValue(undefined)
-		const repository = new FinishedGoodsEpcRepository(
-			{} as never,
-			{ updateMany } as never,
-			{} as never,
-			{} as never,
-			{} as never
-		)
+		const repository = new FinishedGoodsEpcRepository({} as never, { updateMany } as never, {} as never, {} as never)
 
 		await repository.resolveIneligibleRestockEpcs('device', 'MO-1')
 
@@ -322,9 +444,7 @@ describe('MO revision during inventory writes', () => {
 				rollbackOutboundFluctuation: jest.fn().mockResolvedValue(undefined)
 			} as never,
 			{} as never,
-			{ tx: {} } as never,
-			{ enqueueVoid: jest.fn().mockResolvedValue(undefined) },
-			{}
+			{ tx: {} } as never
 		)
 
 		if (inbound) await repository.rollbackInboundTransaction('tx')
@@ -346,9 +466,7 @@ describe('MO revision during inventory writes', () => {
 			{ bulkWrite } as never,
 			{ commitInventoryLedgerOnStockIn: jest.fn().mockResolvedValue({ mo_no: 'MO-1', size_ledger: {} }) } as never,
 			{} as never,
-			{ tx: {} } as never,
-			{ enqueue: jest.fn().mockResolvedValue(undefined) },
-			{}
+			{ tx: {} } as never
 		)
 
 		await repository.stockIn('tx', [
@@ -376,9 +494,7 @@ describe('MO revision during inventory writes', () => {
 			{ bulkWrite } as never,
 			{ commitInventoryLedgerOnStockOut: jest.fn().mockResolvedValue([]) } as never,
 			{ applyShippingProgressForStockOut: jest.fn().mockResolvedValue(undefined) } as never,
-			{ tx: {} } as never,
-			{ enqueue: jest.fn().mockResolvedValue(undefined) },
-			{}
+			{ tx: {} } as never
 		)
 
 		await repository.stockOut('tx', [{ getStockKeepingUnit: () => 'EPC-1', getPurchaseOrder: () => 'PO-1' } as never])
@@ -395,9 +511,7 @@ describe('MO revision during inventory writes', () => {
 			{ updateMany } as never,
 			{ commitInventoryLedgerOnRecall: jest.fn().mockResolvedValue({ mo_no: 'MO-1', size_ledger: {} }) } as never,
 			{} as never,
-			{ tx: {} } as never,
-			{ enqueue: jest.fn().mockResolvedValue(undefined) },
-			{}
+			{ tx: {} } as never
 		)
 
 		await repository.recallFromStock('tx', [{ getStockKeepingUnit: () => 'EPC-1' } as never])
@@ -631,7 +745,7 @@ describe('MO revision during inventory writes', () => {
 		const result = (value: object | null) => ({
 			read: () => ({ session: () => ({ lean: jest.fn().mockResolvedValue(value) }) })
 		})
-		const repository = new ManufacturingOrderExchangeLedgerRepository(
+		const repository = new MoExchangeLedgerRepository(
 			{
 				find: jest.fn().mockReturnValue(result([{ mo_no: 'MO-1', size_ledger: { '8': { order_qty: 5 } } }])),
 				updateOne: orderUpdate
@@ -671,7 +785,7 @@ describe('MO revision during inventory writes', () => {
 		const result = (value: object | null) => ({
 			read: () => ({ session: () => ({ lean: jest.fn().mockResolvedValue(value) }) })
 		})
-		const repository = new ManufacturingOrderExchangeLedgerRepository(
+		const repository = new MoExchangeLedgerRepository(
 			{
 				find: jest.fn().mockReturnValue(result([{ mo_no: 'MO-1', size_ledger: { '05.5': { order_qty: 5 } } }])),
 				updateOne: orderUpdate

@@ -54,6 +54,7 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 						scannable: true,
 						deleted: false,
 						storage_location: null,
+						current_station: 'WH101',
 						$or: [
 							// * Nhập lần đầu / quét mới: chặn EPC đã từng `instock` (tránh nhập trùng)
 							{
@@ -76,6 +77,7 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 								},
 								inbound_times: { $add: [{ $ifNull: ['$inbound_times', 0] }, 1] },
 								last_tx: transactionId,
+								current_station: null,
 								revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
 							}
 						},
@@ -146,6 +148,7 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 			updateOne: {
 				filter: {
 					epc: epc.getStockKeepingUnit(),
+					current_station: 'WH103',
 					scannable: true,
 					deleted: false,
 					previous_status: FinishedGoodsEpcStatus.IN_STOCK,
@@ -159,7 +162,8 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 						po: epc.getPurchaseOrder(),
 						status: FinishedGoodsEpcStatus.SHIPPED,
 						scannable: false,
-						last_tx: transactionId
+						last_tx: transactionId,
+						current_station: null
 					},
 					$inc: { revision: 1 }
 				}
@@ -182,10 +186,11 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 	public async recallFromStock(transactionId: string, pendingRecallEpcs: Array<ElectronicProductCode>): Promise<void> {
 		const epcUpdate = await this.finishedGoodsEpcModel.updateMany(
 			{
+				epc: { $in: pendingRecallEpcs.map((e) => e.getStockKeepingUnit()) },
 				scannable: true,
 				deleted: false,
 				status: { $in: [FinishedGoodsEpcStatus.SCANNING, FinishedGoodsEpcStatus.IN_STOCK] },
-				epc: { $in: pendingRecallEpcs.map((e) => e.getStockKeepingUnit()) }
+				current_station: 'WH101'
 			},
 			[
 				{
@@ -195,6 +200,7 @@ export class StockTransactionMongoRepository implements IStockTransactionReposit
 						status: FinishedGoodsEpcStatus.RECALLED,
 						storage_location: null,
 						last_tx: { $literal: transactionId },
+						current_station: null,
 						revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
 					}
 				}

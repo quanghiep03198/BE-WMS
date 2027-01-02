@@ -1,15 +1,8 @@
 import { InjectTransactionHost, Transactional, TransactionHost } from '@nestjs-cls/transactional'
 import { TransactionalAdapterMongoose } from '@nestjs-cls/transactional-adapter-mongoose'
-import { Cache, CACHE_MANAGER } from '@nestjs/cache-manager'
-import { Inject, Injectable } from '@nestjs/common'
+import { Injectable } from '@nestjs/common'
 import { InjectModel } from '@nestjs/mongoose'
-import {
-	mongo,
-	type FilterQuery,
-	type MongooseBulkWriteOptions,
-	type UpdateQuery,
-	type UpdateWithAggregationPipeline
-} from 'mongoose'
+import { mongo, type FilterQuery, type MongooseBulkWriteOptions } from 'mongoose'
 
 import { FALLBACK_VALUE } from '@common/constants'
 import { VALID_EPC_PATTERN } from '@common/constants/regex'
@@ -25,18 +18,16 @@ import {
 	FinishedGoodsEpcMatchData,
 	IFinishedGoodsEpcRepository
 } from '@modules/finished-goods/application/ports/finished-goods-epc.repository.port'
-import { GetScanningEpcsBySizeQuery } from '@modules/finished-goods/application/queries/get-scanning-epcs-by-size/get-scanning-epcs-by-size.query'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
-import { StockFlow } from '@modules/finished-goods/domain/types'
 import { ElectronicProductCode } from '@modules/finished-goods/domain/value-objects/epc.vo'
 import { SizeNumber } from '@modules/finished-goods/domain/value-objects/size-number.vo'
 import { IStorageLocation } from '@modules/warehouse/domain/interfaces/storage-location.interface'
 import { FinishedGoodsEpcMatch, FinishedGoodsEpcMatchModel } from '../schemas/epc-match.schema'
 import { FinishedGoodsEpc, FinishedGoodsEpcDocument, FinishedGoodsEpcModel } from '../schemas/finished-goods-epc.schema'
 import {
-	ManufacturingOrderExchangeLedgerRepository,
+	MoExchangeLedgerRepository,
 	type ManufacturingOrderExchangeLedgerChanges
-} from './manufacturing-order-exchange-ledger.repository'
+} from './mo-exchange-ledger.repository'
 import { createStockOutFacetPipeline } from './pipelines/finished-goods-epc.pipeline'
 
 @Injectable()
@@ -48,8 +39,7 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 		private readonly finishedGoodsEpcModel: FinishedGoodsEpcModel,
 		@InjectModel(FinishedGoodsEpcMatch.name, DATA_WAREHOUSE_CONNECTION)
 		private readonly finishedGoodsEpcMatchModel: FinishedGoodsEpcMatchModel,
-		@Inject(CACHE_MANAGER) private readonly cacheManager: Cache,
-		private readonly manufacturingOrderExchangeLedgerRepository: ManufacturingOrderExchangeLedgerRepository
+		private readonly manufacturingOrderExchangeLedgerRepository: MoExchangeLedgerRepository
 	) {}
 
 	public async getEpcsInformation(epcs: Array<string>): Promise<
@@ -93,11 +83,14 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 		assemblyLine: IDepartment,
 		storageLocation: IStorageLocation
 	): Promise<Array<ElectronicProductCode>> {
+		if (manufacturingOrder === FALLBACK_VALUE) throw new NoEligibleInStockEpcException()
+
 		const eligibleStockInEpcs = await this.finishedGoodsEpcModel
 			.find({
 				scannable: true,
 				mo_no: manufacturingOrder,
 				inbound_device_sn: deviceSerialNumber,
+				current_station: 'WH101',
 				previous_status: { $nin: [FinishedGoodsEpcStatus.IN_STOCK, FinishedGoodsEpcStatus.SHIPPED] },
 				status: FinishedGoodsEpcStatus.SCANNING
 			})
@@ -129,11 +122,14 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 		manufacturingOrder: string,
 		deviceSerialNumber: string
 	): Promise<Array<ElectronicProductCode>> {
+		if (manufacturingOrder === FALLBACK_VALUE) throw new NoEligibleInStockEpcException()
+
 		const eligibleRecallEpcs = await this.finishedGoodsEpcModel
 			.find({
 				scannable: true,
 				mo_no: manufacturingOrder,
 				inbound_device_sn: deviceSerialNumber,
+				current_station: 'WH101',
 				previous_status: FinishedGoodsEpcStatus.IN_STOCK,
 				status: FinishedGoodsEpcStatus.SCANNING
 			})
@@ -163,9 +159,17 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 		manufacturingOrders: string | Array<string>,
 		outboundSizeQuantities?: Array<{ size_numcode: string; qty: number }>
 	): Promise<ElectronicProductCode[]> {
+		if (
+			manufacturingOrders === FALLBACK_VALUE ||
+			(Array.isArray(manufacturingOrders) && manufacturingOrders.length === 0) ||
+			(Array.isArray(manufacturingOrders) && manufacturingOrders.some((order) => order === FALLBACK_VALUE))
+		)
+			throw new NoEligibleStockOutEpcException()
+
 		const baseFilterQuery: FilterQuery<FinishedGoodsEpcDocument> = {
 			scannable: true,
 			previous_status: FinishedGoodsEpcStatus.IN_STOCK,
+			current_station: 'WH103',
 			status: FinishedGoodsEpcStatus.SCANNING,
 			inbound_times: { $gte: 1 }
 		}
@@ -238,6 +242,7 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 		const filterQuery = MongoQueryBuilder.from({
 			scannable: true,
 			deleted: false,
+			current_station: 'WH101',
 			mo_no: query.manufacturingOrder,
 			size_numcode: query.sizeNumber,
 			inbound_device_sn: query.deviceSerialNumber,
@@ -276,10 +281,11 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 		const epcs = await this.finishedGoodsEpcModel
 			.find(
 				{
+					scannable: true,
 					inbound_device_sn: deviceSerialNumber,
 					mo_no: { $in: sourceMos },
-					scannable: true,
-					epc: { $regex: VALID_EPC_PATTERN }
+					epc: { $regex: VALID_EPC_PATTERN },
+					current_station: 'WH101'
 				},
 				{
 					epc: 1,
@@ -332,37 +338,6 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 		return result
 	}
 
-	public async getScanningEpcsBySize(query: GetScanningEpcsBySizeQuery): Promise<Array<{ epc: string }>> {
-		const queryHint: Record<StockFlow, mongo.Hint> = {
-			inbound: 'idx_inbound_active',
-			outbound: 'idx_outbound_active'
-		}
-
-		const filterQuery: FilterQuery<FinishedGoodsEpcDocument> = {
-			scannable: true,
-			mo_no: query.manufacturingOrder,
-			size_numcode: query.sizeNumber,
-			status: FinishedGoodsEpcStatus.SCANNING
-		}
-
-		if (query.stockFlow === 'inbound' && query.inboundDeviceSerialNumber) {
-			filterQuery.inbound_device_sn = { $eq: query.inboundDeviceSerialNumber }
-			filterQuery.storage_location = { $eq: null }
-		}
-
-		if (query.stockFlow === 'outbound') {
-			filterQuery.outbound_at = { $eq: null }
-			filterQuery.outbound_device_sn = { $ne: null }
-			filterQuery.inbound_at = { $ne: null }
-			filterQuery.previous_status = FinishedGoodsEpcStatus.IN_STOCK
-			filterQuery.deleted = false
-		}
-
-		return await this.finishedGoodsEpcModel
-			.find(filterQuery, { _id: 0, epc: 1 }, { lean: true, limit: query.limit ?? 0 })
-			.hint(queryHint[query.stockFlow])
-	}
-
 	public async resolveIneligibleRestockEpcs(deviceSerialNumber: string, manufacturingOrder: string) {
 		await this.finishedGoodsEpcModel.updateMany(
 			{
@@ -380,106 +355,6 @@ export class FinishedGoodsEpcRepository implements IFinishedGoodsEpcRepository {
 				}
 			]
 		)
-	}
-
-	/**
-	 * **Chỉ cập nhật là đang quét (SCANNING) nếu thỏa điều kiện sau:**
-	 * - Nếu inbound: `scannable = true` và `status <> "instock"`
-	 * - Nếu outbound: `scannable = true` và `status = "instock"`
-	 *
-	 * **Chỉ persist `previous_status` & `previous_storage_location` nếu đang quét nhập kho (để restore nếu người dùng không lưu lại)**
-	 */
-	public async bulkWriteInventoryEpcs({
-		action,
-		payload
-	}: {
-		action: StockFlow
-		payload: {
-			epcs: Array<{
-				epc: string
-				mo_no: string
-				factory_shoes_style: string
-				color_sn: string
-				size_numcode: string
-				factory_code_produce: string
-			}>
-			deviceSerialNumber: string
-		}
-	}): Promise<void> {
-		// const isDeduplicationEnabled = await this.cacheManager.get<boolean>('cached:rfid:enable_deduplicate_inbound_epc')
-
-		const isScannable: UpdateQuery<FinishedGoodsEpcDocument> | UpdateWithAggregationPipeline = {
-			$ne: [{ $ifNull: ['$scannable', true] }, false]
-		}
-
-		const isScanning: UpdateQuery<FinishedGoodsEpcDocument> | UpdateWithAggregationPipeline = {
-			$eq: ['$status', FinishedGoodsEpcStatus.SCANNING]
-		}
-
-		const isInbound: boolean = action === 'inbound'
-		const isOutbound: boolean = action === 'outbound'
-		const deviceSerialNumberExpression =
-			payload.deviceSerialNumber === undefined ? undefined : { $literal: payload.deviceSerialNumber }
-
-		const bulkWriteOptions = payload.epcs.map((item) => ({
-			updateOne: {
-				filter: { epc: item.epc },
-				update: [
-					{
-						$set: {
-							epc: { $literal: item.epc },
-							revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] },
-							scannable: { $ifNull: ['$scannable', true] },
-							deleted: { $cond: [isScannable, false, '$deleted'] }, // Restore if scannable
-							mo_no: { $literal: item.mo_no },
-							factory_shoes_style: { $literal: item.factory_shoes_style },
-							color_sn: { $literal: item.color_sn },
-							size_numcode: { $literal: item.size_numcode },
-							last_scanned_at: new Date(),
-							factory_code_produce: { $literal: item.factory_code_produce },
-							previous_status: {
-								$cond: [
-									isScannable,
-									{ $cond: [isScanning, '$previous_status', { $ifNull: ['$status', null] }] },
-									'$previous_status'
-								]
-							},
-							status: {
-								$cond: [isScannable, FinishedGoodsEpcStatus.SCANNING, { $ifNull: ['$status', null] }]
-							},
-							inbound_device_sn: isInbound ? deviceSerialNumberExpression : '$inbound_device_sn',
-							previous_storage_location: isInbound
-								? {
-										$cond: [
-											isScannable,
-											{
-												$cond: [
-													isScanning,
-													'$previous_storage_location', // if scanning → keep previous storage location
-													{ $ifNull: ['$storage_location', null] } // if first scan → use current storage location
-												]
-											},
-											'$previous_storage_location'
-										]
-									}
-								: '$previous_storage_location',
-							storage_location: isInbound
-								? { $cond: [isScannable, null, '$storage_location'] }
-								: '$storage_location',
-							outbound_device_sn: isOutbound ? deviceSerialNumberExpression : '$outbound_device_sn'
-						}
-					}
-				],
-				setDefaultsOnInsert: true,
-				upsert: true
-			}
-		}))
-
-		await this.finishedGoodsEpcModel.bulkWrite(bulkWriteOptions, {
-			writeConcern: { w: 'majority' },
-			ordered: false,
-			timestamps: true
-		})
 	}
 
 	@Transactional<TransactionalAdapterMongoose>(DATA_WAREHOUSE_CONNECTION)

@@ -4,7 +4,7 @@ import { FilterQuery, mongo } from 'mongoose'
 
 import { MongoQueryBuilder } from '@common/helpers/mongo-query-builder'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
+import { FinishedGoodsEpcStatus, WAREHOUSE_STATION } from '@modules/finished-goods/domain/constants'
 import { StockFlow } from '@modules/finished-goods/domain/types'
 import {
 	FinishedGoodsEpc,
@@ -29,10 +29,11 @@ export class GetScanningEpcsHandler implements IQueryHandler<GetScanningEpcsQuer
 		const query: FilterQuery<FinishedGoodsEpcDocument> = MongoQueryBuilder.from({
 			scannable: true,
 			deleted: false,
+			current_station: WAREHOUSE_STATION[stockFlow],
 			status: FinishedGoodsEpcStatus.SCANNING,
 			...filterQuery
 		})
-			.whereFieldsAreEqual('scannable', 'deleted', 'status')
+			.whereFieldsAreEqual('scannable', 'deleted', 'status', 'current_station')
 			.when(stockFlow === 'inbound', (builder) =>
 				builder
 					.whereFieldsAreEqual('inbound_device_sn', 'mo_no')

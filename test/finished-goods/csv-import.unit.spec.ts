@@ -3,11 +3,12 @@ import { EXCEPTION_FILTERS_METADATA, INTERCEPTORS_METADATA } from '@nestjs/commo
 import mongoose from 'mongoose'
 import { createRequire } from 'node:module'
 
+import { BulkWriteInventoryCommand } from '@modules/finished-goods/application/commands/bulk-write-inventory/bulk-write-inventory.command'
 import { BulkWriteInventoryHandler } from '@modules/finished-goods/application/commands/bulk-write-inventory/bulk-write-inventory.handler'
-import { GetScanningEpcsBySizeQuery } from '@modules/finished-goods/application/queries/get-scanning-epcs-by-size/get-scanning-epcs-by-size.query'
+import { ImportCsvDataCommand } from '@modules/finished-goods/application/commands/import-csv-data/import-csv-data.command'
+import { CsvImportDataHandler } from '@modules/finished-goods/application/commands/import-csv-data/import-csv-data.handler'
 import { GetScanningEpcsHandler } from '@modules/finished-goods/application/queries/get-scanning-epcs/get-scanning-ecps.handler'
 import { GetScanningMosHandler } from '@modules/finished-goods/application/queries/get-scanning-mo/get-scanning-mo.handler'
-import { CsvImportService } from '@modules/finished-goods/application/services/csv-import.service'
 import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
 import { FinishedGoodsEpcRepository } from '@modules/finished-goods/infrastructure/persistence/mongodb/repositories/finished-goods-epc.repository'
 import { FinishedGoodsEpcSchema } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
@@ -19,6 +20,14 @@ const header = 'ant,direction,epc,firstAnt,firstTime,humString,lastTime,rssi,tem
 const valid = `3034${'A'.repeat(20)}`
 const excluded = `E28${'B'.repeat(21)}`
 const row = (epc: string, direction = '') => `1,${direction},${epc},1,1,,1,,,test,1`
+const scannerEpc = (epc: string) => ({
+	epc,
+	mo_no: 'Unknown',
+	factory_shoes_style: 'Unknown',
+	color_sn: 'Unknown',
+	size_numcode: 'Unknown',
+	factory_code_produce: 'Unknown'
+})
 
 function uploadFile(name: string, content: string): Parameters<RFIDController['uploadDataFile']>[0][number] {
 	return { originalname: name, mimetype: 'text/csv', buffer: Buffer.from(content) } as Parameters<
@@ -29,8 +38,9 @@ function uploadFile(name: string, content: string): Parameters<RFIDController['u
 describe('CSV import acceptance', () => {
 	const add = jest.fn()
 	const findOneByDeviceSn = jest.fn()
+	const handler = new CsvImportDataHandler({ findOneByDeviceSn } as never, { add } as never)
 	const controller: RFIDController = Object.assign(Object.create(RFIDController.prototype), {
-		csvImportService: new CsvImportService({ findOneByDeviceSn }, { add })
+		commandBus: { execute: (command: ImportCsvDataCommand) => handler.execute(command) }
 	})
 	const payload = { device_sn: 'unit-device' }
 
@@ -215,9 +225,9 @@ describe('legacy CSV jobs', () => {
 
 describe('CSV processing and scanner visibility', () => {
 	it('processes every accepted EPC using the Mongo scanner flow', async () => {
-		const getEpcsInformation = jest.fn().mockResolvedValue([{ epc: valid }, { epc: excluded }])
-		const bulkWriteInventoryEpcs = jest.fn().mockResolvedValue(undefined)
-		const handler = new BulkWriteInventoryHandler({ getEpcsInformation, bulkWriteInventoryEpcs } as never)
+		const getEpcsInformation = jest.fn().mockResolvedValue([scannerEpc(valid), scannerEpc(excluded)])
+		const bulkWrite = jest.fn().mockResolvedValue(undefined)
+		const handler = new BulkWriteInventoryHandler({ getEpcsInformation } as never, { bulkWrite } as never)
 		const consumer = new ImportInoutboundEpcsConsumer({
 			execute: (command: never) => handler.execute(command)
 		} as never)
@@ -225,19 +235,45 @@ describe('CSV processing and scanner visibility', () => {
 			data: { version: 1, action: 'inbound', deviceSerialNumber: 'unit-device', epcs: [valid, excluded] }
 		} as never)
 		expect(getEpcsInformation).toHaveBeenCalledWith([valid, excluded])
-		expect(bulkWriteInventoryEpcs).toHaveBeenCalledWith({
-			action: 'inbound',
-			payload: { deviceSerialNumber: 'unit-device', epcs: [{ epc: valid }, { epc: excluded }] }
+		expect(bulkWrite).toHaveBeenCalledTimes(1)
+		const [operations, options] = bulkWrite.mock.calls[0]
+		expect(operations.map((operation) => operation.updateOne.filter.epc)).toEqual([valid, excluded])
+		expect(operations.map((operation) => operation.updateOne.update[0].$set.inbound_device_sn)).toEqual([
+			{ $literal: 'unit-device' },
+			{ $literal: 'unit-device' }
+		])
+		expect(operations[0].updateOne).toMatchObject({
+			upsert: true,
+			setDefaultsOnInsert: true,
+			update: [
+				{
+					$set: {
+						current_station: 'WH101',
+						outbound_device_sn: '$outbound_device_sn',
+						previous_storage_location: {
+							$cond: [
+								{ $ne: [{ $ifNull: ['$scannable', true] }, false] },
+								{
+									$cond: [
+										{ $eq: ['$status', FinishedGoodsEpcStatus.SCANNING] },
+										'$previous_storage_location',
+										{ $ifNull: ['$storage_location', null] }
+									]
+								},
+								'$previous_storage_location'
+							]
+						}
+					}
+				}
+			]
 		})
+		expect(options).toEqual({ writeConcern: { w: 'majority' }, ordered: false, timestamps: true })
 	})
 
 	it('processes accepted EPCs using the real scanner handler and propagates write failures', async () => {
-		const getEpcsInformation = jest.fn().mockResolvedValue([{ epc: valid, mo_no: 'Unknown' }])
-		const bulkWriteInventoryEpcs = jest.fn().mockRejectedValue(new Error('write failed'))
-		const handler = new BulkWriteInventoryHandler({
-			getEpcsInformation,
-			bulkWriteInventoryEpcs
-		} as never)
+		const getEpcsInformation = jest.fn().mockResolvedValue([scannerEpc(valid)])
+		const bulkWrite = jest.fn().mockRejectedValue(new Error('write failed'))
+		const handler = new BulkWriteInventoryHandler({ getEpcsInformation } as never, { bulkWrite } as never)
 		const commandBus = { execute: (command: never) => handler.execute(command) }
 		const consumer = new ImportInoutboundEpcsConsumer(commandBus as never)
 		const job = {
@@ -246,9 +282,13 @@ describe('CSV processing and scanner visibility', () => {
 
 		await expect(consumer.process(job)).rejects.toThrow('write failed')
 		expect(getEpcsInformation).toHaveBeenCalledWith([valid])
-		expect(bulkWriteInventoryEpcs).toHaveBeenCalledWith({
-			action: 'outbound',
-			payload: { deviceSerialNumber: 'unit-device', epcs: [{ epc: valid, mo_no: 'Unknown' }] }
+		expect(bulkWrite.mock.calls[0][0][0].updateOne.update[0].$set.outbound_device_sn).toEqual({
+			$literal: 'unit-device'
+		})
+		expect(bulkWrite.mock.calls[0][0][0].updateOne.update[0].$set).toMatchObject({
+			current_station: 'WH103',
+			inbound_device_sn: '$inbound_device_sn',
+			previous_storage_location: '$previous_storage_location'
 		})
 	})
 
@@ -266,6 +306,7 @@ describe('CSV processing and scanner visibility', () => {
 			inbound_at: new Date('2020-01-01'),
 			outbound_at: null,
 			outbound_device_sn: 'unit-device',
+			current_station: 'WH103',
 			storage_location: null,
 			po: null
 		}
@@ -308,69 +349,39 @@ describe('CSV processing and scanner visibility', () => {
 			filterQuery: {}
 		})
 		const groupResult = (await orders.execute({ stockFlow: 'outbound' })) as unknown as Array<{ epc: string }>
-		const sizeResult = await repository.getScanningEpcsBySize(
-			new GetScanningEpcsBySizeQuery('outbound', 'Unknown', 'Unknown')
-		)
+
 		const expected = [valid, excluded]
 		expect(listResult.data.map((item) => item.epc)).toEqual(expected)
 		expect(groupResult.map((item: { epc: string }) => item.epc)).toEqual(expected)
-		expect(sizeResult.map((item) => item.epc)).toEqual(expected)
 	})
 
 	it('treats dollar-prefixed EPC text as a literal in the Mongo scanner update', async () => {
 		const bulkWrite = jest.fn().mockResolvedValue({})
-		const repository = new FinishedGoodsEpcRepository(
-			{} as never,
-			{ bulkWrite } as never,
-			{} as never,
-			{} as never,
-			{} as never
-		)
 		const epc = `$${'D'.repeat(23)}`
-		await repository.bulkWriteInventoryEpcs({
-			action: 'outbound',
-			payload: {
-				deviceSerialNumber: 'unit-device',
-				epcs: [
-					{
-						epc,
-						mo_no: 'Unknown',
-						factory_shoes_style: 'Unknown',
-						color_sn: 'Unknown',
-						size_numcode: 'Unknown',
-						factory_code_produce: 'Unknown'
-					}
-				]
-			}
-		})
+		const getEpcsInformation = jest.fn().mockResolvedValue([scannerEpc(epc)])
+		const handler = new BulkWriteInventoryHandler({ getEpcsInformation } as never, { bulkWrite } as never)
+		await handler.execute(
+			new BulkWriteInventoryCommand({
+				action: 'outbound',
+				payload: {
+					sn: 'unit-device',
+					data: { id: 'test', tagList: [{ epc, ant: 0, firstAnt: 0, firstTime: 0, lastTime: 0 }] }
+				}
+			})
+		)
 		expect(bulkWrite.mock.calls[0][0][0].updateOne.update[0].$set.epc).toEqual({ $literal: epc })
 	})
 
 	it('preserves existing scanner behavior when the optional reader serial is absent', async () => {
 		const bulkWrite = jest.fn().mockResolvedValue({})
-		const repository = new FinishedGoodsEpcRepository(
-			{} as never,
-			{ bulkWrite } as never,
-			{} as never,
-			{} as never,
-			{} as never
+		const getEpcsInformation = jest.fn().mockResolvedValue([scannerEpc(valid)])
+		const handler = new BulkWriteInventoryHandler({ getEpcsInformation } as never, { bulkWrite } as never)
+		await handler.execute(
+			new BulkWriteInventoryCommand({
+				action: 'inbound',
+				payload: { data: { id: 'test', tagList: [{ epc: valid, ant: 0, firstAnt: 0, firstTime: 0, lastTime: 0 }] } }
+			})
 		)
-		await repository.bulkWriteInventoryEpcs({
-			action: 'inbound',
-			payload: {
-				deviceSerialNumber: undefined,
-				epcs: [
-					{
-						epc: valid,
-						mo_no: 'Unknown',
-						factory_shoes_style: 'Unknown',
-						color_sn: 'Unknown',
-						size_numcode: 'Unknown',
-						factory_code_produce: 'Unknown'
-					}
-				]
-			}
-		})
 		expect(bulkWrite.mock.calls[0][0][0].updateOne.update[0].$set.inbound_device_sn).toBeUndefined()
 	})
 
@@ -379,29 +390,17 @@ describe('CSV processing and scanner visibility', () => {
 		const model = connection.model('CsvImportUnitEpc', FinishedGoodsEpcSchema)
 		const bulkWrite = jest.fn().mockResolvedValue({})
 		model.collection.bulkWrite = bulkWrite as never
-		const repository = new FinishedGoodsEpcRepository(
-			{} as never,
-			model as never,
-			{} as never,
-			{} as never,
-			{} as never
+		const getEpcsInformation = jest.fn().mockResolvedValue([scannerEpc(excluded)])
+		const handler = new BulkWriteInventoryHandler({ getEpcsInformation } as never, model as never)
+		await handler.execute(
+			new BulkWriteInventoryCommand({
+				action: 'outbound',
+				payload: {
+					sn: 'unit-device',
+					data: { id: 'test', tagList: [{ epc: excluded, ant: 0, firstAnt: 0, firstTime: 0, lastTime: 0 }] }
+				}
+			})
 		)
-		await repository.bulkWriteInventoryEpcs({
-			action: 'outbound',
-			payload: {
-				deviceSerialNumber: 'unit-device',
-				epcs: [
-					{
-						epc: excluded,
-						mo_no: 'Unknown',
-						factory_shoes_style: 'Unknown',
-						color_sn: 'Unknown',
-						size_numcode: 'Unknown',
-						factory_code_produce: 'Unknown'
-					}
-				]
-			}
-		})
 		expect(bulkWrite.mock.calls[0][0][0].updateOne.update[0].$set).toEqual(
 			expect.objectContaining({
 				epc: { $literal: excluded },

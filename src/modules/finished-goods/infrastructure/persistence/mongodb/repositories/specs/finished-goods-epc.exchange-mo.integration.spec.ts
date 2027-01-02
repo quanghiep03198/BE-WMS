@@ -29,7 +29,7 @@ import {
 import { ManufacturingOrder, ManufacturingOrderSchema } from '@modules/order/schemas/manufacturing-order.schema'
 import { assertIsolatedRuntime } from '../../../../../../../../test/finished-goods/support/isolated-runtime'
 import { FinishedGoodsEpcRepository } from '../finished-goods-epc.repository'
-import { ManufacturingOrderExchangeLedgerRepository } from '../manufacturing-order-exchange-ledger.repository'
+import { MoExchangeLedgerRepository } from '../mo-exchange-ledger.repository'
 
 const uri = 'mongodb://127.0.0.1:27017,127.0.0.1:27018,127.0.0.1:27019/?replicaSet=fg_test'
 const dbName = `finished_goods_exchange_${randomUUID().replaceAll('-', '')}_test`
@@ -70,8 +70,7 @@ integration('FinishedGoodsEpcRepository exchange MO ledger integration', () => {
 			txHost,
 			epcModel,
 			epcMatchModel,
-			{} as never,
-			new ManufacturingOrderExchangeLedgerRepository(
+			new MoExchangeLedgerRepository(
 				manufacturingOrderModel,
 				inventoryAuditModel,
 				connection.model(InventoryAuditWriteGuard.name, InventoryAuditWriteGuardSchema)
@@ -647,8 +646,7 @@ integration('FinishedGoodsEpcRepository exchange MO ledger integration', () => {
 					secondaryTxHost,
 					secondaryConnection.model(FinishedGoodsEpc.name, FinishedGoodsEpcSchema),
 					secondaryConnection.model(FinishedGoodsEpcMatch.name, FinishedGoodsEpcMatchSchema),
-					{} as never,
-					new ManufacturingOrderExchangeLedgerRepository(
+					new MoExchangeLedgerRepository(
 						secondaryConnection.model(ManufacturingOrder.name, ManufacturingOrderSchema),
 						secondaryConnection.model(MoInventoryAudit.name, MoInventoryAuditSchema),
 						secondaryConnection.model(InventoryAuditWriteGuard.name, InventoryAuditWriteGuardSchema)

@@ -33,8 +33,8 @@ export class RecallFromStockHandler implements ICommandHandler<RecallFromStockCo
 
 	public async execute({ command }: RecallFromStockCommand): Promise<void> {
 		const pendingRecallEpcs = await this.epcMongoRepository.getEligibleRecallEpcs(
-			command.inbound_device_sn,
-			command.mo_no
+			command.mo_no,
+			command.inbound_device_sn
 		)
 		const moInventory = await this.orderRepository.getManufacturingOrderInventory(command.mo_no)
 		const id = await this.transactionIdGenerator.nextId('recall')

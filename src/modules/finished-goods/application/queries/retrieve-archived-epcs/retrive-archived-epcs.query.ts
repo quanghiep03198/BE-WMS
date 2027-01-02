@@ -21,7 +21,6 @@ export class RetriveArchivedEpcsQuery extends Query<any> {
 			outbound_at: never
 			po: undefined
 			deleted: boolean
-			// outbound_device_sn: 'dectectable' | 'undetectable'
 		}>
 	) {
 		super()

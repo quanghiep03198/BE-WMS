@@ -18,16 +18,9 @@ export class ElectronicProductCode {
 			factory_code_produce: string
 			assembly_line?: IDepartment
 			storage_location?: IStorageLocation
-			implementor?: string
 			po?: string
 			outbound_type?: 'recall' | 'shipping'
 		}
-		// private readonly scannable?: boolean,
-		// private readonly manufacturingOrder?: string,
-		// private readonly shoeStyle?: string,
-		// private readonly color?: string,
-		// private readonly size?: string,
-		// private readonly factoryProduce?: string
 	) {}
 
 	public static createFactory(
@@ -135,9 +128,5 @@ export class ElectronicProductCode {
 
 	public getOutboundType() {
 		return this.attributes?.outbound_type
-	}
-
-	public getImplementor() {
-		return this.attributes?.implementor ?? 'sa'
 	}
 }

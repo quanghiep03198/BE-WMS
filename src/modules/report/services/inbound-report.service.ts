@@ -273,7 +273,6 @@ export class InboundReportService {
 	async exportDailyInboundToExcel(date: string) {
 		const factoryCode = this.configService.get<FactoryCode>('APP_TENANCY')
 		const currentLanguage = I18nContext.current()?.lang
-		console.log('currentLanguage', currentLanguage)
 
 		const workbook = new Workbook()
 		const worksheet = workbook.addWorksheet(
