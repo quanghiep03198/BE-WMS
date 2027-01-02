@@ -1,4 +1,11 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpStatus, UnauthorizedException } from '@nestjs/common'
+import {
+	ArgumentsHost,
+	Catch,
+	ExceptionFilter,
+	HttpStatus,
+	UnauthorizedException,
+	UnprocessableEntityException
+} from '@nestjs/common'
 import { HttpAdapterHost } from '@nestjs/core'
 import { JsonWebTokenError, TokenExpiredError } from '@nestjs/jwt'
 import { I18nContext } from 'nestjs-i18n'
@@ -40,6 +47,12 @@ export class StockExceptionFilter implements ExceptionFilter {
 			stack: string | undefined = undefined
 
 		switch (true) {
+			case exception instanceof UnprocessableEntityException: {
+				message = i18n.t('common.unprocessable_entity', { lang: i18n.lang })
+				statusCode = HttpStatus.UNPROCESSABLE_ENTITY
+				cause = exception.cause
+				break
+			}
 			case exception instanceof ExcessInboundOrderException: {
 				message = i18n.t('inoutbound.notification.over_inbound_limit', { lang: i18n.lang })
 				statusCode = HttpStatus.BAD_REQUEST
