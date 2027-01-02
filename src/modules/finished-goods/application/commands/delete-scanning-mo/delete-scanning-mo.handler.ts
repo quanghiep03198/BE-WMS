@@ -2,8 +2,9 @@ import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
 import { InjectModel } from '@nestjs/mongoose'
 import { FilterQuery } from 'mongoose'
 
+import { FALLBACK_VALUE } from '@common/constants'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
+import { FinishedGoodsEpcStatus, WAREHOUSE_STATION } from '@modules/finished-goods/domain/constants'
 import {
 	FinishedGoodsEpc,
 	FinishedGoodsEpcDocument,
@@ -21,13 +22,25 @@ export class DeleteScanningMoHandler implements ICommandHandler<DeleteScanningMo
 	public async execute(command: DeleteScanningMoCommand): Promise<void> {
 		const { stockFlow, manufacturingOrder, rescannable, deviceSerialNumber, previousStatus } = command
 
+		if (manufacturingOrder === FALLBACK_VALUE) {
+			// * Unknown EPCs that were never booked are discarded; booked ones are reverted below
+			await this.finishedGoodsEpcModel.deleteMany({
+				scannable: true,
+				status: FinishedGoodsEpcStatus.SCANNING,
+				current_station: WAREHOUSE_STATION[stockFlow],
+				mo_no: manufacturingOrder,
+				previous_status: null,
+				...(deviceSerialNumber && { inbound_device_sn: deviceSerialNumber })
+			})
+		}
+
 		const filterQuery: FilterQuery<FinishedGoodsEpcDocument> = {
-			mo_no: manufacturingOrder
+			mo_no: manufacturingOrder,
+			current_station: WAREHOUSE_STATION[stockFlow]
 		}
 
 		if (stockFlow === 'inbound' && deviceSerialNumber) {
 			filterQuery.inbound_device_sn = { $eq: deviceSerialNumber }
-			filterQuery.outbound_device_sn = { $eq: null }
 			filterQuery.outbound_at = { $eq: null }
 			filterQuery.previous_status = { $eq: previousStatus || null }
 		}
@@ -55,11 +68,8 @@ export class DeleteScanningMoHandler implements ICommandHandler<DeleteScanningMo
 								]
 							},
 							status: { $ifNull: ['$previous_status', null] },
+							current_station: null,
 							storage_location: '$previous_storage_location',
-							previous_outbound_device_sn: '$outbound_device_sn',
-							outbound_device_sn: {
-								$cond: [{ $ne: ['$outbound_device_sn', null] }, null, '$outbound_device_sn']
-							},
 							revision: { $add: [{ $ifNull: ['$revision', 0] }, 1] }
 						}
 					}
