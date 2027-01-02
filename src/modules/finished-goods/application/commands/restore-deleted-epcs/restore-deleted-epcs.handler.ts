@@ -2,7 +2,7 @@ import { CommandHandler, ICommandHandler } from '@nestjs/cqrs'
 import { InjectModel } from '@nestjs/mongoose'
 
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
+import { FinishedGoodsEpcStatus, WAREHOUSE_STATION } from '@modules/finished-goods/domain/constants'
 import {
 	FinishedGoodsEpc,
 	FinishedGoodsEpcModel
@@ -16,10 +16,14 @@ export class RestoreDeletedEpcsHandler implements ICommandHandler<RestoreDeleted
 		private readonly finishedGoodsEpcModel: FinishedGoodsEpcModel
 	) {}
 
-	public async execute({ epcs }: RestoreDeletedEpcsCommand): Promise<void> {
+	public async execute({ stockFlow, epcs }: RestoreDeletedEpcsCommand): Promise<void> {
 		await this.finishedGoodsEpcModel.updateManyWithDeleted(
 			{ epc: { $in: epcs } },
-			{ $set: { deleted: false, scannable: true, status: FinishedGoodsEpcStatus.SCANNING }, $inc: { revision: 1 } },
+			{
+				$set: { deleted: false, scannable: true, status: FinishedGoodsEpcStatus.SCANNING },
+				current_station: WAREHOUSE_STATION[stockFlow],
+				$inc: { revision: 1 }
+			},
 			{ writeConcern: { w: 'majority' } }
 		)
 	}

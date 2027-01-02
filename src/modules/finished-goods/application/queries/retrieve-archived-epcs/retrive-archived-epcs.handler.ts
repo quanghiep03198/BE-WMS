@@ -29,22 +29,26 @@ export class RetriveArchivedEpcsHandler implements IQueryHandler<RetriveArchived
 		}
 
 		const query = MongoQueryBuilder.from(omitBy(filterQuery, (value) => value === ''))
-			.whereFieldsAreEqual('scannable', 'mo_no', 'factory_shoes_style', 'size_numcode', 'deleted')
+			.whereFieldsAreEqual('scannable', 'mo_no', 'factory_shoes_style', 'size_numcode')
 			.whereLike('epc')
+			.whereFieldIsNull('current_station')
 			.when(stockFlow === 'inbound', (builder) =>
 				builder
-					.whereFieldIsNull('previous_status')
+					.whereEqual('deleted')
 					.whereIn('inbound_times', [0, null])
-					.whereFieldsAreNull('inbound_at', 'storage_location', 'outbound_device_sn')
+					.whereFieldsAreNull('inbound_at', 'previous_status', 'storage_location')
+					.whereFieldIsNotNull('inbound_device_sn')
 			)
 			.when(stockFlow === 'outbound', (builder) => {
 				return builder
 					.whereEqual('status', FinishedGoodsEpcStatus.IN_STOCK)
 					.whereGreaterOrEqual('inbound_times', 1)
-					.whereFieldsAreNotNull('inbound_at', 'storage_location', 'outbound_device_sn')
 					.whereFieldsAreNull('outbound_at', 'po')
+					.whereFieldsAreNotNull('inbound_at', 'storage_location')
 			})
 			.build()
+
+		console.log(query)
 
 		return await this.finishedGoodsEpcModel.paginate(query, {
 			page: pagination.page,
@@ -59,10 +63,13 @@ export class RetriveArchivedEpcsHandler implements IQueryHandler<RetriveArchived
 				_id: 0,
 				epc: 1,
 				mo_no: 1,
-				scannable: true,
+				scannable: 1,
 				factory_shoes_style: 1,
 				color_sn: 1,
-				size_numcode: 1
+				size_numcode: 1,
+				outbound_scanned: {
+					$ne: [{ $ifNull: ['$outbound_device_sn', null] }, null]
+				}
 			},
 			options: {
 				hint: queryHint[stockFlow]

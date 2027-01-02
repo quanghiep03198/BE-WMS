@@ -350,15 +350,16 @@ export class RFIDController {
 	}
 
 	@RouteHandler({
-		endpoint: 'restore-archived-epcs',
+		endpoint: 'restore-archived-epcs/:stockFlow',
 		method: HttpMethod.PATCH,
 		statusCode: HttpStatus.CREATED
 	})
 	@RequireAuthorized(UserRole.MANAGER, UserRole.FG_WAREHOUSE_STAFF)
 	async restoreArchivedEpcs(
+		@Param('stockFlow') stockFlow: StockFlow,
 		@Body(new ZodValidationPipe(restoreArchivedEpcValidator)) epcs: RestoreArchivedEpcsDTO
 	): Promise<void> {
-		return await this.commandBus.execute(new RestoreDeletedEpcsCommand(epcs))
+		return await this.commandBus.execute(new RestoreDeletedEpcsCommand(stockFlow, epcs))
 	}
 
 	@RouteHandler({

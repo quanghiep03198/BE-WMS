@@ -21,7 +21,8 @@ describe('GetArchivedEpcSpecsHandler', () => {
 
 		expect(aggregateWithDeleted.mock.calls[0][0][0].$match.$or[0]).toEqual({
 			deleted: true,
-			inbound_times: { $in: [0, null] }
+			inbound_times: { $in: [0, null] },
+			inbound_at: null
 		})
 	})
 })
