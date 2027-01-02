@@ -1,3 +1,5 @@
+import { StockFlow } from '../types'
+
 export enum StockAction {
 	INBOUND = 'A',
 	OUTBOUND = 'B'
@@ -27,6 +29,11 @@ export enum StockTransactionType {
 	STOCK_IN = 'stock_in',
 	STOCK_OUT = 'stock_out',
 	RECALL = 'recall'
+}
+
+export const WAREHOUSE_STATION: Record<StockFlow, 'WH101' | 'WH103'> = {
+	inbound: 'WH101',
+	outbound: 'WH103'
 }
 
 export const EXCLUDED_ORDERS: Array<string> = ['13D05B006', '13A08C003']
