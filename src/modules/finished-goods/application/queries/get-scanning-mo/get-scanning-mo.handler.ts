@@ -5,10 +5,11 @@ import { InjectPinoLogger, PinoLogger } from 'nestjs-pino'
 
 import { MongoQueryBuilder } from '@common/helpers/mongo-query-builder'
 import { DATA_WAREHOUSE_CONNECTION } from '@databases/constants'
-import { FinishedGoodsEpcStatus } from '@modules/finished-goods/domain/constants'
+import { FinishedGoodsEpcStatus, WAREHOUSE_STATION } from '@modules/finished-goods/domain/constants'
 import { ScannedOrderDetail, StockFlow } from '@modules/finished-goods/domain/types'
 import {
 	FinishedGoodsEpc,
+	FinishedGoodsEpcDocument,
 	FinishedGoodsEpcModel
 } from '@modules/finished-goods/infrastructure/persistence/mongodb/schemas/finished-goods-epc.schema'
 import { GetScanningMosQuery } from './get-scanning-mo.query'
@@ -27,26 +28,22 @@ export class GetScanningMosHandler implements IQueryHandler<GetScanningMosQuery>
 			outbound: 'idx_outbound_active'
 		}
 
-		const query = MongoQueryBuilder.from({
+		const query = MongoQueryBuilder.from<FinishedGoodsEpcDocument>({
 			scannable: true,
 			deleted: false,
-			inbound_device_sn: deviceSerialNumber,
 			status: FinishedGoodsEpcStatus.SCANNING,
-			previous_status: FinishedGoodsEpcStatus.IN_STOCK,
-			outbound_device_sn: undefined,
-			inbound_at: undefined,
-			outbound_at: undefined,
-			storage_location: undefined,
-			po: undefined
+			current_station: WAREHOUSE_STATION[stockFlow]
 		})
-			.whereFieldsAreEqual('scannable', 'status', 'deleted')
+			.whereFieldsAreEqual('scannable', 'status', 'deleted', 'current_station')
 			.when(stockFlow === 'inbound', (builder) =>
-				builder.whereEqual('inbound_device_sn').whereFieldsAreNull('storage_location', 'outbound_at', 'po')
+				builder
+					.whereEqual('inbound_device_sn', deviceSerialNumber)
+					.whereFieldsAreNull('storage_location', 'outbound_at', 'po')
 			)
 			.when(stockFlow === 'outbound', (builder) =>
 				builder
-					.whereFieldsAreNull('outbound_at')
-					.whereFieldsAreNotNull('outbound_device_sn', 'inbound_at')
+					.whereFieldsAreNull('outbound_at', 'po')
+					.whereFieldsAreNotNull('outbound_device_sn', 'inbound_at', 'previous_storage_location')
 					.whereEqual('previous_status', FinishedGoodsEpcStatus.IN_STOCK)
 			)
 			.build()
