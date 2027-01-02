@@ -48,8 +48,6 @@ export class StockInTransaction extends AggregateRoot {
 			})
 		}
 
-		console.log('excessedSizes', excessedSizes)
-
 		if (excessedSizes.length > 0) throw new ExcessInboundOrderException('', { cause: excessedSizes })
 	}
 
@@ -65,8 +63,6 @@ export class StockInTransaction extends AggregateRoot {
 	 * If the size has no progress or an unlimited/unknown order quantity, falls back to -inbound_qty.
 	 */
 	private calculateRemainingQty(progress: MoSizeProgress | undefined, inboundQty: number): number {
-		console.log('progress', progress)
-
 		if (!progress || !Number.isFinite(progress.order_qty)) return -inboundQty
 
 		return progress.order_qty - progress.instock_qty - inboundQty

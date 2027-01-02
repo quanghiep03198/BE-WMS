@@ -48,8 +48,6 @@ export class RetriveArchivedEpcsHandler implements IQueryHandler<RetriveArchived
 			})
 			.build()
 
-		console.log(query)
-
 		return await this.finishedGoodsEpcModel.paginate(query, {
 			page: pagination.page,
 			limit: pagination.limit,
